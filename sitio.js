@@ -1419,7 +1419,9 @@
           const asomar = () => {
             const el = $("#f-eleccion"), ir = $("#ir-pagar");
             if (!el || performance.now() - t0 > 1500) return;
-            const tope = innerHeight - (ir && !ir.hidden ? ir.offsetHeight + 28 : 12), abajo = el.getBoundingClientRect().bottom;
+            // el borde de arriba del aviso verde donde queda quieto (offsetTop no cuenta la animación con la que entra): en el
+            // celular va arriba de la barra de abajo
+            const tope = ir && !ir.hidden ? ir.offsetTop - 16 : innerHeight - 12, abajo = el.getBoundingClientRect().bottom;
             if (abajo > tope + 1) window.scrollBy({ top: abajo - tope, behavior: reduce ? "auto" : "smooth" });
           };
           if ($("#f-eleccion")) {

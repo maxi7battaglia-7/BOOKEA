@@ -520,6 +520,16 @@ El dueño mandó una página de referencia ("mirá lo limpia que se ve, así qui
 - **Textos:** todo lo que decía WhatsApp para avisarle al cliente ahora dice mail (pago, ficha, Mis turnos y la parte para negocios). El link del negocio por WhatsApp ("lo mandás por WhatsApp") queda.
 - **`privacidad.html`:** política de privacidad, tus derechos (con la leyenda de la AAIP) y condiciones de uso, con la estética del frente, a lo ancho de lectura (760 px) y un índice arriba. Link en el pie del inicio. Es un borrador para que lo revise un abogado; cuando se inscriba la base en la AAIP, se suman el nombre, el domicilio y el número de registro.
 
+## Guía para dueños de canchas (PDF A4, 30/11)
+
+Pedido del dueño: "un pdf explicando cómo funciona Bookea para los dueños de canchas, en hoja A4, con imágenes reales de la aplicación, explicando qué es cada cosa, con nuestro toque de personalidad, color, tipo de letra y espaciado". Está en `marca/guia/`: `Bookea-guia-para-duenos-de-canchas.pdf` (9 hojas, 3,7 MB), armado desde `guia.html`.
+- **Hojas:** portada; qué es (cómo funciona en cuatro pasos, lo que hace por vos y un índice en dos: lo que ve tu cliente y lo que ves vos); tu página; tus horarios libres; pagar la seña y Mis turnos; la agenda; Mi negocio con Mercado Pago; finanzas, clientes y equipo; cómo empezar (cinco pasos, qué tener a mano, preguntas frecuentes y el contacto).
+- **Capturas reales** con el mismo negocio de ejemplo en todas (Los Álamos Pádel, Tunuyán: 3 canchas, turnos de 90 min, seña del 25 %), con números naranjas sobre la captura y una lista que explica cada uno. El panel sale del modo de prueba (`capturas-panel.js`); la página, el pago con el Mercado Pago de juguete y la franja de Mercado Pago conectada, de la base local (`capturas-frente.js`), con las fotos de pádel del dueño. Se aclara que nombres, turnos y montos son de ejemplo.
+- **Marca:** noche, naranja, verde agua y crema; Inter Tight, JetBrains Mono (rótulos y números) y Archivo (la palabra Bookea de la portada). Chips de color por parte: verde agua "Lo que ve tu cliente", noche "Lo que ves vos", naranja claro "Cómo empezar".
+- **Portada:** filosofía visual "Ranura Viva" (`marca/guia/filosofia.md`, extiende "Franja Exacta"): una grilla de turnos (7 días × 3 canchas, de 08:00 a 00:00 cada 20 minutos) donde las ranuras ocupadas dibujan la B del isotipo, con el corte a 10°.
+- **Para rearmarla:** `node marca/guia/capturas-panel.js`, `node marca/guia/capturas-frente.js`, `python3 marca/guia/achicar.py` y `node marca/guia/armar-pdf.js` (avisa si una hoja no entra en su A4). Revisión crítica en `marca/guia/revision.md`.
+- Sin precios de Bookea, sin "gratis" ni "sin comisión", sin testimonios.
+
 ## Preguntas frecuentes cerradas (28/11)
 
 En la parte para negocios, todas las preguntas arrancan cerradas (antes la primera aparecía abierta): "debería ser al revés". Se abre una a la vez al tocarla.

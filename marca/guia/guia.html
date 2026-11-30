@@ -1,0 +1,455 @@
+<!doctype html>
+<!-- Guía para dueños de canchas (A4). Se imprime a PDF con marca/guia/armar-pdf.js.
+     Capturas reales de la app: marca/guia/capturas-panel.js y capturas-frente.js (negocio y datos de ejemplo).
+     Portada: filosofía visual "Ranura Viva" (marca/guia/filosofia.md), que extiende "Franja Exacta" (marca/filosofia.md). -->
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Bookea · Guía para dueños de canchas</title>
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../../assets/fuentes/inter-tight.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../assets/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Archivo"; src: url("../fuentes/Archivo-Variable.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+@page { size: A4; margin: 0; }
+:root {
+  --noche: #11151c; --naranja: #e4572e; --naranja-ink: #9c3412; --naranja-50: #fdf0ec; --verde: #1fa08c; --verde-ink: #0f5e52; --verde-50: #eef7f5;
+  --crema: #f5ecd7; --papel: #fbf8f1; --ink-800: #1d232b; --ink-600: #4a525e; --ink-500: #6b7280; --ink-300: #c9ced6; --ink-200: #e3e6ea; --ink-100: #f0f2f4;
+  --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #d9d5cc; }
+body { font: 400 9.6pt/1.5 var(--sans); color: var(--noche); -webkit-print-color-adjust: exact; print-color-adjust: exact; font-feature-settings: "ss01"; }
+@media screen { .hoja { margin: 8mm auto; box-shadow: 0 2mm 8mm rgba(0,0,0,.18); } }
+@media print { html, body { background: none; } }
+
+/* ---------- Hoja ---------- */
+.hoja { position: relative; width: 210mm; height: 297mm; padding: 13mm 16mm 11mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; break-after: page; }
+.hoja:last-of-type { break-after: auto; }
+.hoja > * { flex-shrink: 0; }
+.cab { display: flex; justify-content: space-between; align-items: center; font: 500 6.8pt/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-500); }
+.chip { display: inline-flex; align-items: center; gap: 1.6mm; padding: 1.3mm 2.4mm; border-radius: 99px; font: 600 6.6pt/1 var(--mono); letter-spacing: .14em; }
+.chip--cliente { background: var(--verde-50); color: var(--verde-ink); }
+.chip--panel { background: var(--noche); color: var(--crema); }
+.chip--empezar { background: var(--naranja-50); color: var(--naranja-ink); }
+.chip i { width: 1.6mm; height: 1.6mm; border-radius: 50%; background: currentColor; }
+.marca { display: inline-flex; align-items: center; gap: 1.8mm; color: var(--noche); letter-spacing: .02em; text-transform: none; font: 700 8.5pt/1 var(--sans); }
+.marca svg { width: 5mm; height: 5mm; }
+h1 { margin: 7.5mm 0 2.6mm; font: 700 24pt/1.04 var(--sans); letter-spacing: -.035em; max-width: 165mm; }
+h1 em { font-style: normal; color: var(--naranja); }
+.bajada { margin: 0 0 6mm; max-width: 158mm; font-size: 10.8pt; line-height: 1.5; color: var(--ink-600); }
+.bajada b { color: var(--noche); font-weight: 600; }
+.pie { margin-top: auto; padding-top: 3mm; border-top: .25mm solid var(--ink-200); display: flex; justify-content: space-between; font: 500 6.6pt/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-500); }
+
+/* ---------- Capturas anotadas ---------- */
+.marco { position: relative; overflow: hidden; border-radius: 2.6mm; border: .25mm solid var(--ink-200); background: #fff; box-shadow: 0 1.2mm 4.5mm rgba(17,21,28,.09); }
+.marco img { display: block; width: 100%; transform: translateY(calc(var(--arriba, 0) * -100%)); }
+.marco--recorte { aspect-ratio: var(--asp); }
+.pin { position: absolute; z-index: 2; width: 5.4mm; height: 5.4mm; margin: -2.7mm 0 0 -2.7mm; border-radius: 50%; background: var(--naranja); color: #fff;
+  font: 700 7.4pt/5.4mm var(--mono); text-align: center; box-shadow: 0 0 0 .7mm #fff, 0 .9mm 2.2mm rgba(17,21,28,.28); }
+.celu { flex: none; padding: 1.5mm; border-radius: 6.6mm; background: var(--noche); box-shadow: 0 1.4mm 5mm rgba(17,21,28,.18); }
+.celu .marco { border: 0; border-radius: 5.2mm; box-shadow: none; }
+.rotulo { margin: 0 0 2mm; font: 600 6.6pt/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-500); }
+
+/* La lista que explica cada número */
+.ley { list-style: none; margin: 0; padding: 0; display: grid; gap: 3.2mm 6mm; counter-reset: n var(--desde, 0); }
+.ley--2 { grid-template-columns: 1fr 1fr; } .ley--3 { grid-template-columns: 1fr 1fr 1fr; }
+.ley li { position: relative; padding-left: 7.6mm; counter-increment: n; font-size: 8.9pt; line-height: 1.45; color: var(--ink-600); }
+.ley li::before { content: counter(n); position: absolute; left: 0; top: -.2mm; width: 5mm; height: 5mm; border-radius: 50%; background: var(--naranja); color: #fff; font: 700 7pt/5mm var(--mono); text-align: center; }
+.ley b { display: block; margin-bottom: .4mm; color: var(--noche); font-weight: 650; font-size: 9.4pt; letter-spacing: -.005em; }
+
+.fila { display: flex; gap: 7mm; align-items: flex-start; }
+.nota { margin: 0; font-size: 8.4pt; color: var(--ink-500); }
+.dato { display: flex; gap: 2.4mm; align-items: flex-start; padding: 3.2mm 3.6mm; border-radius: 2.4mm; background: var(--verde-50); color: var(--verde-ink); font-size: 8.9pt; line-height: 1.45; }
+.dato svg { flex: none; width: 4.2mm; height: 4.2mm; margin-top: .3mm; }
+.dato b { color: var(--verde-ink); font-weight: 650; }
+
+/* ---------- Portada ---------- */
+.tapa { background: var(--noche); color: var(--crema); padding: 15mm 16mm 14mm; }
+.tapa .cab { color: rgba(245,236,215,.62); }
+.tapa__arte { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 5mm 0 6mm; }
+.tapa__arte svg { width: 100%; height: auto; display: block; }
+.tapa__pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; }
+.tapa__marca { font: 700 50pt/.9 "Archivo", var(--sans); font-stretch: 112%; letter-spacing: -.03em; color: var(--crema); }
+.tapa__titulo { margin: 4.5mm 0 0; font: 500 14pt/1.3 var(--sans); letter-spacing: -.01em; color: rgba(245,236,215,.9); max-width: 110mm; }
+.tapa__cota { text-align: right; font: 500 6.4pt/1.9 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: rgba(245,236,215,.5); }
+
+/* ---------- Qué es ---------- */
+.lema { margin: 0 0 7mm; padding: 7mm 8mm; border-radius: 3.2mm; background: var(--noche); color: var(--crema); display: flex; justify-content: space-between; align-items: center; gap: 8mm; }
+.lema p { margin: 0; font: 700 19pt/1.12 var(--sans); letter-spacing: -.03em; }
+.lema p span { color: var(--naranja); }
+.lema small { flex: none; max-width: 52mm; font: 400 8.6pt/1.5 var(--sans); color: rgba(245,236,215,.75); }
+.pasos { list-style: none; margin: 0 0 7mm; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.4mm; }
+.pasos li { padding: 4.4mm 4mm 4.6mm; border-radius: 2.8mm; border: .25mm solid var(--ink-200); background: #fff; }
+.pasos .num { display: block; margin-bottom: 9mm; font: 600 6.6pt/1 var(--mono); letter-spacing: .14em; color: var(--ink-500); }
+.pasos b { display: block; margin-bottom: 1.4mm; font-size: 10.4pt; line-height: 1.2; letter-spacing: -.015em; }
+.pasos p { margin: 0; font-size: 8.6pt; line-height: 1.45; color: var(--ink-600); }
+.pasos li:nth-child(3) { background: var(--naranja); border-color: var(--naranja); color: #fff; }
+.pasos li:nth-child(3) .num, .pasos li:nth-child(3) p { color: rgba(255,255,255,.88); }
+.pasos li:nth-child(4) { background: var(--verde); border-color: var(--verde); color: #fff; }
+.pasos li:nth-child(4) .num, .pasos li:nth-child(4) p { color: rgba(255,255,255,.9); }
+.indice { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.indice section { padding: 5mm 5.4mm; border-radius: 2.8mm; }
+.indice .cli { background: var(--verde-50); } .indice .pan { background: var(--papel); border: .25mm solid #ece4d1; }
+.indice h2 { margin: 2.6mm 0 3mm; font: 700 13pt/1.15 var(--sans); letter-spacing: -.02em; }
+.indice ul { list-style: none; margin: 0; padding: 0; }
+.indice li { display: flex; justify-content: space-between; gap: 4mm; padding: 2.1mm 0; border-top: .25mm solid rgba(17,21,28,.08); font-size: 9.2pt; }
+.indice li span { font: 500 7.4pt/1.6 var(--mono); color: var(--ink-500); }
+
+.hace { list-style: none; margin: 0 0 7mm; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4.6mm 6mm; }
+.hace li { padding-top: 2.6mm; border-top: .5mm solid var(--noche); font-size: 8.7pt; line-height: 1.45; color: var(--ink-600); }
+.hace li:nth-child(1) { border-color: var(--naranja); } .hace li:nth-child(2) { border-color: var(--verde); }
+.hace b { display: block; margin-bottom: .8mm; color: var(--noche); font-weight: 650; font-size: 9.6pt; letter-spacing: -.01em; }
+
+/* ---------- Cómo empezar ---------- */
+.empezar { list-style: none; margin: 0 0 6mm; padding: 0; display: grid; gap: 0; counter-reset: e; }
+.empezar li { display: grid; grid-template-columns: 11mm 1fr; gap: 3mm; padding: 3.4mm 0; border-top: .25mm solid var(--ink-200); counter-increment: e; }
+.empezar li:last-child { border-bottom: .25mm solid var(--ink-200); }
+.empezar li::before { content: counter(e, decimal-leading-zero); font: 600 11pt/1.2 var(--mono); color: var(--naranja); }
+.empezar b { display: block; font-size: 10.6pt; letter-spacing: -.01em; margin-bottom: .6mm; }
+.empezar p { margin: 0; font-size: 9pt; color: var(--ink-600); }
+.empezar code { font: 500 8.6pt var(--mono); color: var(--noche); background: var(--ink-100); padding: .3mm 1.2mm; border-radius: 1mm; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-bottom: 6mm; }
+.caja { padding: 5mm 5.4mm; border-radius: 2.8mm; border: .25mm solid var(--ink-200); }
+.caja h2 { margin: 0 0 3mm; font: 700 11.5pt/1.2 var(--sans); letter-spacing: -.015em; }
+.tilde { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.8mm; }
+.tilde li { position: relative; padding-left: 5.4mm; font-size: 8.9pt; color: var(--ink-600); }
+.tilde li::before { content: ""; position: absolute; left: 0; top: 1.1mm; width: 3mm; height: 1.6mm; border-left: .5mm solid var(--verde); border-bottom: .5mm solid var(--verde); transform: rotate(-45deg); }
+.faq { display: grid; gap: 2.6mm; }
+.faq p { margin: 0; font-size: 8.9pt; color: var(--ink-600); }
+.faq b { display: block; color: var(--noche); font-weight: 650; font-size: 9.2pt; }
+.cierre { margin-top: auto; padding: 7mm 8mm; border-radius: 3.2mm; background: var(--noche); color: var(--crema); display: flex; justify-content: space-between; align-items: center; gap: 6mm; }
+.cierre p { margin: 0; font: 700 16pt/1.15 var(--sans); letter-spacing: -.025em; }
+.cierre p span { display: block; margin-top: 1.6mm; font: 400 9.2pt/1.45 var(--sans); letter-spacing: 0; color: rgba(245,236,215,.75); }
+.cierre .dir { text-align: right; font: 600 9.6pt/1.8 var(--mono); }
+.cierre .dir span { display: block; font-weight: 500; font-size: 6.6pt; letter-spacing: .16em; text-transform: uppercase; color: rgba(245,236,215,.55); }
+</style>
+</head>
+<body>
+
+<!-- ========== 1 · Portada ========== -->
+<section class="hoja tapa">
+  <div class="cab"><span>Guía para dueños de canchas</span><span>bookea.ar · 2026</span></div>
+  <div class="tapa__arte" id="tapa-arte" aria-hidden="true"></div>
+  <div class="tapa__pie">
+    <div>
+      <div class="tapa__marca">Bookea</div>
+      <p class="tapa__titulo">Cómo funciona, pantalla por pantalla: lo que ve tu cliente y lo que ves vos.</p>
+    </div>
+    <div class="tapa__cota">7 días × 3 canchas<br>08:00 a 00:00 · cada 20 min<br>B de turno</div>
+  </div>
+</section>
+
+<!-- ========== 2 · Qué es ========== -->
+<section class="hoja">
+  <div class="cab"><span class="marca"><svg viewBox="0 0 1000 1000"><use href="#iso"/></svg>Bookea</span><span>01 · Qué es</span></div>
+  <h1>Tu agenda online, <em>con la seña cobrada</em>.</h1>
+  <p class="bajada">Bookea es la página donde tus clientes ven los horarios libres de tus canchas, reservan solos y pagan la seña con Mercado Pago. Vos lo ves todo en tu panel: la agenda, lo que entró y quién juega.</p>
+  <div class="lema"><p>Cada turno vacío<br>es plata <span>que no vuelve.</span></p><small>Bookea te arma la agenda online, cobra la seña con Mercado Pago y le avisa a tu cliente por mail.</small></div>
+  <p class="rotulo">Cómo funciona</p>
+  <ol class="pasos">
+    <li><span class="num">01</span><b>Armás tu agenda</b><p>Cargás tus canchas, los horarios de cada día, el precio de cada franja y la seña.</p></li>
+    <li><span class="num">02</span><b>Compartís tu link</b><p><b style="display:inline;font-size:inherit">bookea.ar/tu-negocio</b> en tu Instagram, o por WhatsApp cuando te preguntan si hay lugar.</p></li>
+    <li><span class="num">03</span><b>Tu cliente reserva y paga</b><p>Elige día, horario y cancha, y paga la seña con Mercado Pago. La plata entra en tu cuenta.</p></li>
+    <li><span class="num">04</span><b>Queda en tu agenda</b><p>El turno, confirmado y con la seña cobrada. A tu cliente le llega el mail; a vos, el aviso.</p></li>
+  </ol>
+  <p class="rotulo">Lo que hace por vos</p>
+  <ul class="hace">
+    <li><b>Seña con Mercado Pago</b>Se cobra al reservar y entra en tu cuenta.</li>
+    <li><b>Confirmación por mail</b>A tu cliente, con el día, la hora y la cancha. A vos, el aviso del turno nuevo.</li>
+    <li><b>Precio según el horario</b>La noche puede valer más que la tarde: cada franja, con su precio.</li>
+    <li><b>Cancelaciones con tus reglas</b>Hasta cuándo se puede cancelar y si la seña vuelve. Se aplican solas.</li>
+    <li><b>Turnos fijos</b>"Todos los martes a las 20": lo cargás una vez y se repite 8 semanas.</li>
+    <li><b>Tu equipo</b>Quien atiende la cancha entra con su mail, con los permisos que elijas.</li>
+  </ul>
+  <div class="indice">
+    <section class="cli"><span class="chip chip--cliente"><i></i>Lo que ve tu cliente</span><h2>bookea.ar/tu-negocio</h2>
+      <ul><li>Tu página<span>02</span></li><li>Tus horarios libres<span>03</span></li><li>Pagar la seña y Mis turnos<span>04</span></li></ul></section>
+    <section class="pan"><span class="chip chip--panel"><i></i>Lo que ves vos</span><h2>Tu panel</h2>
+      <ul><li>La agenda<span>05</span></li><li>Mi negocio y Mercado Pago<span>06</span></li><li>Finanzas, clientes y equipo<span>07</span></li></ul></section>
+  </div>
+  <p class="nota" style="margin-top:5mm">Todas las imágenes son capturas de la app, con un negocio de ejemplo: Los Álamos Pádel, en Tunuyán. Los nombres, los turnos y los montos son de ejemplo.</p>
+  <div class="pie" style="margin-top:auto"><span>Guía para dueños de canchas</span><span>02 / 09</span></div>
+</section>
+
+<!-- ========== 3 · Tu página ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--cliente"><i></i>Lo que ve tu cliente</span><span>02 · Tu página</span></div>
+  <h1>Tu página, con tu nombre y tus fotos.</h1>
+  <p class="bajada">Cada negocio tiene dos direcciones: <b>bookea.ar/losalamos</b>, su página, y <b>bookea.ar/losalamos/reservar</b>, sus turnos. La página la armamos nosotros con tu logo, tus fotos y tu historia.</p>
+  <div class="marco" style="margin-bottom:5mm">
+    <img src="impresion/pagina-portada.jpg" alt="La página de Los Álamos Pádel en bookea.ar">
+    <span class="pin" data-x=".535" data-y=".39">1</span><span class="pin" data-x=".585" data-y=".514">2</span><span class="pin" data-x=".72" data-y=".565">3</span>
+    <span class="pin" data-x=".905" data-y=".05">4</span>
+  </div>
+  <div class="fila">
+    <div style="flex:0 0 94mm"><div class="marco marco--recorte" style="--asp:2880/1620" data-arriba="0" data-alto=".9">
+      <img src="impresion/pagina-segunda.jpg" alt="Más abajo: la historia del lugar y las canchas">
+      <span class="pin" data-x=".955" data-y=".085">5</span><span class="pin" data-x=".39" data-y=".44">6</span><span class="pin" data-x=".84" data-y=".25">7</span>
+    </div>
+    <div class="dato" style="margin-top:4mm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span><b>La armamos nosotros.</b> Nos mandás tu logo, tus fotos y tu historia, y la publicamos. Vos la ves desde tu panel, en "Ver tu página web".</span></div></div>
+    <ol class="ley" style="flex:1">
+      <li><b>Tu logo</b>O tus iniciales, mientras no tengas uno.</li>
+      <li><b>Rubro y ciudad</b>Para que te encuentren los que juegan cerca.</li>
+      <li><b>Tu nombre, sobre tu foto</b>La portada ocupa toda la pantalla.</li>
+      <li><b>Tus redes</b>Instagram, TikTok, Facebook y WhatsApp.</li>
+      <li><b>Tu frase y tu historia</b>Lo que hace distinto a tu lugar.</li>
+      <li><b>Lo que tenés</b>Canchas, horarios, servicios y dónde queda, con el mapa.</li>
+      <li><b>Tus fotos</b>Las de tus canchas, no fotos genéricas.</li>
+    </ol>
+  </div>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>03 / 09</span></div>
+</section>
+
+<!-- ========== 4 · Horarios libres ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--cliente"><i></i>Lo que ve tu cliente</span><span>03 · Tus horarios libres</span></div>
+  <h1>Ve tus horarios libres y elige el suyo.</h1>
+  <p class="bajada">En tu link de reservas aparecen los próximos siete días con los turnos libres de cada uno. Tu cliente toca un día, elige el horario y, si hay más de una cancha libre, en cuál quiere jugar.</p>
+  <div class="marco marco--recorte" style="--asp:2880/1656;margin-bottom:6mm" data-arriba=".08" data-alto=".92">
+    <img src="impresion/ficha-horario.jpg" alt="La página de turnos: los días, los horarios y la cancha">
+    <span class="pin" data-x=".432" data-y=".198">1</span><span class="pin" data-x=".80" data-y=".155">2</span><span class="pin" data-x=".084" data-y=".328">3</span>
+    <span class="pin" data-x=".451" data-y=".686">4</span><span class="pin" data-x=".899" data-y=".77">5</span><span class="pin" data-x=".77" data-y=".90">6</span>
+  </div>
+  <div class="fila">
+    <ol class="ley ley--2" style="flex:1">
+      <li><b>Lo esencial, arriba</b>La ciudad, la duración del turno y la seña.</li>
+      <li><b>Desde cuánto</b>El precio más bajo de tus franjas.</li>
+      <li><b>Siete días, con cupo</b>Cuántos turnos libres quedan en cada uno. Un día cerrado dice "Cerrado".</li>
+      <li><b>Los horarios del día</b>Por mañana, tarde y noche. Con una sola cancha libre, dice "Último lugar".</li>
+      <li><b>¿En qué cancha?</b>Si hay más de una libre a esa hora, elige cuál.</li>
+      <li><b>El resumen y "Ir a pagar"</b>Día, hora, cancha, seña y precio, antes de reservar.</li>
+    </ol>
+    <div style="flex:0 0 42mm"><p class="rotulo">En el celular</p><div class="celu"><div class="marco"><img src="impresion/ficha-celu.jpg" alt="Lo mismo en el celular"></div></div></div>
+  </div>
+  <div class="dato" style="margin-top:5mm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Los horarios salen de tu agenda.</b> Un turno que cargás a mano (por ejemplo, uno que te pidieron por teléfono) deja de aparecer libre: nunca se pisan.</span></div>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>04 / 09</span></div>
+</section>
+
+<!-- ========== 5 · Pagar la seña ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--cliente"><i></i>Lo que ve tu cliente</span><span>04 · Pagar la seña</span></div>
+  <h1>Paga la seña y el turno queda confirmado.</h1>
+  <p class="bajada">Para reservar, tu cliente entra con su cuenta. Le guardamos el turno 10 minutos mientras paga la seña en Mercado Pago, con su tarjeta o con el dinero de su cuenta. El resto lo paga en tu lugar.</p>
+  <div class="marco marco--recorte" style="--asp:2880/1440;margin-bottom:4mm" data-arriba=".085" data-alto=".8">
+    <img src="impresion/pago.jpg" alt="La pantalla para confirmar el turno y pagar la seña">
+    <span class="pin" data-x=".619" data-y=".242">1</span><span class="pin" data-x=".727" data-y=".168">2</span><span class="pin" data-x=".8975" data-y=".278">3</span>
+    <span class="pin" data-x=".905" data-y=".475">4</span><span class="pin" data-x=".665" data-y=".552">5</span><span class="pin" data-x=".895" data-y=".792">6</span>
+  </div>
+  <div class="marco marco--recorte" style="--asp:2880/774;margin-bottom:5mm" data-arriba=".2" data-alto=".43">
+    <img src="impresion/mis-turnos.jpg" alt="Mis turnos: el turno confirmado">
+    <span class="pin" data-x=".07" data-y=".255">7</span><span class="pin" data-x=".165" data-y=".372">8</span><span class="pin" data-x=".362" data-y=".556">9</span><span class="pin" data-x=".642" data-y=".444">10</span>
+  </div>
+  <ol class="ley ley--3">
+    <li><b>El turno que eligió</b>Lugar, día, horario, cancha y duración.</li>
+    <li><b>Te lo guardamos</b>10 minutos para pagar: nadie le gana el horario.</li>
+    <li><b>Cuánto paga ahora</b>La seña, y lo que queda para pagar en el lugar.</li>
+    <li><b>Pagar con Mercado Pago</b>La seña entra en tu cuenta de Mercado Pago.</li>
+    <li><b>Tus reglas de cancelación</b>Hasta cuándo puede cancelar y si se le devuelve la seña.</li>
+    <li><b>Dónde queda</b>Tocando el mapa, abre Google Maps.</li>
+    <li><b>Confirmado</b>Y le llega el mail con el día, la hora y la cancha.</li>
+    <li><b>Su código</b>Cada turno tiene uno, para encontrarlo en tu agenda.</li>
+    <li><b>Seña y resto</b>Lo que ya pagó y lo que paga en el lugar.</li>
+    <li><b>Cancelar</b>Desde Mis turnos. Con tiempo, la seña vuelve sola.</li>
+  </ol>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>05 / 09</span></div>
+</section>
+
+<!-- ========== 6 · La agenda ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--panel"><i></i>Lo que ves vos</span><span>05 · La agenda</span></div>
+  <h1>La agenda: todas tus canchas, de un vistazo.</h1>
+  <p class="bajada">Entrás a tu panel desde <b>bookea.ar</b> → "Ingresar", con tu mail y tu contraseña, en la compu o en el celular. Cada cancha es una columna y cada turno, una tarjeta.</p>
+  <div class="marco" style="margin-bottom:6mm">
+    <img src="impresion/panel-agenda.jpg" alt="La agenda del panel con las tres canchas">
+    <span class="pin" data-x=".507" data-y=".092">1</span><span class="pin" data-x=".857" data-y=".083">2</span><span class="pin" data-x=".234" data-y=".24">3</span>
+    <span class="pin" data-x=".31" data-y=".32">4</span><span class="pin" data-x=".50" data-y=".693">5</span><span class="pin" data-x=".693" data-y=".693">6</span>
+    <span class="pin" data-x=".734" data-y=".205">7</span><span class="pin" data-x=".848" data-y=".442">8</span>
+  </div>
+  <div class="fila">
+    <ol class="ley ley--2" style="flex:1">
+      <li><b>Tu día en una línea</b>El próximo turno y cuántos horarios libres te quedan.</li>
+      <li><b>Cargar turno</b>Los que te piden por teléfono o en persona, y los turnos fijos de cada semana.</li>
+      <li><b>Tus canchas</b>Una columna por cancha, con su detalle.</li>
+      <li><b>Libre</b>Tocás y lo cargás ahí mismo.</li>
+      <li><b>Reservado en bookea.ar</b>En verde, con la seña cobrada.</li>
+      <li><b>Cargado a mano</b>En blanco: "Sin seña · por teléfono".</li>
+      <li><b>El próximo turno</b>Quién viene, a qué cancha y en cuánto tiempo.</li>
+      <li><b>Para cerrar</b>Los turnos que terminaron, para marcar si pagaron o si no vinieron.</li>
+    </ol>
+    <div style="flex:0 0 42mm"><p class="rotulo">En el celular</p><div class="celu"><div class="marco"><img src="impresion/panel-agenda-celu.jpg" alt="La agenda en el celular"></div></div></div>
+  </div>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>06 / 09</span></div>
+</section>
+
+<!-- ========== 7 · Mi negocio ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--panel"><i></i>Lo que ves vos</span><span>06 · Mi negocio</span></div>
+  <h1>Mi negocio: tus reglas, en un solo lugar.</h1>
+  <p class="bajada">Lo que cargás acá es lo que ven tus clientes, y cada cambio se guarda solo. Tus horarios, tus precios y tu seña: Bookea los aplica en cada reserva.</p>
+  <div class="marco" style="margin-bottom:4mm">
+    <img src="impresion/panel-negocio.jpg" alt="Mi negocio en el panel">
+    <span class="pin" data-x=".345" data-y=".157">1</span><span class="pin" data-x=".65" data-y=".157">2</span><span class="pin" data-x=".952" data-y=".157">3</span>
+    <span class="pin" data-x=".345" data-y=".702">4</span><span class="pin" data-x=".65" data-y=".702">5</span><span class="pin" data-x=".952" data-y=".702">6</span>
+  </div>
+  <div class="marco" style="margin-bottom:6mm">
+    <img src="impresion/panel-mercadopago.jpg" alt="La franja para cobrar la seña con Mercado Pago, conectada">
+    <span class="pin" data-x=".277" data-y=".21">7</span>
+  </div>
+  <ol class="ley ley--2">
+    <li><b>Tu negocio</b>Nombre, WhatsApp, dirección, ciudad y tu link, para copiar y compartir.</li>
+    <li><b>Horario</b>Qué días abrís y de qué hora a qué hora. Si cerrás después de medianoche, también.</li>
+    <li><b>Así te ven</b>Cómo te muestra bookea.ar, y si ya aparecés en la lista o qué te falta cargar.</li>
+    <li><b>Qué se reserva</b>Tus canchas, con su detalle (blindex, techada) y cuánto dura cada turno.</li>
+    <li><b>Precios por horario</b>Cada franja con su precio: la noche puede valer más que la tarde.</li>
+    <li><b>Seña y cancelaciones</b>El % de seña, hasta cuántas horas antes se puede cancelar y si se devuelve.</li>
+    <li style="grid-column:1/-1"><b>Mercado Pago, conectado</b>Lo conectás una vez desde acá. La seña de cada turno entra directo en tu cuenta; si cancelan con tiempo, se les devuelve sola. Sin Mercado Pago conectado, o con la seña en 0 %, los turnos se toman sin seña.</li>
+  </ol>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>07 / 09</span></div>
+</section>
+
+<!-- ========== 8 · Finanzas, clientes y equipo ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--panel"><i></i>Lo que ves vos</span><span>07 · Finanzas, clientes y equipo</span></div>
+  <h1>Lo que entró, quién juega y quién te ayuda.</h1>
+  <p class="bajada">Finanzas suma solo lo que se cobró por señas y turnos. Clientes se arma con cada reserva. Equipo te deja sumar a quien atiende la cancha, con los permisos que vos elijas.</p>
+  <div class="marco" style="margin-bottom:4mm">
+    <img src="impresion/panel-finanzas.jpg" alt="Finanzas en el panel">
+    <span class="pin" data-x=".34" data-y=".165">1</span><span class="pin" data-x=".82" data-y=".166">2</span><span class="pin" data-x=".2775" data-y=".62">3</span><span class="pin" data-x=".502" data-y=".776">4</span>
+  </div>
+  <div class="fila" style="margin-bottom:6mm;gap:4mm">
+    <div style="flex:1"><div class="marco marco--recorte" style="--asp:2880/1260" data-arriba="0" data-alto=".7">
+      <img src="impresion/panel-clientes.jpg" alt="Clientes en el panel">
+      <span class="pin" data-x=".94" data-y=".19">5</span><span class="pin" data-x=".955" data-y=".49">6</span>
+    </div></div>
+    <div style="flex:1"><div class="marco marco--recorte" style="--asp:2880/1260" data-arriba="0" data-alto=".7">
+      <img src="impresion/panel-equipo.jpg" alt="Equipo en el panel">
+      <span class="pin" data-x=".845" data-y=".108">7</span><span class="pin" data-x=".40" data-y=".56">8</span>
+    </div></div>
+  </div>
+  <ol class="ley ley--2">
+    <li><b>Lo cobrado</b>Del mes, con el gráfico de cada día y el promedio.</li>
+    <li><b>Últimos cobros</b>Uno por uno, y todo en una planilla de Excel.</li>
+    <li><b>Las cuentas del período</b>Señas cobradas, turnos pagados, los que no vinieron y lo que falta cobrar.</li>
+    <li><b>Por cancha y por horario</b>Cuál deja más y en qué franja.</li>
+    <li><b>Tus clientes</b>Cuántos vuelven, los turnos fijos y quién faltó alguna vez.</li>
+    <li><b>WhatsApp, a un toque</b>Para escribirle a cualquiera de la lista.</li>
+    <li><b>Sumar a alguien</b>Le mandás un link por WhatsApp y entra con su mail.</li>
+    <li><b>Qué puede hacer cada uno</b>Ver la agenda, cargar turnos, ver clientes o finanzas, cambiar Mi negocio.</li>
+  </ol>
+  <div class="pie"><span>Guía para dueños de canchas</span><span>08 / 09</span></div>
+</section>
+
+<!-- ========== 9 · Cómo empezar ========== -->
+<section class="hoja">
+  <div class="cab"><span class="chip chip--empezar"><i></i>Cómo empezar</span><span>08 · De la cuenta al primer turno</span></div>
+  <h1>De tu cuenta a tu primer turno con seña.</h1>
+  <p class="bajada">Son cinco pasos, y el más largo es cargar tus horarios y precios.</p>
+  <ol class="empezar">
+    <li><div><b>Creá tu cuenta</b><p>En <code>bookea.ar</code> → "Sumá tu negocio": tu nombre, el del negocio y el rubro. Te llega un mail para confirmar.</p></div></li>
+    <li><div><b>Te aprobamos</b><p>Revisamos tu negocio y te avisamos por mail. Desde ahí entrás al panel con tu mail y tu contraseña.</p></div></li>
+    <li><div><b>Cargá Mi negocio</b><p>Canchas, horarios, precios, seña y reglas de cancelación. Con la ciudad y tu WhatsApp, aparecés en la lista de bookea.ar.</p></div></li>
+    <li><div><b>Conectá Mercado Pago</b><p>Un botón en Mi negocio. Desde ese momento, la seña de cada turno entra en tu cuenta.</p></div></li>
+    <li><div><b>Compartí tu link</b><p><code>bookea.ar/tu-negocio</code> en tu Instagram, en tu estado de WhatsApp y en cada respuesta a "¿hay cancha hoy?".</p></div></li>
+  </ol>
+  <div class="dos">
+    <div class="caja"><h2>Tené a mano</h2>
+      <ul class="tilde">
+        <li>Tus canchas y cómo las llamás (Cancha 1, techada…).</li>
+        <li>Los horarios de cada día y cuánto dura un turno.</li>
+        <li>El precio de cada franja horaria.</li>
+        <li>El % de seña y hasta cuándo se puede cancelar.</li>
+        <li>Tu cuenta de Mercado Pago.</li>
+        <li>Tu logo y fotos de tus canchas, para tu página.</li>
+      </ul></div>
+    <div class="caja"><h2>Preguntas frecuentes</h2>
+      <div class="faq">
+        <p><b>¿Quién recibe la plata de la seña?</b>Vos: se cobra con tu cuenta de Mercado Pago y entra directo ahí.</p>
+        <p><b>¿Qué pasa si un cliente cancela?</b>Se aplican tus reglas y el turno se libera solo.</p>
+        <p><b>¿Puedo seguir tomando turnos por teléfono?</b>Sí: los cargás en la agenda y conviven con los del link.</p>
+        <p><b>¿Sirve para turnos fijos semanales?</b>Sí: lo cargás una vez y se repite las próximas 8 semanas.</p>
+      </div></div>
+  </div>
+  <div class="cierre"><p>¿Lo armamos juntos?<span>Escribinos y te ayudamos a cargar tu negocio y tu página.</span></p>
+    <div class="dir"><span>Escribinos</span>hola@bookea.ar<span style="margin-top:2mm">Entrá</span>bookea.ar</div></div>
+  <div class="pie" style="margin-top:5mm"><span>Guía para dueños de canchas</span><span>09 / 09</span></div>
+</section>
+
+<!-- El isotipo, para la marca chica de arriba -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <mask id="iso-panzas" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <path d="M391,180 H520 A175,175 0 0 1 520,530 H391 Z" fill="#fff"/><path d="M391,426 H545 A197,197 0 0 1 545,820 H391 Z" fill="#fff"/>
+      <path d="M391,284 H520 A71,71 0 0 1 520,426 H391 Z" fill="#000"/><path d="M391,530 H545 A93,93 0 0 1 545,716 H391 Z" fill="#000"/>
+    </mask>
+    <g id="iso"><rect width="1000" height="1000" rx="200" fill="#11151c"/><g transform="translate(8,0)"><g mask="url(#iso-panzas)">
+      <polygon points="0,0 1000,0 1000,553.38 0,377.06" fill="#1fa08c"/><polygon points="0,377.06 1000,553.38 1000,1000 0,1000" fill="#e4572e"/></g>
+      <rect x="255" y="180" width="136" height="640" fill="#f5ecd7"/></g></g>
+  </defs>
+</svg>
+
+<script>
+// Números sobre las capturas: data-x y data-y son fracciones de la imagen entera; con un recorte (data-arriba, data-alto),
+// la altura se cuenta dentro del recorte
+// Los recortes llevan su alto fijo (el ancho por la proporción de --asp): al imprimir, Chrome no siempre respeta aspect-ratio
+const fijarRecortes = () => document.querySelectorAll(".marco--recorte").forEach((m) => {
+  const [a, b] = getComputedStyle(m).getPropertyValue("--asp").split("/").map(Number);
+  m.style.aspectRatio = "auto"; m.style.height = (m.getBoundingClientRect().width * b / a).toFixed(2) + "px";
+});
+fijarRecortes(); addEventListener("beforeprint", fijarRecortes);
+document.querySelectorAll(".marco").forEach((m) => {
+  const arriba = +(m.dataset.arriba || 0), alto = +(m.dataset.alto || 1);
+  if (m.dataset.alto) { m.style.setProperty("--arriba", arriba); }
+  m.querySelectorAll(".pin").forEach((p) => {
+    p.style.left = (+p.dataset.x * 100) + "%";
+    p.style.top = ((+p.dataset.y - arriba) / alto * 100) + "%";
+  });
+});
+
+// Portada (Ranura Viva): una grilla de turnos, 7 días × 3 canchas, de 08:00 a 00:00 cada 20 minutos. Las ranuras ocupadas
+// dibujan la B del isotipo: el asta en crema, la panza de arriba en verde agua y la de abajo en naranja, con el corte a 10°.
+(function () {
+  const C = 21, F = 48, ROT = 9, W = 178, gapC = 1.05, gapDia = 2.6, gapF = .95, hR = 2.75;
+  const anchoUtil = W - ROT - 6 * gapDia - 14 * gapC, wR = anchoUtil / C, top = 7;
+  const x0 = ROT, H = top + F * (hR + gapF) + 2;
+  const colX = (c) => x0 + c * (wR + gapC) + Math.floor(c / 3) * (gapDia - gapC);
+  const filY = (f) => top + f * (hR + gapF);
+  // la B en el espacio del isotipo (viewBox 1000, con el corrimiento de 8)
+  const d = (x, y, cx, cy) => Math.hypot(x - cx, y - cy);
+  const enB = (x, y) => {
+    if (x >= 263 && x <= 399 && y >= 180 && y <= 820) return "#f5ecd7";
+    const arriba = ((x >= 399 && x <= 528 && y >= 180 && y <= 530) || (x > 528 && d(x, y, 528, 355) <= 175))
+      && !((x >= 399 && x <= 528 && y >= 284 && y <= 426) || (x > 528 && d(x, y, 528, 355) <= 71));
+    const abajo = ((x >= 399 && x <= 553 && y >= 426 && y <= 820) || (x > 553 && d(x, y, 553, 623) <= 197))
+      && !((x >= 399 && x <= 553 && y >= 530 && y <= 716) || (x > 553 && d(x, y, 553, 623) <= 93));
+    if (!arriba && !abajo) return null;
+    const linea = 377.06 + (553.38 - 377.06) * (x - 8) / 1000;
+    return y < linea ? "#1fa08c" : "#e4572e";
+  };
+  // la B ocupa casi toda la altura de la grilla, centrada en el ancho
+  const altoB = (F - 4) * (hR + gapF), esc = altoB / 640, anchoB = (750 - 263) * esc;
+  const bx0 = x0 + (W - x0 - anchoB) / 2 + 4, by0 = filY(2);
+  let s = `<svg viewBox="0 0 ${W} ${H.toFixed(2)}" xmlns="http://www.w3.org/2000/svg">`;
+  const DIAS = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
+  DIAS.forEach((dn, i) => { const cx = (colX(i * 3) + colX(i * 3 + 2) + wR) / 2;
+    s += `<text x="${cx.toFixed(2)}" y="4" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="2.2" letter-spacing=".5" fill="#f5ecd7" fill-opacity=".5">${dn}</text>`; });
+  for (let f = 0; f <= F; f += 6) { const h = (8 * 60 + f * 20) % 1440, t = `${String(Math.floor(h / 60)).padStart(2, "0")}:00`;
+    s += `<text x="0" y="${(filY(f) + hR * .8).toFixed(2)}" font-family="JetBrains Mono" font-weight="500" font-size="2" fill="#f5ecd7" fill-opacity=".45">${t}</text>`; }
+  // qué ranura va llena; una llena sin ninguna vecina llena (una astilla de la curva) queda vacía
+  const lleno = [];
+  for (let f = 0; f < F; f++) { lleno[f] = []; for (let c = 0; c < C; c++) {
+    const cx = colX(c) + wR / 2, cy = filY(f) + hR / 2;
+    lleno[f][c] = enB(263 + (cx - bx0) / esc, 180 + (cy - by0) / esc);
+  } }
+  const vecina = (f, c) => [[f - 1, c], [f + 1, c], [f, c - 1], [f, c + 1]].some(([a, b]) => lleno[a] && lleno[a][b]);
+  for (let f = 0; f < F; f++) for (let c = 0; c < C; c++) {
+    const x = colX(c), y = filY(f);
+    const col = lleno[f][c] && vecina(f, c) ? lleno[f][c] : null;
+    s += col ? `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${wR.toFixed(2)}" height="${hR}" rx="${hR / 2}" fill="${col}"/>`
+      : `<rect x="${(x + .1).toFixed(2)}" y="${(y + .1).toFixed(2)}" width="${(wR - .2).toFixed(2)}" height="${hR - .2}" rx="${(hR - .2) / 2}" fill="none" stroke="#f5ecd7" stroke-opacity=".16" stroke-width=".18"/>`;
+  }
+  s += "</svg>";
+  document.getElementById("tapa-arte").innerHTML = s;
+})();
+</script>
+</body>
+</html>
