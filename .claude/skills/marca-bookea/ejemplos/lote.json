@@ -1,8 +1,53 @@
 [
-  { "formato": "posteo", "estilo": "noche", "rotulo": "Para negocios", "titulo": "Cada turno vacío es", "resaltado": "plata que no vuelve.", "boton": "Sumá tu negocio", "salida": "salida/1-posteo-noche.png" },
-  { "formato": "posteo", "estilo": "crema", "rotulo": "Turnos online", "titulo": "Reservá turnos", "resaltado": "en segundos.", "texto": "Pádel, fútbol, tenis, barbería y más negocios con turnos.", "salida": "salida/2-posteo-crema.png" },
-  { "formato": "posteo", "estilo": "noche", "foto": "../../../../assets/m-barbero.webp", "rotulo": "Barbería", "titulo": "Tu barbería,", "resaltado": "con agenda online.", "boton": "Sumá tu negocio", "credito": "Foto: Nenad Stojkovic · CC BY 2.0", "salida": "salida/3-posteo-foto.png" },
-  { "formato": "historia", "estilo": "naranja", "rotulo": "Para negocios", "titulo": "Cobrá la seña", "resaltado": "al reservar.", "texto": "Con Mercado Pago, directo a tu cuenta.", "boton": "Sumá tu negocio", "salida": "salida/4-historia-naranja.png" },
-  { "formato": "og", "estilo": "noche", "rotulo": "Turnos online", "titulo": "Reservá turnos", "resaltado": "en segundos.", "texto": "Pádel, fútbol, tenis, barbería y más.", "salida": "salida/5-og.png" },
-  { "formato": "perfil", "salida": "salida/6-perfil.png" }
+ {
+  "formato": "posteo",
+  "estilo": "noche",
+  "rotulo": "Para negocios",
+  "titulo": "Cada turno vacío es",
+  "resaltado": "plata que no vuelve.",
+  "boton": "Sumá tu negocio",
+  "salida": "salida/1-posteo-noche.png"
+ },
+ {
+  "formato": "posteo",
+  "estilo": "crema",
+  "rotulo": "Turnos online",
+  "titulo": "Reservá turnos",
+  "resaltado": "en segundos.",
+  "texto": "Pádel, fútbol, tenis, barbería y más negocios con turnos.",
+  "salida": "salida/2-posteo-crema.png"
+ },
+ {
+  "formato": "posteo",
+  "estilo": "noche",
+  "foto": "../../../../assets/m-barbero.webp",
+  "rotulo": "Barbería",
+  "titulo": "Tu barbería,",
+  "resaltado": "con agenda online.",
+  "boton": "Sumá tu negocio",
+  "salida": "salida/3-posteo-foto.png"
+ },
+ {
+  "formato": "historia",
+  "estilo": "naranja",
+  "rotulo": "Para negocios",
+  "titulo": "Cobrá la seña",
+  "resaltado": "al reservar.",
+  "texto": "Con Mercado Pago, directo a tu cuenta.",
+  "boton": "Sumá tu negocio",
+  "salida": "salida/4-historia-naranja.png"
+ },
+ {
+  "formato": "og",
+  "estilo": "noche",
+  "rotulo": "Turnos online",
+  "titulo": "Reservá turnos",
+  "resaltado": "en segundos.",
+  "texto": "Pádel, fútbol, tenis, barbería y más.",
+  "salida": "salida/5-og.png"
+ },
+ {
+  "formato": "perfil",
+  "salida": "salida/6-perfil.png"
+ }
 ]

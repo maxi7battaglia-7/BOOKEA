@@ -72,7 +72,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
 
 /* ---------- Formatos ---------- */
 .f-historia { padding: 23vw 7.4vw 23vw; --alto-foto: 56%; }   /* ~250 px libres arriba y abajo: ahí van la barra, el nombre y "Enviar mensaje" */
-.f-cuadrado { --alto-foto: 50%; }
+.f-cuadrado { --alto-foto: 50%; padding: 7vw 13.5vw 6.4vw; }   /* en la grilla del perfil Instagram la muestra en 3:4: los costados se cortan */
 .f-cuadrado .arte { margin: 3.4vw 0 3.8vw; }
 /* Horizontales: texto a la izquierda, arte o foto a la derecha */
 .f-og, .f-banner { display: grid; grid-template-columns: 1fr 41%; grid-template-rows: auto 1fr auto; column-gap: 4vw; padding: 5vw 5.2vw 4.4vw; }
@@ -94,6 +94,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
 .f-og.con-foto .panel, .f-banner.con-foto .panel { inset: 0 auto 0 0; width: calc(54% + 6vw); height: 100%; clip-path: polygon(0 0, 100% 0, calc(100% - 6vw) 100%, 0 100%); }
 .f-og.con-foto .cab .marca, .f-banner.con-foto .cab .marca { color: inherit; text-shadow: none; }
 .f-og.con-foto .cab__rot, .f-banner.con-foto .cab__rot { color: var(--rot); text-shadow: none; }
+/* ---------- Otras formas de poner la foto (disposicion), para que la grilla no sea siempre igual ---------- */
+/* completa: la foto en toda la pieza y el texto en una tarjeta abajo a la izquierda, con su borde derecho a 10° */
+.d-completa .foto { inset: 0; height: 100%; }
+.d-completa .panel, .d-completa .arte { display: none; }
+.tarjeta { position: absolute; z-index: 2; left: 0; bottom: 0; width: 84%; padding: 6.4vw calc(7.4vw + var(--sesgo, 8vw)) 5.6vw 7.4vw;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--sesgo, 8vw)) 100%, 0 100%); }
+.tarjeta .pie { margin-top: 3.4vw; }
+.e-noche .tarjeta { background: var(--noche); } .e-crema .tarjeta { background: var(--crema); }
+.e-blanco .tarjeta { background: #fff; } .e-naranja .tarjeta { background: var(--naranja); }
+/* lado: la foto en la mitad derecha, a toda la altura; el texto a la izquierda, con el corte a 10° entre los dos */
+.d-lado .foto { inset: 0 0 0 auto; width: 52%; height: 100%; }
+.d-lado .panel { inset: 0 auto 0 0; width: calc(48% + var(--sesgo, 8vw)); height: 100%; clip-path: polygon(0 0, 100% 0, calc(100% - var(--sesgo, 8vw)) 100%, 0 100%); }
+.d-lado > .cab, .d-lado > .bloque, .d-lado > .pie { max-width: calc(48vw - 9vw); }
+.d-lado .cab .marca { color: inherit; text-shadow: none; }
+.d-lado .cab__rot { display: none; }
+.d-lado .texto { font-size: 2.7vw; }
+
 /* Perfil: el isotipo a todo el cuadrado (las redes lo recortan en círculo y la B queda entera adentro) */
 .f-perfil { padding: 0; align-items: center; justify-content: center; background: var(--noche); }
 .f-perfil > :not(.solo-iso) { display: none !important; }
@@ -144,12 +161,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
 // ---------- Datos ----------
 const D = Object.assign({ formato: "posteo", estilo: "noche", motivo: "ranura", rotulo: "", titulo: "Reservá turnos en segundos.",
   resaltado: "", texto: "", boton: "", foto: "", credito: "", esquina: "", pie: "bookea.ar", foco: "",
-  captura: "", recorte: "0,1", marco: "celu", url: "bookea.ar", pin: "", icono: "b" },
+  captura: "", recorte: "0,1", marco: "celu", url: "bookea.ar", pin: "", icono: "b", disposicion: "arriba", altoFoto: "" },
   (() => { try { return JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"); } catch (e) { return {}; } })());
 const L = document.getElementById("lienzo");
 const conFoto = !!D.foto && !["perfil", "destacada"].includes(D.formato);
 const conCaptura = !!D.captura && !conFoto && !["perfil", "destacada"].includes(D.formato);
-L.className = `f-${D.formato} e-${D.estilo} m-${conFoto ? "foto" : conCaptura ? "captura" : D.motivo}${conFoto ? " con-foto" : ""}`;
+// disposicion de la foto: arriba (la de siempre; altoFoto cambia cuánto ocupa), completa o lado. En og y banner va a la derecha.
+const DISP = conFoto && !["og", "banner"].includes(D.formato) ? (["completa", "lado"].includes(D.disposicion) ? D.disposicion : "arriba") : "";
+L.className = `f-${D.formato} e-${D.estilo} m-${conFoto ? "foto" : conCaptura ? "captura" : D.motivo}${conFoto ? " con-foto" : ""}${DISP ? " d-" + DISP : ""}`;
+// el corte a 10° de la marca, del alto de la pieza (tan 10° ≈ 0,176)
+L.style.setProperty("--sesgo", (innerHeight / innerWidth * 100 * 0.1763 * (DISP === "completa" ? 0.42 : 1)).toFixed(2) + "vw");
+if (DISP === "arriba" && D.altoFoto) L.style.setProperty("--alto-foto", D.altoFoto);
 const $ = (s) => L.querySelector(s);
 const poner = (sel, txt) => { const e = $(sel); if (txt) e.textContent = txt; else e.style.display = "none"; };
 // Isotipo según el fondo: sobre crema, la variante crema; sobre lo demás, el principal (baldosa noche)
@@ -164,6 +186,8 @@ $(".pie__der").textContent = D.credito;
 const h = $(".titulo"); h.textContent = D.titulo || "";
 if (D.resaltado) { if (h.textContent) h.append(document.createTextNode(" ")); const em = document.createElement("em"); em.textContent = D.resaltado; h.append(em); }
 if (conFoto) { $(".foto img").src = D.foto; if (D.foco) L.style.setProperty("--foco", D.foco); }
+// completa: el texto y el pie van juntos en la tarjeta de abajo
+if (DISP === "completa") { const t = document.createElement("div"); t.className = "tarjeta"; t.append($(".bloque"), $(".pie")); L.append(t); }
 
 // ---------- Ranura Viva: 7 días × 3 columnas de turnos; las ocupadas dibujan la B del isotipo ----------
 // (la geometría de assets/isotipo.svg: asta, panza de arriba verde agua, la de abajo naranja, corte a 10°)
@@ -243,9 +267,12 @@ if (D.formato === "destacada") {
 
 // ---------- El título se achica hasta entrar (sin pasar de sus líneas máximas); render.js lo llama ----------
 const BASE = { posteo: conCaptura ? 8 : 9.4, cuadrado: 8.2, historia: 10.2, og: 5.6, banner: 4.4, perfil: 8, destacada: 8 }[D.formato] || 9;
-const MAX_LINEAS = { posteo: 4, cuadrado: 3, historia: 5, og: 3, banner: 2, perfil: 3 }[D.formato] || 4;
+const MAX_LINEAS = DISP === "lado" ? 5 : ({ posteo: 4, cuadrado: 3, historia: 5, og: 3, banner: 2, perfil: 3 }[D.formato] || 4);
+// solo texto (motivo ninguno): la letra grande ocupa el lugar de la B
+const SOLO_TEXTO = !conFoto && !conCaptura && D.motivo === "ninguno" && !["og", "banner", "perfil", "destacada"].includes(D.formato);
+const BASE_D = DISP === "lado" ? BASE * .8 : DISP === "completa" ? BASE * .86 : SOLO_TEXTO ? BASE * 1.45 : BASE;
 window.ajustar = () => {
-  const vw = innerWidth / 100; let t = BASE;
+  const vw = innerWidth / 100; let t = BASE_D;
   const lineas = () => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight));
   const caja = L.getBoundingClientRect();
   // algo se pasa del borde de abajo, se pisa con lo que sigue o una palabra larga no entra a lo ancho
@@ -256,10 +283,13 @@ window.ajustar = () => {
   // la B (o la captura) necesita su lugar: si el texto la deja muy chica, se achica el título
   const minimo = conCaptura ? .42 : !conFoto && D.motivo === "ranura" && !["og", "banner"].includes(D.formato) ? .18 : 0;
   const chocaArte = () => { const a = $(".arte"); return minimo > 0 && getComputedStyle(a).display !== "none" && a.getBoundingClientRect().height < innerHeight * minimo; };
+  // con la foto arriba, el texto no puede subirse a la foto; en la completa, la tarjeta no pasa de la mitad
+  const tapaFoto = () => (DISP === "arriba" && $(".bloque").getBoundingClientRect().top < $(".foto").getBoundingClientRect().bottom + vw)
+    || (DISP === "completa" && $(".tarjeta").getBoundingClientRect().height > innerHeight * .52);
   h.style.fontSize = t * vw + "px";
-  while ((lineas() > MAX_LINEAS || desborda() || chocaArte()) && t > BASE * .5) { t -= .2; h.style.fontSize = t * vw + "px"; }
+  while ((lineas() > MAX_LINEAS || desborda() || chocaArte() || tapaFoto()) && t > BASE_D * .5) { t -= .2; h.style.fontSize = t * vw + "px"; }
   medirCaptura();
-  return { escala: +(t / BASE).toFixed(2), lineas: h.textContent ? lineas() : 0, desborda: desborda(), arteChica: chocaArte() };
+  return { escala: +(t / BASE_D).toFixed(2), lineas: h.textContent ? lineas() : 0, desborda: desborda() || tapaFoto(), arteChica: chocaArte() };
 };
 </script>
 </body>

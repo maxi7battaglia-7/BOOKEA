@@ -48,13 +48,14 @@ node .claude/skills/marca-bookea/scripts/render.js --formato posteo --estilo noc
 | `formato` | `posteo` 1080×1350 · `cuadrado` 1080×1080 · `historia` 1080×1920 · `og` 1200×630 (vista previa de link) · `banner` 1500×500 · `perfil` 1080×1080 (solo el isotipo) · `destacada` 1080×1920 (portada de destacada: un ícono, `icono` = `b`, `calendario`, `celu`, `local`, `pregunta`, `pelota` o `tijera`) |
 | `estilo` | `noche` (el de siempre) · `crema` · `blanco` · `naranja` (para algo que tiene que gritar; uno cada tanto) |
 | `motivo` | `ranura` (la grilla con la B, por defecto) · `ninguno` (solo texto, centrado) |
-| `foto` | ruta a una imagen: va arriba (o a la derecha en `og`/`banner`) con el corte a 10°; reemplaza a la grilla |
+| `foto` | ruta a una imagen, con el corte a 10° hacia el texto; reemplaza a la grilla. `disposicion`: `arriba` (por defecto; `altoFoto` cambia cuánto ocupa, ej. `"66%"`), `completa` (la foto en toda la pieza y el texto en una tarjeta abajo) o `lado` (la foto en la mitad derecha). En `og`/`banner` va a la derecha |
 | `captura` | una pantalla real de la app debajo del texto, en marco de celular (`marco: celu`) o de compu (`marco: compu`, con `url` en la barra); `recorte` = `"y0,y1"` o `"x0,y0,x1,y1"` (fracciones de la imagen); `pin` = `"x,y"` dentro del recorte: un círculo naranja que señala, como los números de las guías |
 | texto | `rotulo` (chico, mono), `titulo` + `resaltado` (el remate en naranja), `texto` (una línea de apoyo), `boton`, `esquina` (rótulo arriba a la derecha), `pie` (por defecto bookea.ar), `credito` (de la foto), `foco` (qué parte de la foto se ve, ej. `"50% 30%"`) |
 
 - **Ejemplo completo:** el kit de Instagram del repo (`marca/instagram/lote.json` y `armar.js`, con un LEEME): grilla de 9 posteos, dos carruseles con capturas reales, historias, destacadas y perfil.
 - **Varias de una vez:** `--lote piezas.json` con una lista de piezas (cada una con sus campos y `salida`; las rutas, relativas al JSON). Hay un ejemplo en `ejemplos/lote.json`.
 - **El título se achica solo** hasta entrar; si se achica mucho o algo no entra, el script avisa (y sale con 1): acortá el texto, no lo dejes así.
+- **Que no sean todas iguales:** en una grilla, alterná formato (posteo y cuadrado), disposición de la foto y fondo, y usá cada foto una sola vez. Sin nombres de fotógrafos en la imagen: preferí fotos propias o de dominio público (CC0); si una pide crédito (CC BY), el crédito va en el texto de la publicación. Nada de CC BY-SA en piezas con texto.
 - **Mirá siempre el PNG** (con Read) antes de entregarlo: que el título se lea, que nada tape la cara de la foto y que no haya dos diagonales.
 - Medidas, zonas seguras de cada red y cuál usar para qué: `references/formatos.md`.
 

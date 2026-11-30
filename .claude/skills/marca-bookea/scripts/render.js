@@ -14,6 +14,7 @@
 // Captura de la app (en vez de la grilla o la foto): captura (ruta a la imagen), marco (celu o compu), recorte ("y0,y1" o
 // "x0,y0,x1,y1", fracciones de la imagen), pin ("x,y" dentro del recorte: un círculo naranja que señala), url (la barra de la compu).
 // Portada de destacada (formato destacada, 1080×1920): icono (b, calendario, celu, local, pregunta, pelota, tijera).
+// Con foto: disposicion (arriba, completa o lado) y altoFoto (cuánto ocupa la foto de arriba, ej. "66%").
 // Sale con 1 si alguna pieza tiene un aviso (texto que no entra, letras que no cargaron), con 2 si los datos están mal.
 const fs = require('fs');
 const path = require('path');

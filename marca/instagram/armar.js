@@ -10,7 +10,7 @@ const { pathToFileURL } = require('url');
 const AQUI = __dirname, SAL = path.join(AQUI, 'salida');
 const RENDER = path.join(AQUI, '../../.claude/skills/marca-bookea/scripts/render.js');
 // La grilla como queda en el perfil: lo último publicado arriba a la izquierda (de un carrusel se ve la primera)
-const GRILLA = ['09-todo-con-turno', '08-cobra-la-sena', '07a-para-negocios', '06-futbol', '05-barberia', '04-la-semana', '03a-como-reservar', '02-padel', '01-presentacion'];
+const GRILLA = ['09-sin-llamar', '08-cobra-la-sena', '07a-para-negocios', '06-futbol', '05-barberia', '04-la-semana', '03a-como-reservar', '02-padel', '01-presentacion'];
 const DESTACADAS = [['reservar', 'Reservar'], ['como-funciona', 'Cómo funciona'], ['negocios', 'Negocios'], ['preguntas', 'Preguntas'], ['bookea', 'Bookea']];
 
 (async () => {

@@ -7,14 +7,15 @@
   "rotulo": "Esto es Bookea",
   "titulo": "Reservá turnos",
   "resaltado": "en segundos.",
-  "texto": "Pádel, fútbol, tenis, barberías y todo negocio que trabaja con turnos."
+  "texto": "Ves los horarios libres, reservás y pagás la seña, todo desde el celu."
  },
  {
   "salida": "salida/02-padel.png",
   "formato": "posteo",
   "estilo": "noche",
-  "foto": "../../assets/p-saque.webp",
-  "foco": "50% 30%",
+  "disposicion": "lado",
+  "foto": "../../assets/p-espera.webp",
+  "foco": "36% 50%",
   "rotulo": "Pádel",
   "titulo": "¿Hay cancha hoy?",
   "resaltado": "Fijate en bookea.ar."
@@ -87,17 +88,18 @@
   "salida": "salida/05-barberia.png",
   "formato": "posteo",
   "estilo": "crema",
-  "foto": "fotos/barbero.jpg",
-  "foco": "50% 38%",
+  "disposicion": "completa",
+  "foto": "fotos/barberia-barba.jpg",
+  "foco": "62% 38%",
   "rotulo": "Barberías",
   "titulo": "Elegí el horario",
-  "resaltado": "y con quién te atendés.",
-  "credito": "Foto: Nenad Stojković · CC BY 2.0"
+  "resaltado": "y con quién te atendés."
  },
  {
   "salida": "salida/06-futbol.png",
   "formato": "posteo",
   "estilo": "noche",
+  "altoFoto": "66%",
   "foto": "fotos/futbol-noche.jpg",
   "foco": "50% 45%",
   "rotulo": "Fútbol",
@@ -176,24 +178,25 @@
  },
  {
   "salida": "salida/08-cobra-la-sena.png",
-  "formato": "posteo",
+  "formato": "cuadrado",
   "estilo": "naranja",
-  "motivo": "ranura",
+  "motivo": "ninguno",
   "rotulo": "Para negocios",
   "titulo": "Cobrá la seña",
   "resaltado": "al reservar.",
   "texto": "Con Mercado Pago, directo a tu cuenta. Si cancelan a tiempo, se devuelve sola."
  },
  {
-  "salida": "salida/09-todo-con-turno.png",
-  "formato": "posteo",
+  "salida": "salida/09-sin-llamar.png",
+  "formato": "cuadrado",
   "estilo": "blanco",
-  "foto": "fotos/padel-canchas.jpg",
-  "foco": "50% 50%",
-  "rotulo": "Bookea",
-  "titulo": "Pádel, fútbol, tenis, barberías",
-  "resaltado": "y todo lo que se reserva con turno.",
-  "credito": "Foto: Nenad Stojković · CC BY 2.0"
+  "foto": "fotos/celu-cafe.jpg",
+  "foco": "40% 55%",
+  "rotulo": "Turnos online",
+  "titulo": "Sin llamar",
+  "resaltado": "ni esperar respuesta.",
+  "texto": "Ves lo libre y reservás en el momento.",
+  "altoFoto": "54%"
  },
  {
   "salida": "salida/historia-1-hola.png",
@@ -208,15 +211,27 @@
  {
   "salida": "salida/historia-2-padel.png",
   "formato": "historia",
-  "estilo": "noche",
-  "foto": "../../assets/p-espera.webp",
-  "foco": "42% 30%",
+  "estilo": "crema",
+  "disposicion": "completa",
+  "foto": "fotos/padel-techada.jpg",
+  "foco": "62% 50%",
   "rotulo": "Pádel",
-  "titulo": "¿Hay cancha hoy?",
-  "resaltado": "Fijate en bookea.ar."
+  "titulo": "¿Sale partido hoy?",
+  "resaltado": "Fijate qué cancha está libre."
  },
  {
-  "salida": "salida/historia-3-negocios.png",
+  "salida": "salida/historia-3-barberia.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "altoFoto": "62%",
+  "foto": "fotos/barberia-noche.jpg",
+  "foco": "45% 50%",
+  "rotulo": "Barberías",
+  "titulo": "Tu corte,",
+  "resaltado": "a la hora que te queda bien."
+ },
+ {
+  "salida": "salida/historia-4-negocios.png",
   "formato": "historia",
   "estilo": "naranja",
   "motivo": "ranura",
