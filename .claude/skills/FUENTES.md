@@ -8,4 +8,4 @@
 | `slack-gif-creator` | github.com/anthropics/skills | commit e4bb5d9 2026-11-16 | Apache 2.0 (`LICENSE.txt`) |
 | `theme-factory` | github.com/anthropics/skills | commit e4bb5d9 2026-11-16 | Apache 2.0 (`LICENSE.txt`) |
 
-Se copiaron tal cual (30/11). Para actualizarlas, volver a copiar la carpeta desde su origen. `banana` necesita Python 3.11+ y una clave de Gemini (ver `marca-bookea/references/imagenes-ia.md`: nunca en el chat ni en el repo).
+Se copiaron tal cual (30/11); a `banana` se le sumó `.banana-claude-install.json` (la marca que deja su instalador, para que su `scripts/doctor.py` la reconozca). Para actualizarlas, volver a copiar la carpeta desde su origen. `banana` necesita Python 3.11+ y una clave de Gemini (ver `marca-bookea/references/imagenes-ia.md`: nunca en el chat ni en el repo).
