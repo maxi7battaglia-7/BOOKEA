@@ -1282,12 +1282,12 @@
       const v = lugarDeTurno(it), R = RUBROS[v.rubro], svc = v.svcs.find((s) => s.id === it.svc) || v.svcs[0], pasado = cuando(it).getTime() + 3600e3 < ahora;
       if (it.estado === "pendiente") return `<article class="tcard tcard--espera"><div class="tcard__h"><span class="code">${it.code}</span><span class="status status--espera">Esperando el pago</span></div>
         <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n} · ${esc(it.unit)} · te lo guardamos hasta las ${horaDe(it.vence)}</p></div>
-        <div class="tcard__act"><button type="button" class="btn btn--primary btn--s" data-act="mp-pagar" data-id="${it.id}">Pagar seña</button><button type="button" class="btn btn--line btn--s" data-act="cancel" data-id="${it.id}">Cancelar</button></div></div>
+        <div class="tcard__act"><button type="button" class="btn btn--primary btn--s" data-act="mp-pagar" data-id="${it.id}">Pagar seña</button><button type="button" class="btn btn--cancelar btn--s" data-act="cancel" data-id="${it.id}">Cancelar turno</button></div></div>
         <div class="tcard__money"><span>Seña a pagar <b>${money(it.sena)}</b></span><span>En el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
       const txt = encodeURIComponent(`Turno en ${v.name}: ${keyLabel(it.key)} ${it.t} hs (${it.unit}). Código ${it.code}.`);
       return `<article class="tcard${st.nuevos && st.nuevos.includes(it.id) ? " is-new" : ""}"><div class="tcard__h"><span class="code">${it.code}</span><span class="status"${pasado ? ' style="color:var(--ink-500);background:var(--ink-100)"' : ""}>${pasado ? "Finalizado" : "Confirmado"}</span></div>
         <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n}${v.rubro === "barberia" ? " · " + svc.n : ""} · ${esc(it.unit)} · ${ZONAS[v.zona]}</p></div>
-        <div class="tcard__act"><a class="btn btn--line btn--s" href="https://wa.me/?text=${txt}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-wa"/></svg>Compartir</a>${pasado ? "" : `<button type="button" class="btn btn--line btn--s" data-act="cancel" data-id="${it.id}">Cancelar</button>`}</div></div>
+        <div class="tcard__act"><a class="btn btn--line btn--s" href="https://wa.me/?text=${txt}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-wa"/></svg>Compartir</a>${pasado ? "" : `<button type="button" class="btn btn--cancelar btn--s" data-act="cancel" data-id="${it.id}">Cancelar turno</button>`}</div></div>
         <div class="tcard__money">${sinSena(it) ? "<span>Sin seña</span>" : `<span>Seña pagada <b>${money(it.sena)}</b></span>`}<span>A pagar en el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
     }).join("") + `</div>${cuenta}</div>` + mas;
   }

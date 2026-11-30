@@ -209,6 +209,10 @@ const medir = () => {
       ok(/demo/i.test(await p.textContent('#toast')), `${w} pago: avisa que es una demo`);
       ok(await p.isVisible('.okban [data-go="home"]') && (await p.locator('#turnos-root .mas .now').count()) > 0 && !(await p.isVisible('#hold-bar')) && !(await p.isVisible('#t-pago')), `${w} Mis turnos: "¡Listo!" con "Reservar otro turno", turnos libres abajo y sin turno guardado`);
       await p.limpio('Mis turnos');
+      // "Cancelar turno" en el naranja de la marca (pedido del dueño, 30/11)
+      ok(await p.evaluate(() => { const b = document.querySelector('.tcard [data-act="cancel"]'), cs = getComputedStyle(b);
+        return b.textContent.trim() === 'Cancelar turno' && cs.color === 'rgb(228, 87, 46)' && cs.borderTopColor === 'rgb(228, 87, 46)'; }), `${w} Mis turnos: "Cancelar turno" en naranja`);
+      if (process.env.CAPTURAS) await p.screenshot({ path: path.join(process.env.CAPTURAS, `mis-turnos-${w}.png`) });
       await p.toca('[data-act="cancel"]'); await espera(p, 300);
       ok(await p.isVisible('#dlg[open]'), `${w} Mis turnos: "Cancelar" pregunta antes`);
       await p.toca('#dlg-no'); await espera(p, 200);

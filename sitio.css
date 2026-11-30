@@ -74,6 +74,9 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.03em; line-height: 1.05; text-w
 .btn--ink:hover { background: var(--ink-800); }
 .btn--line { background: var(--paper); border-color: var(--ink-200); color: var(--ink-900); }
 .btn--line:hover { border-color: var(--ink-900); }
+/* "Cancelar turno" en Mis turnos (pedido del dueño, 30/11): en el naranja de la marca, con borde; se llena al pasar el mouse */
+.btn--cancelar { background: var(--paper); border: 1.5px solid var(--accent); color: var(--accent); font-weight: 700; }
+.btn--cancelar:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .btn--s { min-height: 38px; padding: 0 14px; font-size: 14px; }
 .btn--lg { min-height: 52px; font-size: 16px; padding: 0 26px; }
 .btn--block { width: 100%; }
