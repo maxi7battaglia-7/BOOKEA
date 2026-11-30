@@ -551,6 +551,16 @@ Pedido del dueño: skills para "empezar a crear imágenes de la marca" y una ski
 - **Mis turnos:** el botón dice **"Cancelar turno"** (antes "Cancelar") y va en el naranja de la marca: fondo blanco, borde de 1,5 px y letras en `--accent`, en negrita; con el mouse se llena de naranja con letras blancas (`.btn--cancelar` en `sitio.css`). Pedido del dueño: "que diga cancelar turno y esté en el naranja que utilizamos". Con borde y no lleno para que no compita con "Pagar seña" (naranja lleno) en la tarjeta del turno que espera el pago. El diálogo que pregunta antes sigue igual.
 - **Preguntas, "¿Quién recibe la plata de la seña?":** ya no dice "Bookea no la retiene" (con la comisión del 1 % no era exacto). Ahora: "Vos. Cada seña se cobra con tu cuenta de Mercado Pago y se acredita ahí, con los plazos de tu cuenta. Si cancelan a tiempo, la devolución sale sola de ese mismo cobro." Sin hablar de la comisión.
 
+## Instagram para arrancar (30/11)
+
+Pedido del dueño: "imágenes para arrancar con nuestro Instagram", con `marca-bookea`, `canvas-design`, `taste-skill` y `banana`, "que no parezca IA", con fotos reales combinadas con el texto y los colores de Bookea. Al ver el costo de las dos fotos con IA (unos US$ 0,10), eligió **"Ninguna, solo fotos reales"**: no se generó nada con IA.
+- **Dónde:** `marca/instagram/` (`LEEME.md` con el orden para publicar, los textos de cada posteo, la bio y los créditos). Se rearma con `node marca/instagram/armar.js` (`lote.json` + la pieza de arte), que también deja `vista-perfil.png`.
+- **Qué hay:** 9 posteos para la grilla (01 a 09; dos son carruseles de 5: "Cómo reservar" con capturas reales del celular y "Para negocios" con capturas del panel), 3 historias, 5 portadas de destacadas y la foto de perfil. La grilla alterna noche, crema, blanco y una naranja.
+- **Fotos:** las de pádel del dueño (`assets/p-*.webp`), dos de Nenad Stojković (CC BY 2.0, con el crédito en la imagen y en el texto) y una de fútbol 5 de noche en dominio público (CC0). Las CC BY-SA quedaron afuera: obligarían a publicar el posteo con esa licencia. Ninguna foto con logos de marcas a la vista (por eso la historia de pádel usa la de la remera naranja).
+- **Capturas reales:** `node marca/guia/capturas-frente.js instagram` saca el recorrido en el celular ×3 (inicio, ficha, día, horario, pago, Mis turnos y la página del negocio) con el negocio de ejemplo en la base local; el panel sale de las capturas de la guía. Dicen "Lugar de ejemplo" o "Datos de ejemplo".
+- **Arte (canvas-design):** "La semana" (`arte/semana.html`, filosofía "Hueco Encendido" en `arte/filosofia.md`): una semana de 3 canchas en turnos de 90 minutos, lo reservado en verde agua apagado y lo vacío encendido en naranja, con "Cada turno vacío es plata que no vuelve."
+- **La plantilla creció** (`marca-bookea`): `captura` (la pantalla real en marco de celular o de compu, con `recorte` y un círculo naranja `pin` que señala) y el formato `destacada`.
+
 ## Preguntas frecuentes cerradas (28/11)
 
 En la parte para negocios, todas las preguntas arrancan cerradas (antes la primera aparecía abierta): "debería ser al revés". Se abre una a la vez al tocarla.

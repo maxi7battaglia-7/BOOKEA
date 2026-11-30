@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- "La semana" (Hueco Encendido, filosofia.md): una semana de 3 canchas en turnos de 90 minutos; lo reservado en verde
+     agua, lo vacío encendido en naranja. Posteo de Instagram 1080×1350. Se saca con: node marca/instagram/armar.js -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>La semana</title>
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/inter-tight.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Archivo"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/Archivo-Variable.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1350px; background: #11151c; overflow: hidden; }
+body { position: relative; color: #f5ecd7; font-family: "Inter Tight", sans-serif; -webkit-font-smoothing: antialiased; }
+.cab { position: absolute; left: 80px; right: 80px; top: 78px; display: flex; align-items: center; gap: 18px; }
+.cab img { width: 60px; height: 60px; }
+.cab b { font: 700 42px/1 "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -.03em; }
+.cab span { margin-left: auto; font: 500 17px/1 "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; color: rgba(245,236,215,.55); }
+#grilla { position: absolute; left: 80px; top: 196px; width: 920px; height: 770px; }
+.pie { position: absolute; left: 80px; right: 80px; bottom: 80px; }
+.ley { display: flex; gap: 34px; font: 500 16px/1 "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; color: rgba(245,236,215,.55); margin-bottom: 40px; }
+.ley i { display: inline-block; width: 12px; height: 22px; border-radius: 6px; vertical-align: -5px; margin-right: 12px; }
+h1 { font-weight: 700; font-size: 78px; line-height: 1.02; letter-spacing: -.035em; }
+h1 em { font-style: normal; color: #e4572e; }
+</style>
+</head>
+<body>
+<header class="cab"><img src="../../../.claude/skills/marca-bookea/assets/isotipo.svg" alt=""><b>Bookea</b><span>Semana tipo · 3 canchas</span></header>
+<svg id="grilla" viewBox="0 0 920 770" xmlns="http://www.w3.org/2000/svg"></svg>
+<div class="pie">
+  <p class="ley"><span><i style="background:#1fa08c;opacity:.58"></i>Reservado</span><span><i style="background:#e4572e"></i>Vacío</span></p>
+  <h1>Cada turno vacío es<br><em>plata que no vuelve.</em></h1>
+</div>
+<script>
+// Una semana de 3 canchas con turnos de 90 minutos (09:00 a 22:30): qué tan lleno está cada horario sigue un uso
+// de club real (las noches y el sábado llenos, la siesta y las mañanas de semana con huecos). Semilla fija: siempre igual.
+const DIAS = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"], HORAS = ["09:00", "10:30", "12:00", "13:30", "15:00", "16:30", "18:00", "19:30", "21:00", "22:30"];
+const lleno = (d, r) => {
+  if (d === 5) return [.95, .95, .9, .88, .9, .92, .97, .98, .98, .9][r];
+  if (d === 6) return [.9, .92, .85, .7, .72, .8, .9, .88, .82, .7][r];
+  return [.72, .74, .7, .66, .72, .86, .98, .99, .99, .9][r];
+};
+let semilla = 49;
+const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; };
+const W = 920, ROT = 76, TOPE = 38, gapC = 11, gapDia = 28, gapF = 16;
+const anchoR = (W - ROT - 14 * gapC - 6 * gapDia) / 21, altoR = (770 - TOPE - 9 * gapF) / 10;
+const colX = (c) => ROT + c * (anchoR + gapC) + Math.floor(c / 3) * (gapDia - gapC);
+const filY = (r) => TOPE + r * (altoR + gapF);
+let s = "";
+DIAS.forEach((d, i) => { const cx = (colX(i * 3) + colX(i * 3 + 2) + anchoR) / 2;
+  s += `<text x="${cx}" y="16" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="15" letter-spacing="2.4" fill="#f5ecd7" fill-opacity=".55">${d}</text>`; });
+HORAS.forEach((h, r) => { s += `<text x="0" y="${filY(r) + altoR / 2 + 5}" font-family="JetBrains Mono" font-weight="500" font-size="14" letter-spacing="1" fill="#f5ecd7" fill-opacity=".45">${h}</text>`; });
+for (let d = 0; d < 7; d++) for (let r = 0; r < 10; r++) for (let k = 0; k < 3; k++) {
+  const c = d * 3 + k, ok = azar() < lleno(d, r);
+  s += `<rect x="${colX(c).toFixed(2)}" y="${filY(r).toFixed(2)}" width="${anchoR.toFixed(2)}" height="${altoR.toFixed(2)}" rx="${(anchoR / 2).toFixed(2)}" fill="${ok ? "#1fa08c" : "#e4572e"}"${ok ? ' fill-opacity=".58"' : ""}/>`;
+}
+document.getElementById("grilla").innerHTML = s;
+</script>
+</body>
+</html>

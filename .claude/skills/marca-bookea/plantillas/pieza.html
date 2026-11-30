@@ -98,6 +98,30 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
 .f-perfil { padding: 0; align-items: center; justify-content: center; background: var(--noche); }
 .f-perfil > :not(.solo-iso) { display: none !important; }
 .solo-iso { display: none; } .f-perfil .solo-iso { display: block; width: 100vw; height: 100vw; }
+
+/* ---------- Captura de la app: la pantalla real en un marco de celular o de compu, debajo del texto ---------- */
+.m-captura .bloque { order: 1; margin-top: 6vw; } .m-captura .arte { order: 2; margin: 4.4vw 0 0; } .m-captura .pie { order: 3; }
+.cap { position: relative; flex: none; overflow: hidden; background: #fff; }
+.cap__vista { position: relative; overflow: hidden; }
+.cap__vista img { position: absolute; display: block; max-width: none; }
+.cap--celu { border: 1.5vw solid var(--noche); border-radius: 6vw; box-shadow: 0 2.4vw 7vw rgba(17,21,28,.16); }
+.cap--celu .cap__vista { border-radius: 4.4vw; }
+.e-noche .cap--celu { border-color: #2b323c; box-shadow: none; }
+.e-naranja .cap--celu { box-shadow: 0 2.4vw 7vw rgba(17,21,28,.22); }
+.cap--compu { border: .2vw solid var(--linea); border-radius: 2vw; box-shadow: 0 2.4vw 7vw rgba(17,21,28,.14); }
+.cap__barra { display: none; }
+.cap--compu .cap__barra { display: flex; align-items: center; gap: 1vw; height: 4.6vw; padding: 0 2vw; background: #f0f2f4; border-bottom: .2vw solid #e3e6ea; }
+.cap__barra i { width: 1.2vw; height: 1.2vw; border-radius: 50%; background: #c9ced6; }
+.cap__barra span { margin-left: 2vw; padding: .6vw 2.4vw; border-radius: 99px; background: #fff; font: 500 1.5vw/1 var(--mono); color: #6b7280; letter-spacing: .04em; }
+/* el círculo naranja que señala (como los números de las guías) */
+.cap__pin { position: absolute; width: var(--pin, 13vw); height: var(--pin, 13vw); border: .7vw solid var(--naranja); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 .6vw rgba(255,255,255,.9); }
+
+/* ---------- Portada de destacada (1080×1920): un ícono centrado, dentro del círculo que muestra Instagram ---------- */
+.f-destacada { padding: 0; align-items: center; justify-content: center; }
+.f-destacada > :not(.icono) { display: none !important; }
+.icono { display: none; } .f-destacada .icono { display: block; width: 36vw; height: 36vw; }
+.f-destacada.e-noche .icono { --tr: var(--crema); } .f-destacada .icono { --tr: var(--noche); --det: var(--naranja); }
+.f-destacada.e-naranja .icono { --tr: #fff; --det: var(--noche); }
 </style>
 </head>
 <body>
@@ -114,15 +138,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
   </div>
   <footer class="pie"><span class="pie__izq"></span><span class="pie__der"></span></footer>
   <img class="solo-iso" src="../assets/isotipo.svg" alt="">
+  <div class="icono" aria-hidden="true"></div>
 </div>
 <script>
 // ---------- Datos ----------
 const D = Object.assign({ formato: "posteo", estilo: "noche", motivo: "ranura", rotulo: "", titulo: "Reservá turnos en segundos.",
-  resaltado: "", texto: "", boton: "", foto: "", credito: "", esquina: "", pie: "bookea.ar", foco: "" },
+  resaltado: "", texto: "", boton: "", foto: "", credito: "", esquina: "", pie: "bookea.ar", foco: "",
+  captura: "", recorte: "0,1", marco: "celu", url: "bookea.ar", pin: "", icono: "b" },
   (() => { try { return JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"); } catch (e) { return {}; } })());
 const L = document.getElementById("lienzo");
-const conFoto = !!D.foto && D.formato !== "perfil";
-L.className = `f-${D.formato} e-${D.estilo} m-${conFoto ? "foto" : D.motivo}${conFoto ? " con-foto" : ""}`;
+const conFoto = !!D.foto && !["perfil", "destacada"].includes(D.formato);
+const conCaptura = !!D.captura && !conFoto && !["perfil", "destacada"].includes(D.formato);
+L.className = `f-${D.formato} e-${D.estilo} m-${conFoto ? "foto" : conCaptura ? "captura" : D.motivo}${conFoto ? " con-foto" : ""}`;
 const $ = (s) => L.querySelector(s);
 const poner = (sel, txt) => { const e = $(sel); if (txt) e.textContent = txt; else e.style.display = "none"; };
 // Isotipo según el fondo: sobre crema, la variante crema; sobre lo demás, el principal (baldosa noche)
@@ -178,10 +205,44 @@ function ranura(tinta) {
   }
   return s + "</svg>";
 }
-if (!conFoto && D.motivo === "ranura") $(".arte").innerHTML = ranura(D.estilo === "noche" ? "crema" : D.estilo === "naranja" ? "blanco" : "noche");
+if (!conFoto && !conCaptura && D.motivo === "ranura") $(".arte").innerHTML = ranura(D.estilo === "noche" ? "crema" : D.estilo === "naranja" ? "blanco" : "noche");
+
+// ---------- Captura: recorte = "y0,y1" o "x0,y0,x1,y1" (fracciones de la imagen); pin = "x,y" dentro del recorte ----------
+const R = (() => { const v = String(D.recorte).split(",").map(Number); return v.length === 4 ? v : [0, v[0], 1, v[1]]; })();
+if (conCaptura) {
+  const compu = D.marco === "compu";
+  $(".arte").innerHTML = `<div class="cap cap--${compu ? "compu" : "celu"}"><div class="cap__barra"><i></i><i></i><i></i><span></span></div><div class="cap__vista"><img alt=""></div></div>`;
+  $(".cap__barra span").textContent = D.url;
+  $(".cap__vista img").src = D.captura;
+  if (D.pin) { const [px, py] = String(D.pin).split(",").map(Number), p = document.createElement("span"); p.className = "cap__pin"; p.style.left = px * 100 + "%"; p.style.top = py * 100 + "%"; $(".cap__vista").append(p); }
+}
+function medirCaptura() {
+  if (!conCaptura) return;
+  const a = $(".arte").getBoundingClientRect(), cap = $(".cap"), vista = $(".cap__vista"), img = vista.querySelector("img");
+  if (!img.naturalWidth) return;
+  const [x0, y0, x1, y1] = R, dx = x1 - x0, dy = y1 - y0, asp = (dx * img.naturalWidth) / (dy * img.naturalHeight);
+  const borde = parseFloat(getComputedStyle(cap).borderLeftWidth) * 2, barra = $(".cap__barra").offsetHeight;
+  const w = Math.min(a.width - borde, (a.height - borde - barra) * asp), alto = w / asp;
+  vista.style.width = w + "px"; vista.style.height = alto + "px";
+  img.style.width = w / dx + "px"; img.style.left = (-x0 / dx) * w + "px"; img.style.top = (-y0 / dy) * alto + "px";
+}
+
+// ---------- Íconos de las destacadas (trazo de la marca: 1,6 de 24, puntas redondas; un detalle en naranja) ----------
+const ICONOS = {
+  calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/><circle cx="12" cy="15.2" r="1.7" class="det"/>',
+  celu: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3" class="det-t"/>',
+  local: '<path d="M4.5 10.5v9.5h15v-9.5"/><path d="M3 10.5 4.8 4h14.4L21 10.5z"/><path d="M10 20v-5.5h4V20" class="det-t"/>',
+  pregunta: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.5"/><circle cx="12" cy="17" r="1.1" class="det"/>',
+  pelota: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.8c3.2 2.8 3.2 9.6 0 12.4M18.4 5.8c-3.2 2.8-3.2 9.6 0 12.4" class="det-t"/>',
+  tijera: '<circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="17.5" r="2.8"/><path d="M8.5 15.5 17 4M15.5 15.5 7 4" class="det-t"/>',
+};
+if (D.formato === "destacada") {
+  $(".icono").innerHTML = D.icono === "b" ? '<img src="../assets/isotipo.svg" alt="" style="width:100%;height:100%">'
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="var(--tr)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:100%;height:100%">${(ICONOS[D.icono] || ICONOS.calendario).replace(/class="det"/g, 'fill="var(--det)" stroke="none"').replace(/class="det-t"/g, 'stroke="var(--det)"')}</svg>`;
+}
 
 // ---------- El título se achica hasta entrar (sin pasar de sus líneas máximas); render.js lo llama ----------
-const BASE = { posteo: 9.4, cuadrado: 8.2, historia: 10.2, og: 5.6, banner: 4.4, perfil: 8 }[D.formato] || 9;
+const BASE = { posteo: conCaptura ? 8 : 9.4, cuadrado: 8.2, historia: 10.2, og: 5.6, banner: 4.4, perfil: 8, destacada: 8 }[D.formato] || 9;
 const MAX_LINEAS = { posteo: 4, cuadrado: 3, historia: 5, og: 3, banner: 2, perfil: 3 }[D.formato] || 4;
 window.ajustar = () => {
   const vw = innerWidth / 100; let t = BASE;
@@ -192,9 +253,12 @@ window.ajustar = () => {
     const vis = [...L.querySelectorAll(".cab, .bloque, .pie")].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.getBoundingClientRect());
     return vis.some((r, i) => r.bottom > caja.bottom - 1 || (vis[i + 1] && !["og", "banner"].includes(D.formato) && r.bottom > vis[i + 1].top + 1)) || h.scrollWidth > h.clientWidth + 1;
   };
-  const chocaArte = () => { const a = $(".arte"); return getComputedStyle(a).display !== "none" && a.getBoundingClientRect().height < innerHeight * .18 && !conFoto && D.motivo === "ranura" && !["og", "banner"].includes(D.formato); };
+  // la B (o la captura) necesita su lugar: si el texto la deja muy chica, se achica el título
+  const minimo = conCaptura ? .42 : !conFoto && D.motivo === "ranura" && !["og", "banner"].includes(D.formato) ? .18 : 0;
+  const chocaArte = () => { const a = $(".arte"); return minimo > 0 && getComputedStyle(a).display !== "none" && a.getBoundingClientRect().height < innerHeight * minimo; };
   h.style.fontSize = t * vw + "px";
   while ((lineas() > MAX_LINEAS || desborda() || chocaArte()) && t > BASE * .5) { t -= .2; h.style.fontSize = t * vw + "px"; }
+  medirCaptura();
   return { escala: +(t / BASE).toFixed(2), lineas: h.textContent ? lineas() : 0, desborda: desborda(), arteChica: chocaArte() };
 };
 </script>

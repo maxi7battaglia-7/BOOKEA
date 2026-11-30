@@ -1,0 +1,263 @@
+[
+ {
+  "salida": "salida/01-presentacion.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "motivo": "ranura",
+  "rotulo": "Esto es Bookea",
+  "titulo": "Reservá turnos",
+  "resaltado": "en segundos.",
+  "texto": "Pádel, fútbol, tenis, barberías y todo negocio que trabaja con turnos."
+ },
+ {
+  "salida": "salida/02-padel.png",
+  "formato": "posteo",
+  "estilo": "noche",
+  "foto": "../../assets/p-saque.webp",
+  "foco": "50% 30%",
+  "rotulo": "Pádel",
+  "titulo": "¿Hay cancha hoy?",
+  "resaltado": "Fijate en bookea.ar."
+ },
+ {
+  "salida": "salida/03a-como-reservar.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "captura": "capturas/celu-inicio.jpg",
+  "recorte": "0,0.6",
+  "rotulo": "Cómo reservar",
+  "titulo": "Tu turno,",
+  "resaltado": "en cuatro pasos.",
+  "esquina": "1 / 5",
+  "credito": "Deslizá →"
+ },
+ {
+  "salida": "salida/03b-paso-1.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "captura": "capturas/celu-ficha.jpg",
+  "recorte": "0,0.75",
+  "pin": "0.61,0.79",
+  "rotulo": "Paso 1",
+  "titulo": "Elegí el lugar",
+  "resaltado": "y el día.",
+  "esquina": "2 / 5",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/03c-paso-2.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "captura": "capturas/celu-horario.jpg",
+  "recorte": "0.19,1",
+  "pin": "0.82,0.857",
+  "rotulo": "Paso 2",
+  "titulo": "Tocá el horario",
+  "resaltado": "y la cancha.",
+  "esquina": "3 / 5",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/03d-paso-3.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "captura": "capturas/celu-pago.jpg",
+  "recorte": "0.1,1",
+  "pin": "0.82,0.954",
+  "rotulo": "Paso 3",
+  "titulo": "Pagá la seña",
+  "resaltado": "con Mercado Pago.",
+  "esquina": "4 / 5",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/03e-paso-4.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "captura": "capturas/celu-turnos.jpg",
+  "recorte": "0.08,0.85",
+  "rotulo": "Paso 4",
+  "titulo": "Listo:",
+  "resaltado": "tu turno, confirmado.",
+  "texto": "Te llega el mail y lo tenés en Mis turnos.",
+  "esquina": "5 / 5",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/05-barberia.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "foto": "fotos/barbero.jpg",
+  "foco": "50% 38%",
+  "rotulo": "Barberías",
+  "titulo": "Elegí el horario",
+  "resaltado": "y con quién te atendés.",
+  "credito": "Foto: Nenad Stojković · CC BY 2.0"
+ },
+ {
+  "salida": "salida/06-futbol.png",
+  "formato": "posteo",
+  "estilo": "noche",
+  "foto": "fotos/futbol-noche.jpg",
+  "foco": "50% 45%",
+  "rotulo": "Fútbol",
+  "titulo": "La cancha de las 22,",
+  "resaltado": "reservada desde el celu."
+ },
+ {
+  "salida": "salida/07a-para-negocios.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/panel-agenda.jpg",
+  "marco": "compu",
+  "url": "bookea.ar/admin",
+  "recorte": "0.05,0,0.62,0.6",
+  "rotulo": "Para negocios",
+  "titulo": "Tu agenda online,",
+  "resaltado": "con la seña cobrada.",
+  "esquina": "1 / 5",
+  "credito": "Deslizá →"
+ },
+ {
+  "salida": "salida/07b-agenda.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/panel-agenda-celu.jpg",
+  "recorte": "0,0.92",
+  "rotulo": "Tu agenda",
+  "titulo": "Cada cancha,",
+  "resaltado": "una columna.",
+  "texto": "Los turnos de bookea.ar y los que cargás a mano, juntos.",
+  "esquina": "2 / 5",
+  "credito": "Datos de ejemplo"
+ },
+ {
+  "salida": "salida/07c-sena.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/panel-negocio.jpg",
+  "marco": "compu",
+  "url": "bookea.ar/admin",
+  "recorte": "0.672,0.668,0.99,0.99",
+  "rotulo": "La seña",
+  "titulo": "Vos ponés",
+  "resaltado": "las reglas de la seña.",
+  "texto": "Cuánto se paga al reservar, hasta cuándo se cancela y si se devuelve.",
+  "esquina": "3 / 5",
+  "credito": "Datos de ejemplo"
+ },
+ {
+  "salida": "salida/07d-finanzas.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/panel-finanzas.jpg",
+  "marco": "compu",
+  "url": "bookea.ar/admin",
+  "recorte": "0.05,0.1,0.69,0.6",
+  "rotulo": "Finanzas",
+  "titulo": "Lo que entró,",
+  "resaltado": "sin hacer cuentas.",
+  "texto": "Lo cobrado por día, las señas y lo que falta cobrar.",
+  "esquina": "4 / 5",
+  "credito": "Datos de ejemplo"
+ },
+ {
+  "salida": "salida/07e-tu-pagina.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/celu-pagina.jpg",
+  "recorte": "0,0.7",
+  "rotulo": "Tu página",
+  "titulo": "Tu página,",
+  "resaltado": "con tu nombre.",
+  "boton": "Sumá tu negocio",
+  "esquina": "5 / 5",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/08-cobra-la-sena.png",
+  "formato": "posteo",
+  "estilo": "naranja",
+  "motivo": "ranura",
+  "rotulo": "Para negocios",
+  "titulo": "Cobrá la seña",
+  "resaltado": "al reservar.",
+  "texto": "Con Mercado Pago, directo a tu cuenta. Si cancelan a tiempo, se devuelve sola."
+ },
+ {
+  "salida": "salida/09-todo-con-turno.png",
+  "formato": "posteo",
+  "estilo": "blanco",
+  "foto": "fotos/padel-canchas.jpg",
+  "foco": "50% 50%",
+  "rotulo": "Bookea",
+  "titulo": "Pádel, fútbol, tenis, barberías",
+  "resaltado": "y todo lo que se reserva con turno.",
+  "credito": "Foto: Nenad Stojković · CC BY 2.0"
+ },
+ {
+  "salida": "salida/historia-1-hola.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "motivo": "ranura",
+  "rotulo": "Hola, Instagram",
+  "titulo": "Ya estamos",
+  "resaltado": "por acá.",
+  "texto": "Reservá turnos en bookea.ar."
+ },
+ {
+  "salida": "salida/historia-2-padel.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "foto": "../../assets/p-espera.webp",
+  "foco": "42% 30%",
+  "rotulo": "Pádel",
+  "titulo": "¿Hay cancha hoy?",
+  "resaltado": "Fijate en bookea.ar."
+ },
+ {
+  "salida": "salida/historia-3-negocios.png",
+  "formato": "historia",
+  "estilo": "naranja",
+  "motivo": "ranura",
+  "rotulo": "Para negocios",
+  "titulo": "Sumá tu negocio",
+  "resaltado": "a Bookea.",
+  "texto": "Agenda online, seña con Mercado Pago y aviso por mail.",
+  "boton": "bookea.ar"
+ },
+ {
+  "salida": "salida/destacada-reservar.png",
+  "formato": "destacada",
+  "estilo": "noche",
+  "icono": "calendario"
+ },
+ {
+  "salida": "salida/destacada-como-funciona.png",
+  "formato": "destacada",
+  "estilo": "noche",
+  "icono": "celu"
+ },
+ {
+  "salida": "salida/destacada-negocios.png",
+  "formato": "destacada",
+  "estilo": "noche",
+  "icono": "local"
+ },
+ {
+  "salida": "salida/destacada-preguntas.png",
+  "formato": "destacada",
+  "estilo": "noche",
+  "icono": "pregunta"
+ },
+ {
+  "salida": "salida/destacada-bookea.png",
+  "formato": "destacada",
+  "estilo": "noche",
+  "icono": "b"
+ },
+ {
+  "salida": "salida/perfil.png",
+  "formato": "perfil"
+ }
+]

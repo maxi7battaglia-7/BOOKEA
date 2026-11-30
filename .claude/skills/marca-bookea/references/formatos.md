@@ -7,6 +7,7 @@
 | `historia` | 1080×1920 (9:16) | Historias de Instagram/Facebook, estado de WhatsApp, portada de reel | La plantilla deja libres ~250 px arriba y abajo: ahí Instagram pone la barra, el nombre y "Enviar mensaje" |
 | `og` | 1200×630 | La vista previa cuando se comparte un link (WhatsApp, X, LinkedIn, Facebook) | WhatsApp la muestra chica: título corto (2–3 líneas) |
 | `banner` | 1500×500 (3:1) | Portada de X | La foto de perfil tapa abajo a la izquierda y en el celular se recortan los costados: título corto. LinkedIn usa 1584×396 (4:1): este banner ahí se recorta arriba y abajo |
+| `destacada` | 1080×1920 | Portada de una destacada de Instagram | Se ve solo el círculo del centro: el ícono va ahí |
 | `perfil` | 1080×1080 | Foto de perfil de Instagram, WhatsApp Business, Google | Las redes la recortan en círculo: la B queda entera adentro |
 
 - `--escala 2` duplica los píxeles (para imprimir o para mirar de cerca); para subir a las redes, 1.

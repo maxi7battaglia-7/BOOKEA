@@ -4,12 +4,13 @@
 // Las fotos de su página son las de pádel del dueño de Bookea (assets/p-*.webp), servidas como si fueran de Storage.
 // Con "servicios" (la guía para negocios de servicios), el negocio es "Barbería Don Ruiz" (los mismos datos que el panel
 // de ejemplo en ese perfil) y su página usa las fotos de barbería del sitio (Wikimedia Commons, con créditos en la guía).
-// Uso: node marca/guia/capturas-frente.js [servicios]
+// Con "instagram", las pantallas del celular en alta (×3) para los carruseles de Instagram (marca/instagram), en capturas-instagram/.
+// Uso: node marca/guia/capturas-frente.js [servicios|instagram]
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const SERV = process.argv[2] === 'servicios';
-const RAIZ = path.resolve(__dirname, '../..'), E2E = path.join(RAIZ, 'supabase/pruebas/e2e'), OUT = path.join(__dirname, SERV ? 'capturas-servicios' : 'capturas');
+const SERV = process.argv[2] === 'servicios', IG = process.argv[2] === 'instagram';
+const RAIZ = path.resolve(__dirname, '../..'), E2E = path.join(RAIZ, 'supabase/pruebas/e2e'), OUT = path.join(__dirname, SERV ? 'capturas-servicios' : IG ? 'capturas-instagram' : 'capturas');
 fs.mkdirSync(OUT, { recursive: true });
 // Cada perfil: el negocio, su página, los turnos ya tomados mañana (minutos desde las 00:00) y los horarios que se tocan
 const PERFIL = SERV ? {
@@ -81,8 +82,8 @@ const ir = async (u) => (await fetch(u, { redirect: 'manual' })).headers.get('lo
     const a = await ir(c.url); await ir(a);
     console.log('Mercado Pago conectado:', await sql(`select to_json(count(*)) from mp_cuentas`));
 
-    const nueva = async (w, h) => {
-      const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: 'es-AR', timezoneId: 'America/Argentina/Mendoza', hasTouch: w < 500 });
+    const nueva = async (w, h, escala = 2) => {
+      const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: escala, locale: 'es-AR', timezoneId: 'America/Argentina/Mendoza', hasTouch: w < 500 });
       await ctx.addInitScript({ path: E2E + '/falso-supabase.js' });
       await ctx.route('**/storage/v1/object/public/negocios/**', (r) => {
         const f = path.join(RAIZ, 'assets', path.basename(new URL(r.request().url()).pathname));
@@ -94,6 +95,39 @@ const ir = async (u) => (await fetch(u, { redirect: 'manual' })).headers.get('lo
     };
     const listo = (p) => p.waitForFunction(() => document.documentElement.classList.contains('is-ready') && !document.querySelector('.splash'), null, { timeout: 10000 }).then(() => p.waitForTimeout(700));
     const shot = async (p, n, opts = {}) => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, n + '.png'), ...opts }); console.log(n, p.errs.length ? p.errs.join(' | ') : 'ok'); };
+
+    if (IG) {
+      // ---------- Instagram: el recorrido entero en el celular, con la clienta adentro ----------
+      const c3 = await nueva(390, 844, 3);
+      await c3.goto(`${B}/index.html#mis-turnos`); await listo(c3);
+      await c3.fill('#cu-email', 'juli@ejemplo.com'); await c3.fill('#cu-clave', 'canchas2026'); await c3.tap('#f-cuenta button[type=submit]');
+      await c3.waitForSelector('.micuenta', { timeout: 10000 });
+      await c3.goto(`${B}/index.html`); await listo(c3); await c3.evaluate(() => scrollTo(0, 0)); await c3.waitForTimeout(1500);
+      await shot(c3, 'celu-inicio');
+      await c3.goto(`${B}/index.html?lugar=${PERFIL.slug}`); await listo(c3);
+      await c3.waitForFunction(() => document.querySelector('.page:not([hidden])').dataset.page === 'ficha', null, { timeout: 10000 });
+      await c3.waitForTimeout(800); await shot(c3, 'celu-ficha');
+      await c3.tap('.cupo[data-i="2"]'); await c3.waitForTimeout(1200);
+      await shot(c3, 'celu-dia');
+      await c3.tap(`.slot[data-t="${PERFIL.horaCelu}"]`); await c3.waitForTimeout(1600);
+      await shot(c3, 'celu-horario');
+      await c3.tap('#ir-pagar [data-act="reservar"]'); await c3.waitForSelector('#pago-root .chk__turno'); await c3.waitForTimeout(900);
+      await c3.evaluate(() => scrollTo(0, 0)); await c3.waitForTimeout(600);
+      await shot(c3, 'celu-pago');
+      const pagar = c3.locator('[data-act="pay"]:visible').first();
+      await Promise.all([c3.waitForURL(/mercadopago\.com\.ar/, { timeout: 15000 }), pagar.tap()]);
+      const pref3 = new URL(c3.url()).searchParams.get('pref_id');
+      const pg3 = await mp('/pagar', { pref: pref3 });
+      await c3.goto(pg3.vuelta);
+      await c3.waitForSelector('#page-turnos:not([hidden]) .okban:not(.okban--espera)', { timeout: 20000 });
+      await c3.waitForFunction(() => !document.querySelector('.splash'), null, { timeout: 15000 }); await c3.evaluate(() => scrollTo(0, 0)); await c3.waitForTimeout(1800);
+      await shot(c3, 'celu-turnos');
+      const pg = await nueva(390, 844, 3);
+      await pg.goto(`${B}/index.html?pagina=${PERFIL.slug}`); await listo(pg);
+      await pg.waitForFunction(() => document.querySelector('.page:not([hidden])').dataset.page === 'local', null, { timeout: 10000 });
+      await pg.waitForTimeout(1500); await shot(pg, 'celu-pagina');
+      return;
+    }
 
     // ---------- Su página: bookea.ar/<link> ----------
     const w = await nueva(1440, 900);

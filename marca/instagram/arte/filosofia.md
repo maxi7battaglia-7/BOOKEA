@@ -1,0 +1,13 @@
+# Hueco Encendido
+
+**Lo que falta es lo que se ve: en una superficie llena, el vacío es la única luz.**
+
+Hueco Encendido es un movimiento de inversión silenciosa. Parte de una retícula densa, regular, casi completa, en la que cada celda es una ranura de extremos redondeados del mismo tamaño y a la misma distancia de su vecina. La costumbre del ojo es mirar lo lleno; esta obra lo educa al revés. Las celdas ocupadas son planas, calmas, de un solo tono que se confunde con el orden. Las vacías, en cambio, se encienden: son las únicas que arden, y la composición entera existe para que se noten. Cada pieza debe parecer construida celda por celda, con la paciencia de quien pasó horas calibrando una planilla hasta que su ritmo fuera perfecto, obra de un oficio maestro que no deja una décima librada al azar.
+
+El espacio es tiempo dispuesto en columnas y filas. Las columnas se agrupan en familias separadas por un aire apenas mayor, y las filas avanzan como horas. Nada se inclina, nada se superpone, nada toca el borde. El aire alrededor de la retícula es generoso y exacto, medido para que la masa respire sin perder tensión. La disposición de los huecos no es aleatoria ni decorativa: sigue la lógica secreta de un uso real, más densa donde la vida se concentra y rala donde el día afloja, y esa verdad se percibe aunque nadie la nombre.
+
+El color es un sistema de estados, no un adorno. Una base nocturna sostiene todo. Lo ocupado lleva una voz fría y serena; lo vacío, una voz cálida y encendida, la única que levanta la temperatura de la pieza. Un tercer tono de papel aparece solo en los rótulos y en el texto, como tinta sobre un plano. Sin degradés, sin brillos, sin sombras: tintas planas calibradas con un cuidado obsesivo, ajustadas en una segunda y en una tercera pasada hasta que el contraste entre las dos voces sea inevitable.
+
+La escala es doble. De lejos se lee una superficie casi uniforme salpicada de puntos de fuego; de cerca, cada ranura tiene su lugar en un calendario con días y horas anotados en rótulos técnicos finos, espaciados, como en una lámina de tratado. Esas marcas de referencia son pocas y precisas, alineadas a la misma retícula que las celdas. La lectura cercana y la lejana tienen que ser igual de nítidas: ese equilibrio es la prueba de una ejecución magistral.
+
+El texto aparece una vez, con la firmeza de un sello, y nunca explica lo que el color ya dijo: una frase corta en dos tonos, la segunda mitad en la voz encendida. Todo lo demás es silencio, orden y luz puntual. La pieza terminada debe sentirse como el producto de una experiencia profunda y de una paciencia infinita: meticulosamente construida, revisada ranura por ranura, digna de sostener una mirada larga.
