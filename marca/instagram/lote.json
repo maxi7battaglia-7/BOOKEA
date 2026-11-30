@@ -242,6 +242,93 @@
   "boton": "bookea.ar"
  },
  {
+  "salida": "salida/historia-como-1.png",
+  "formato": "historia",
+  "estilo": "blanco",
+  "captura": "capturas/celu-ficha.jpg",
+  "recorte": "0,0.75",
+  "pin": "0.61,0.79",
+  "rotulo": "Cómo funciona · 1",
+  "titulo": "Elegí el lugar",
+  "resaltado": "y el día.",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/historia-como-2.png",
+  "formato": "historia",
+  "estilo": "blanco",
+  "captura": "capturas/celu-horario.jpg",
+  "recorte": "0.19,1",
+  "pin": "0.82,0.857",
+  "rotulo": "Cómo funciona · 2",
+  "titulo": "Tocá el horario",
+  "resaltado": "y la cancha.",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/historia-como-3.png",
+  "formato": "historia",
+  "estilo": "blanco",
+  "captura": "capturas/celu-pago.jpg",
+  "recorte": "0.1,1",
+  "pin": "0.82,0.954",
+  "rotulo": "Cómo funciona · 3",
+  "titulo": "Pagá la seña",
+  "resaltado": "con Mercado Pago.",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/historia-como-4.png",
+  "formato": "historia",
+  "estilo": "blanco",
+  "captura": "capturas/celu-turnos.jpg",
+  "recorte": "0.08,0.85",
+  "rotulo": "Cómo funciona · 4",
+  "titulo": "Listo:",
+  "resaltado": "tu turno, confirmado.",
+  "credito": "Lugar de ejemplo"
+ },
+ {
+  "salida": "salida/historia-pregunta-1.png",
+  "formato": "historia",
+  "estilo": "crema",
+  "motivo": "ninguno",
+  "rotulo": "Preguntas",
+  "titulo": "¿Tengo que llamar",
+  "resaltado": "al lugar?",
+  "texto": "No. Ves los horarios libres en bookea.ar y reservás en el momento."
+ },
+ {
+  "salida": "salida/historia-pregunta-2.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "motivo": "ninguno",
+  "rotulo": "Preguntas",
+  "titulo": "¿Cómo sé que",
+  "resaltado": "quedó reservado?",
+  "texto": "Te llega un mail con el día, la hora y el lugar, y lo ves en Mis turnos."
+ },
+ {
+  "salida": "salida/historia-pregunta-3.png",
+  "formato": "historia",
+  "estilo": "crema",
+  "motivo": "ninguno",
+  "rotulo": "Preguntas",
+  "titulo": "¿Y si no",
+  "resaltado": "puedo ir?",
+  "texto": "Lo cancelás desde Mis turnos. Si cancelás con tiempo, la seña vuelve sola (según las reglas de cada lugar)."
+ },
+ {
+  "salida": "salida/historia-pregunta-4.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "motivo": "ninguno",
+  "rotulo": "Preguntas",
+  "titulo": "Tengo un negocio:",
+  "resaltado": "¿cómo lo sumo?",
+  "texto": "Entrá a bookea.ar → Sumá tu negocio. Escribinos y te ayudamos a cargarlo."
+ },
+ {
   "salida": "salida/destacada-reservar.png",
   "formato": "destacada",
   "estilo": "noche",

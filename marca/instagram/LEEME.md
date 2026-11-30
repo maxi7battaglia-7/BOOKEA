@@ -20,10 +20,33 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | 08 | `08-cobra-la-sena.png` | Cuadrada, solo letra: "Cobrá la seña al reservar." |
 | 09 | `09-sin-llamar.png` | Cuadrada: "Sin llamar ni esperar respuesta." |
 
-- **Foto de perfil:** `perfil.png` (Instagram la recorta en círculo; la B queda entera).
-- **Historias:** `historia-1-hola.png`, `historia-2-padel.png`, `historia-3-barberia.png`, `historia-4-negocios.png`. Agregales el sticker de link a bookea.ar en la parte de abajo.
-- **Destacadas:** guardá historias en cinco destacadas y poneles estas portadas: `destacada-reservar.png` (Reservar), `destacada-como-funciona.png` (Cómo funciona), `destacada-negocios.png` (Negocios), `destacada-preguntas.png` (Preguntas), `destacada-bookea.png` (Bookea).
-- **Bio sugerida:** "Reservá turnos en segundos." y el link a bookea.ar.
+## El perfil
+
+| Campo | Qué poner |
+|---|---|
+| Nombre | Bookea · Turnos online (entra en la búsqueda) |
+| Usuario | @bookea (si está tomado: @bookea.ar o @bookeaok) |
+| Categoría | Sitio web (o una parecida: Empresa de internet, Servicio de reservas) |
+| Presentación (bio) | Reservá turnos en segundos. / Ves los horarios libres, reservás y pagás la seña desde el celu. / ¿Tenés un negocio con turnos? Sumalo en bookea.ar (tres renglones, 142 caracteres) |
+| Enlace | https://bookea.ar |
+| Mail de contacto | hola@bookea.ar, solo si ya te llega (el reenvío de Cloudflare) |
+| Foto de perfil | `perfil.png` (Instagram la recorta en círculo; la B queda entera) |
+
+## Historias y destacadas
+
+Las historias duran 24 horas; guardadas en una destacada quedan fijas debajo de la bio. A cada historia ponele el sticker de "Enlace" abajo.
+
+| Destacada (nombre) | Portada | Historias que van adentro | Enlace del sticker |
+|---|---|---|---|
+| Bookea | `destacada-bookea.png` | `historia-1-hola.png` (el saludo del primer día) | https://bookea.ar |
+| Reservar | `destacada-reservar.png` | `historia-2-padel.png`, `historia-3-barberia.png` | https://bookea.ar |
+| Cómo funciona | `destacada-como-funciona.png` | `historia-como-1.png` a `historia-como-4.png`, en orden | https://bookea.ar |
+| Negocios | `destacada-negocios.png` | `historia-4-negocios.png` | https://bookea.ar/#sumate |
+| Preguntas | `destacada-preguntas.png` | `historia-pregunta-1.png` a `historia-pregunta-4.png` | https://bookea.ar |
+
+La portada se cambia en "Editar destacada" → "Editar portada". Las capturas de "Cómo funciona" son de un lugar de ejemplo y lo dicen abajo.
+
+Hay una guía con cada imagen, su texto y botones para copiar en https://claude.ai/artifact/2JDtPiRv37tb7GFJTBNSmN (privada).
 
 ## Textos para cada publicación
 
