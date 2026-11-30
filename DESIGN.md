@@ -539,6 +539,13 @@ Pedido del dueño: "ese PDF fue muy orientado hacia deporte y está bien. Me enc
 - **Panel para servicios (30/11):** en un rubro de servicios (barbería, peluquería, estética, uñas, spa, masajes, consultorios, kinesiología, tatuajes, veterinaria…), cada columna de la agenda es un **Profesional** (antes decía "Lugar"): "Cada profesional es una columna en tu agenda", "Agregar profesional", "Por profesional" y "Cuánto dejó cada uno" en Finanzas (`unidad()` y `cadaUno()` en `admin.js`). En Equipo, el permiso Mi negocio dice "lo que se reserva" en vez de "canchas".
 - **Para rearmarla:** `node marca/guia/capturas-panel.js servicios`, `node marca/guia/capturas-frente.js servicios`, `python3 marca/guia/achicar.py servicios` y `node marca/guia/armar-pdf.js servicios` (capturas en `capturas-servicios/`, las de imprimir en `impresion-servicios/`).
 
+## Skill de marca para imágenes (30/11)
+
+Pedido del dueño: skills para "empezar a crear imágenes de la marca" y una skill propia, `marca-bookea` (`.claude/skills/marca-bookea/`).
+- **Qué tiene:** las reglas que no se rompen (colores, logo, voseo, lo prohibido), la marca completa (`references/marca.md`), las medidas de cada red (`references/formatos.md`) y cómo pedir fotos a la IA (`references/imagenes-ia.md`). Copia el isotipo y las letras para no depender del resto del repo.
+- **El armador:** `node .claude/skills/marca-bookea/scripts/render.js` (o `--lote` con un JSON) arma piezas en PNG con `plantillas/pieza.html`. Formatos: posteo 1080×1350, cuadrado, historia 1080×1920 (deja ~250 px libres arriba y abajo), og 1200×630, banner 1500×500 y perfil. Estilos: noche, crema, blanco, naranja (sobre naranja, la B a una sola tinta). Con `motivo: ranura` lleva la grilla de turnos que dibuja la B; con `foto`, la foto con el corte a 10° hacia el texto. El título va en dos tonos y se achica solo; si no entra, avisa.
+- **Otras skills instaladas para esto:** `banana` (fotos con Gemini, con plan y costo antes de cada imagen paga), `algorithmic-art`, `slack-gif-creator` y `theme-factory` (de Anthropic). La `brand-guidelines` de Anthropic no: es la marca de ellos.
+
 ## Preguntas frecuentes cerradas (28/11)
 
 En la parte para negocios, todas las preguntas arrancan cerradas (antes la primera aparecía abierta): "debería ser al revés". Se abre una a la vez al tocarla.

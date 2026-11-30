@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- Pieza de la marca Bookea (posteo, historia, cuadrado, og, banner, perfil). La arma scripts/render.js:
+     le pasa los datos en el hash (#{json}) y saca la foto del lienzo al tamaño exacto. Se puede abrir sola en el
+     navegador para probar: pieza.html#{"formato":"posteo","estilo":"noche","titulo":"Hola"} -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pieza Bookea</title>
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../assets/fuentes/inter-tight.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../assets/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Archivo"; src: url("../assets/fuentes/Archivo-Variable.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root {
+  --noche: #11151c; --naranja: #e4572e; --verde: #1fa08c; --crema: #f5ecd7; --blanco: #ffffff;
+  --gris: #6b7280; --gris-claro: #e3e6ea; --crema-tinta: #6f6656;
+  --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #888; }
+/* El lienzo mide lo mismo que la ventana: 1vw = 1 % del ancho de la pieza */
+/* :where() deja la especificidad en 0, así cada formato puede cambiar el armado y los márgenes */
+:where(#lienzo) { position: relative; width: 100vw; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  padding: 7vw 7.4vw 6.4vw; font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+
+/* ---------- Estilos (color de fondo y de letra) ---------- */
+.e-noche { background: var(--noche); color: var(--crema); --rot: rgba(245,236,215,.58); --res: var(--naranja); --btn-bg: var(--naranja); --btn-tx: #fff; --linea: rgba(245,236,215,.16); }
+.e-crema { background: var(--crema); color: var(--noche); --rot: var(--crema-tinta); --res: var(--naranja); --btn-bg: var(--noche); --btn-tx: var(--crema); --linea: rgba(17,21,28,.14); }
+.e-blanco { background: var(--blanco); color: var(--noche); --rot: var(--gris); --res: var(--naranja); --btn-bg: var(--naranja); --btn-tx: #fff; --linea: var(--gris-claro); }
+.e-naranja { background: var(--naranja); color: #fff; --rot: rgba(255,255,255,.8); --res: var(--noche); --btn-bg: var(--noche); --btn-tx: #fff; --linea: rgba(255,255,255,.3); }
+
+/* ---------- Cabecera: isotipo + Bookea + un rótulo chico a la derecha ---------- */
+.cab { position: relative; z-index: 3; display: flex; align-items: center; gap: 2.2vw; flex: none; }
+.iso { width: 7.4vw; height: 7.4vw; display: block; flex: none; }
+.marca { font: 700 5.4vw/1 "Archivo", var(--sans); font-stretch: 112%; letter-spacing: -.03em; }
+.cab__rot { margin-left: auto; font: 500 1.9vw/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--rot); }
+
+/* ---------- Bloque de texto ---------- */
+.bloque { position: relative; z-index: 2; flex: none; }
+.rotulo { font: 500 2.1vw/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--rot); margin-bottom: 2.4vw; display: flex; align-items: center; gap: 1.4vw; }
+.rotulo::before { content: ""; width: 1.3vw; height: 1.3vw; border-radius: 50%; background: var(--verde); flex: none; }
+.e-naranja .rotulo::before { background: var(--noche); }
+.titulo { font-weight: 700; letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
+.titulo em { font-style: normal; color: var(--res); }
+.texto { margin-top: 2.8vw; font-weight: 500; font-size: 3.15vw; line-height: 1.38; letter-spacing: -.005em; opacity: .86; max-width: 74vw; text-wrap: pretty; }
+.boton { display: inline-flex; align-items: center; gap: 1.6vw; margin-top: 4vw; padding: 2.1vw 3.4vw; border-radius: 1.4vw;
+  background: var(--btn-bg); color: var(--btn-tx); font-weight: 700; font-size: 2.9vw; letter-spacing: -.01em; }
+.boton::after { content: "›"; font-size: 1.15em; line-height: 1; transform: translateY(-.04em); }
+
+/* ---------- Pie ---------- */
+.pie { position: relative; z-index: 2; flex: none; margin-top: 4.4vw; padding-top: 2.6vw; border-top: .2vw solid var(--linea);
+  display: flex; justify-content: space-between; gap: 3vw; font: 500 1.85vw/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--rot); }
+.pie span:last-child { text-align: right; }
+
+/* ---------- Arte: la grilla de turnos que dibuja la B (Ranura Viva) ---------- */
+.arte { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 4.6vw 0 5.2vw; }
+.arte svg { width: 100%; height: 100%; display: block; }
+.m-ninguno .arte { display: none; }
+.m-ninguno .bloque { margin: auto 0; }
+
+/* ---------- Con foto: la foto arriba y el panel abajo, con el corte a 10° (la firma de la marca) ---------- */
+.foto, .panel { display: none; }
+.con-foto .foto { display: block; position: absolute; inset: 0 0 auto 0; height: var(--alto-foto, 58%); z-index: 0; }
+.con-foto .foto img { width: 100%; height: 100%; object-fit: cover; display: block; object-position: var(--foco, 50% 50%); }
+.con-foto .panel { display: block; position: absolute; inset: auto 0 0 0; height: calc(100% - var(--alto-foto, 58%) + 17.6vw); z-index: 1;
+  clip-path: polygon(0 0, 100% 17.6vw, 100% 100%, 0 100%); }
+.con-foto.e-noche .panel { background: var(--noche); } .con-foto.e-crema .panel { background: var(--crema); }
+.con-foto.e-blanco .panel { background: #fff; } .con-foto.e-naranja .panel { background: var(--naranja); }
+.con-foto { background: var(--noche); }
+.con-foto .arte { display: block; flex: 1 1 auto; margin: 0; }
+.con-foto .cab .marca { color: #fff; text-shadow: 0 .2vw 1.6vw rgba(0,0,0,.35); }
+.con-foto .cab__rot { color: rgba(255,255,255,.9); text-shadow: 0 .2vw 1.2vw rgba(0,0,0,.45); }
+
+/* ---------- Formatos ---------- */
+.f-historia { padding: 23vw 7.4vw 23vw; --alto-foto: 56%; }   /* ~250 px libres arriba y abajo: ahí van la barra, el nombre y "Enviar mensaje" */
+.f-cuadrado { --alto-foto: 50%; }
+.f-cuadrado .arte { margin: 3.4vw 0 3.8vw; }
+/* Horizontales: texto a la izquierda, arte o foto a la derecha */
+.f-og, .f-banner { display: grid; grid-template-columns: 1fr 41%; grid-template-rows: auto 1fr auto; column-gap: 4vw; padding: 5vw 5.2vw 4.4vw; }
+.f-og .cab, .f-banner .cab { grid-column: 1; grid-row: 1; }
+.f-og .bloque, .f-banner .bloque { grid-column: 1; grid-row: 2; align-self: center; }
+.f-og .pie, .f-banner .pie { grid-column: 1; grid-row: 3; margin-top: 2vw; padding-top: 1.6vw; font-size: 1.25vw; }
+.f-og .arte, .f-banner .arte { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+.f-og .iso, .f-banner .iso { width: 4.6vw; height: 4.6vw; } .f-og .marca, .f-banner .marca { font-size: 3.4vw; }
+.f-og .cab__rot, .f-banner .cab__rot { font-size: 1.2vw; }
+.f-og .rotulo, .f-banner .rotulo { font-size: 1.35vw; margin-bottom: 1.6vw; }
+.f-og .rotulo::before, .f-banner .rotulo::before { width: .9vw; height: .9vw; }
+.f-og .texto, .f-banner .texto { font-size: 1.9vw; margin-top: 1.8vw; max-width: none; }
+.f-og .boton, .f-banner .boton { font-size: 1.75vw; padding: 1.3vw 2.1vw; margin-top: 2.4vw; border-radius: .9vw; }
+.f-og.m-ninguno, .f-banner.m-ninguno { grid-template-columns: 1fr; }
+.f-og.con-foto { grid-template-columns: 1fr 47%; column-gap: 6vw; } .f-banner.con-foto { grid-template-columns: 1fr 40%; column-gap: 6vw; }
+.f-banner { padding: 3.4vw 4vw 3vw; grid-template-columns: 1fr 34%; }
+.f-banner .texto, .f-banner .pie { display: none; }
+.f-og.con-foto .foto, .f-banner.con-foto .foto { inset: 0 0 0 auto; width: 46%; height: 100%; }
+.f-og.con-foto .panel, .f-banner.con-foto .panel { inset: 0 auto 0 0; width: calc(54% + 6vw); height: 100%; clip-path: polygon(0 0, 100% 0, calc(100% - 6vw) 100%, 0 100%); }
+.f-og.con-foto .cab .marca, .f-banner.con-foto .cab .marca { color: inherit; text-shadow: none; }
+.f-og.con-foto .cab__rot, .f-banner.con-foto .cab__rot { color: var(--rot); text-shadow: none; }
+/* Perfil: el isotipo a todo el cuadrado (las redes lo recortan en círculo y la B queda entera adentro) */
+.f-perfil { padding: 0; align-items: center; justify-content: center; background: var(--noche); }
+.f-perfil > :not(.solo-iso) { display: none !important; }
+.solo-iso { display: none; } .f-perfil .solo-iso { display: block; width: 100vw; height: 100vw; }
+</style>
+</head>
+<body>
+<div id="lienzo">
+  <figure class="foto"><img alt=""></figure>
+  <div class="panel"></div>
+  <header class="cab"><img class="iso" alt=""><span class="marca">Bookea</span><span class="cab__rot"></span></header>
+  <div class="arte" aria-hidden="true"></div>
+  <div class="bloque">
+    <p class="rotulo"></p>
+    <h1 class="titulo"></h1>
+    <p class="texto"></p>
+    <span class="boton"></span>
+  </div>
+  <footer class="pie"><span class="pie__izq"></span><span class="pie__der"></span></footer>
+  <img class="solo-iso" src="../assets/isotipo.svg" alt="">
+</div>
+<script>
+// ---------- Datos ----------
+const D = Object.assign({ formato: "posteo", estilo: "noche", motivo: "ranura", rotulo: "", titulo: "Reservá turnos en segundos.",
+  resaltado: "", texto: "", boton: "", foto: "", credito: "", esquina: "", pie: "bookea.ar", foco: "" },
+  (() => { try { return JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"); } catch (e) { return {}; } })());
+const L = document.getElementById("lienzo");
+const conFoto = !!D.foto && D.formato !== "perfil";
+L.className = `f-${D.formato} e-${D.estilo} m-${conFoto ? "foto" : D.motivo}${conFoto ? " con-foto" : ""}`;
+const $ = (s) => L.querySelector(s);
+const poner = (sel, txt) => { const e = $(sel); if (txt) e.textContent = txt; else e.style.display = "none"; };
+// Isotipo según el fondo: sobre crema, la variante crema; sobre lo demás, el principal (baldosa noche)
+$(".iso").src = D.estilo === "crema" && !conFoto ? "../assets/isotipo-crema.svg" : "../assets/isotipo.svg";
+poner(".cab__rot", D.esquina);
+poner(".rotulo", D.rotulo);
+poner(".texto", D.texto);
+poner(".boton", D.boton);
+$(".pie__izq").textContent = D.pie;
+$(".pie__der").textContent = D.credito;
+// Título en dos tonos: lo de "resaltado" va en naranja (en noche, sobre naranja)
+const h = $(".titulo"); h.textContent = D.titulo || "";
+if (D.resaltado) { if (h.textContent) h.append(document.createTextNode(" ")); const em = document.createElement("em"); em.textContent = D.resaltado; h.append(em); }
+if (conFoto) { $(".foto img").src = D.foto; if (D.foco) L.style.setProperty("--foco", D.foco); }
+
+// ---------- Ranura Viva: 7 días × 3 columnas de turnos; las ocupadas dibujan la B del isotipo ----------
+// (la geometría de assets/isotipo.svg: asta, panza de arriba verde agua, la de abajo naranja, corte a 10°)
+function ranura(tinta) {
+  const C = 21, F = 48, ROT = 9, W = 178, gapC = 1.05, gapDia = 2.6, gapF = .95, hR = 2.75;
+  const anchoUtil = W - ROT - 6 * gapDia - 14 * gapC, wR = anchoUtil / C, top = 7, x0 = ROT, H = top + F * (hR + gapF) + 2;
+  const colX = (c) => x0 + c * (wR + gapC) + Math.floor(c / 3) * (gapDia - gapC), filY = (f) => top + f * (hR + gapF);
+  const d = (x, y, cx, cy) => Math.hypot(x - cx, y - cy);
+  // sobre naranja, la B va a una sola tinta (como assets/isotipo-mono-crema.svg): el naranja no se vería
+  const mono = tinta === "blanco", asta = tinta === "noche" ? "#11151c" : "#f5ecd7";
+  const enB = (x, y) => {
+    if (x >= 263 && x <= 399 && y >= 180 && y <= 820) return asta;
+    const arriba = ((x >= 399 && x <= 528 && y >= 180 && y <= 530) || (x > 528 && d(x, y, 528, 355) <= 175))
+      && !((x >= 399 && x <= 528 && y >= 284 && y <= 426) || (x > 528 && d(x, y, 528, 355) <= 71));
+    const abajo = ((x >= 399 && x <= 553 && y >= 426 && y <= 820) || (x > 553 && d(x, y, 553, 623) <= 197))
+      && !((x >= 399 && x <= 553 && y >= 530 && y <= 716) || (x > 553 && d(x, y, 553, 623) <= 93));
+    if (!arriba && !abajo) return null;
+    if (mono) return asta;
+    return y < 377.06 + (553.38 - 377.06) * (x - 8) / 1000 ? "#1fa08c" : "#e4572e";
+  };
+  const altoB = (F - 4) * (hR + gapF), esc = altoB / 640, anchoB = (750 - 263) * esc;
+  const bx0 = x0 + (W - x0 - anchoB) / 2 + 4, by0 = filY(2);
+  const rot = tinta === "noche" ? "#11151c" : tinta === "blanco" ? "#ffffff" : "#f5ecd7";
+  const vacia = tinta === "noche" ? "rgba(17,21,28,.2)" : tinta === "blanco" ? "rgba(255,255,255,.34)" : "rgba(245,236,215,.16)";
+  let s = `<svg viewBox="0 0 ${W} ${H.toFixed(2)}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">`;
+  ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"].forEach((dn, i) => { const cx = (colX(i * 3) + colX(i * 3 + 2) + wR) / 2;
+    s += `<text x="${cx.toFixed(2)}" y="4" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="2.2" letter-spacing=".5" fill="${rot}" fill-opacity=".5">${dn}</text>`; });
+  for (let f = 0; f <= F; f += 8) { const m = 9 * 60 + f * 15;
+    s += `<text x="0" y="${(filY(f) + hR * .8).toFixed(2)}" font-family="JetBrains Mono" font-weight="500" font-size="2" fill="${rot}" fill-opacity=".45">${String(Math.floor(m / 60)).padStart(2, "0")}:00</text>`; }
+  // una ranura llena sin ninguna vecina llena (una astilla de la curva) queda vacía
+  const lleno = [];
+  for (let f = 0; f < F; f++) { lleno[f] = []; for (let c = 0; c < C; c++)
+    lleno[f][c] = enB(263 + (colX(c) + wR / 2 - bx0) / esc, 180 + (filY(f) + hR / 2 - by0) / esc); }
+  const vecina = (f, c) => [[f - 1, c], [f + 1, c], [f, c - 1], [f, c + 1]].some(([a, b]) => lleno[a] && lleno[a][b]);
+  for (let f = 0; f < F; f++) for (let c = 0; c < C; c++) {
+    const x = colX(c), y = filY(f), col = lleno[f][c] && vecina(f, c) ? lleno[f][c] : null;
+    s += col ? `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${wR.toFixed(2)}" height="${hR}" rx="${hR / 2}" fill="${col}"/>`
+      : `<rect x="${(x + .1).toFixed(2)}" y="${(y + .1).toFixed(2)}" width="${(wR - .2).toFixed(2)}" height="${hR - .2}" rx="${(hR - .2) / 2}" fill="none" stroke="${vacia}" stroke-width=".18"/>`;
+  }
+  return s + "</svg>";
+}
+if (!conFoto && D.motivo === "ranura") $(".arte").innerHTML = ranura(D.estilo === "noche" ? "crema" : D.estilo === "naranja" ? "blanco" : "noche");
+
+// ---------- El título se achica hasta entrar (sin pasar de sus líneas máximas); render.js lo llama ----------
+const BASE = { posteo: 9.4, cuadrado: 8.2, historia: 10.2, og: 5.6, banner: 4.4, perfil: 8 }[D.formato] || 9;
+const MAX_LINEAS = { posteo: 4, cuadrado: 3, historia: 5, og: 3, banner: 2, perfil: 3 }[D.formato] || 4;
+window.ajustar = () => {
+  const vw = innerWidth / 100; let t = BASE;
+  const lineas = () => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight));
+  const caja = L.getBoundingClientRect();
+  // algo se pasa del borde de abajo, se pisa con lo que sigue o una palabra larga no entra a lo ancho
+  const desborda = () => {
+    const vis = [...L.querySelectorAll(".cab, .bloque, .pie")].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.getBoundingClientRect());
+    return vis.some((r, i) => r.bottom > caja.bottom - 1 || (vis[i + 1] && !["og", "banner"].includes(D.formato) && r.bottom > vis[i + 1].top + 1)) || h.scrollWidth > h.clientWidth + 1;
+  };
+  const chocaArte = () => { const a = $(".arte"); return getComputedStyle(a).display !== "none" && a.getBoundingClientRect().height < innerHeight * .18 && !conFoto && D.motivo === "ranura" && !["og", "banner"].includes(D.formato); };
+  h.style.fontSize = t * vw + "px";
+  while ((lineas() > MAX_LINEAS || desborda() || chocaArte()) && t > BASE * .5) { t -= .2; h.style.fontSize = t * vw + "px"; }
+  return { escala: +(t / BASE).toFixed(2), lineas: h.textContent ? lineas() : 0, desborda: desborda(), arteChica: chocaArte() };
+};
+</script>
+</body>
+</html>
