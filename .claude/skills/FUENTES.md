@@ -1,0 +1,11 @@
+# De dónde salen las skills de esta carpeta
+
+| Skill | Origen | Versión | Licencia |
+|---|---|---|---|
+| `marca-bookea` | propia (la marca de Bookea) | — | la del repo; letras OFL (en `assets/fuentes`) |
+| `banana` | github.com/AgriciDaniel/banana-claude (`skills/banana`) | 3.1.0, commit 08e329b 2026-10-21 | MIT (`banana/LICENSE`) |
+| `algorithmic-art` | github.com/anthropics/skills | commit e4bb5d9 2026-11-16 | Apache 2.0 (`LICENSE.txt`) |
+| `slack-gif-creator` | github.com/anthropics/skills | commit e4bb5d9 2026-11-16 | Apache 2.0 (`LICENSE.txt`) |
+| `theme-factory` | github.com/anthropics/skills | commit e4bb5d9 2026-11-16 | Apache 2.0 (`LICENSE.txt`) |
+
+Se copiaron tal cual (30/11). Para actualizarlas, volver a copiar la carpeta desde su origen. `banana` necesita Python 3.11+ y una clave de Gemini (ver `marca-bookea/references/imagenes-ia.md`: nunca en el chat ni en el repo).
