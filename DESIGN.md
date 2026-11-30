@@ -530,6 +530,15 @@ Pedido del dueño: "un pdf explicando cómo funciona Bookea para los dueños de 
 - **Para rearmarla:** `node marca/guia/capturas-panel.js`, `node marca/guia/capturas-frente.js`, `python3 marca/guia/achicar.py` y `node marca/guia/armar-pdf.js` (avisa si una hoja no entra en su A4). Revisión crítica en `marca/guia/revision.md`.
 - Sin precios de Bookea, sin "gratis" ni "sin comisión", sin testimonios.
 
+## Guía para negocios de servicios (PDF A4, 30/11)
+
+Pedido del dueño: "ese PDF fue muy orientado hacia deporte y está bien. Me encantaría que hagas el mismo para servicio. Lo quiero exactamente igual, pero que hable de servicios". Está en `marca/guia/`: `Bookea-guia-para-negocios-de-servicios.pdf` (9 hojas, 3,6 MB), armado desde `guia-servicios.html`.
+- **Igual a la de canchas:** las mismas hojas, el mismo orden, la misma marca, la misma portada "Ranura Viva" y los mismos números sobre las capturas. Solo cambia de qué habla.
+- **Negocio de ejemplo:** Barbería Don Ruiz (Belgrano 270, Tunuyán): 3 profesionales (Lucas, corte y barba; Mati, corte; Sofi, color y corte), turnos de 45 min, de lunes a sábado de 10:00 a 21:00 (domingo cerrado), $ 18.000 hasta las 17 y $ 20.000 después, seña del 20 % y se cancela hasta 3 h antes. Las fotos de su página son de Wikimedia Commons (Nenad Stojkovic, CC BY 2.0, y Ekaterina Kvelidze, CC BY-SA 4.0), con el crédito en la hoja 2.
+- **Textos:** "con quién" en vez de "en qué cancha" ("Ve tus horarios libres y elige con quién", "¿Con quién?", "Cada profesional es una columna"), "quién viene" en vez de "quién juega", "¿tenés turno hoy?" en vez de "¿hay cancha hoy?"; portada "7 días × 3 profesionales, 09:00 a 21:00, cada 15 min".
+- **Panel para servicios (30/11):** en un rubro de servicios (barbería, peluquería, estética, uñas, spa, masajes, consultorios, kinesiología, tatuajes, veterinaria…), cada columna de la agenda es un **Profesional** (antes decía "Lugar"): "Cada profesional es una columna en tu agenda", "Agregar profesional", "Por profesional" y "Cuánto dejó cada uno" en Finanzas (`unidad()` y `cadaUno()` en `admin.js`). En Equipo, el permiso Mi negocio dice "lo que se reserva" en vez de "canchas".
+- **Para rearmarla:** `node marca/guia/capturas-panel.js servicios`, `node marca/guia/capturas-frente.js servicios`, `python3 marca/guia/achicar.py servicios` y `node marca/guia/armar-pdf.js servicios` (capturas en `capturas-servicios/`, las de imprimir en `impresion-servicios/`).
+
 ## Preguntas frecuentes cerradas (28/11)
 
 En la parte para negocios, todas las preguntas arrancan cerradas (antes la primera aparecía abierta): "debería ser al revés". Se abre una a la vez al tocarla.

@@ -86,7 +86,11 @@
   const esperaSena = (r) => r.estado === "confirmada" && !r.sena && r.origen === "link" && /Esperando que pague la seña/.test(r.nota || "");
   const etiqueta = (r) => (esperaSena(r) ? "Esperando la seña" : r.estado === "confirmada" && !r.sena ? "Sin seña" : ETQ[r.estado]);
   const ORIGEN = { link: "por el link", telefono: "por teléfono", fijo: "turno fijo" };
-  const unidad = (neg) => (/p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha" : "Lugar");
+  // Qué es cada columna de la agenda: una cancha (deportes), un profesional (servicios: pedido del dueño, 30/11, la guía
+  // para negocios de servicios) o un lugar (lo demás, como una sala de ensayo)
+  const unidad = (neg) => (/p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha"
+    : /barber|peluq|est[eé]tic|u[ñn]as|belleza|spa\b|masaj|consultorio|m[eé]dic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|pod[oó]log|veterin/i.test(neg.rubro) ? "Profesional" : "Lugar");
+  const cadaUno = (U) => (U === "Cancha" ? "cada una" : "cada uno");
 
   // ---------- Datos de ejemplo ----------
   const azar = (semilla) => () => { semilla |= 0; semilla = (semilla + 0x6d2b79f5) | 0; let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -201,7 +205,7 @@
     { k: "turnos", t: "Cargar y cambiar turnos", c: "Cargar turnos", d: "Cargar turnos y bloqueos, cancelarlos y marcar si pagaron o si no vinieron." },
     { k: "clientes", t: "Ver Clientes", c: "Clientes", d: "La lista de clientes, con su WhatsApp." },
     { k: "finanzas", t: "Ver Finanzas", c: "Finanzas", d: "Lo que entró, las señas y lo que falta cobrar." },
-    { k: "negocio", t: "Cambiar Mi negocio", c: "Mi negocio", d: "Datos, horarios, precios, canchas y el link de reservas." },
+    { k: "negocio", t: "Cambiar Mi negocio", c: "Mi negocio", d: "Datos, horarios, precios, lo que se reserva y el link de reservas." },
   ];
   const CLAVES_PERMISO = PERMISOS.map((x) => x.k);
   // Sin repetidos ni inventados; cargar turnos incluye ver la agenda (igual que la base)
@@ -1338,7 +1342,7 @@
           ${mini("fz-aus", "No vinieron", R.ausentes.length, R.ausentes.length ? `Te quedaste con ${plata(R.ausentes.reduce((s, r) => s + r.sena, 0))} de seña` : "Nadie faltó en el período", { alerta: R.ausentes.length > 0 })}
           ${mini("fz-falta", "Falta cobrar", plata(futPlata), `${plural(futuros.length, "turno", "turnos")} de hoy en adelante, se cobran en el lugar`)}
         </div>
-        <section class="card fz-rep" aria-labelledby="r-t"><h2 id="r-t" class="fz-t">Por ${esc(U.toLowerCase())}</h2><p class="card__sub">Cuánto dejó cada una en el período</p>${reparto(porRec, R.cobrado)}</section>
+        <section class="card fz-rep" aria-labelledby="r-t"><h2 id="r-t" class="fz-t">Por ${esc(U.toLowerCase())}</h2><p class="card__sub">Cuánto dejó ${cadaUno(U)} en el período</p>${reparto(porRec, R.cobrado)}</section>
         <section class="card fz-rep" aria-labelledby="f-t"><h2 id="f-t" class="fz-t">Por horario</h2><p class="card__sub">Según la hora en que empezó cada turno</p>${reparto(porFranja, R.cobrado)}</section>
         <section class="card fz-movs" aria-labelledby="m-t">
           <div class="fz-movs__head"><div><h2 id="m-t" class="fz-t">${FIN.todos ? "Todos los cobros" : "Últimos cobros"}</h2><p class="card__sub">${plural(movs.length, "cobro", "cobros")} en el período</p></div>

@@ -16,3 +16,4 @@ supabase/pruebas/e2e/capturas/
 
 # Capturas a 2x de la guía para dueños (se rearman con marca/guia/capturas-*.js; el PDF usa marca/guia/impresion)
 marca/guia/capturas/
+marca/guia/capturas-servicios/

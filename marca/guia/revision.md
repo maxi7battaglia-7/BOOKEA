@@ -56,3 +56,26 @@ Lista para usar después de corregir W1, W2 y W4. Es clara, coherente y fiel a l
 ## Confianza
 
 Alta en la coherencia y en la fidelidad a la app: cada afirmación se cruzó con el código (admin.js, sitio.js, esquema.sql) y con las capturas. Media en lo comercial: no hay datos de cómo la reciben los dueños.
+
+---
+
+# Revisión: "Bookea · Guía para negocios de servicios" (30/11)
+
+La misma guía, con Barbería Don Ruiz en lugar de Los Álamos Pádel. Se revisó con el mismo criterio: exactitud contra la app, cifras y nombres iguales en todas las hojas, y las reglas de la marca.
+
+## Cifras cruzadas entre hojas
+
+- Seña del 20 %: la ficha ("Seña 20 %"), el pago ("Seña ahora (20 %) $ 4.000" sobre un turno de $ 20.000 a las 18:15), Mi negocio ("20 % del turno"; "Con un turno de $ 18.000, la seña es de $ 3.600") y Mis turnos ("Seña pagada $ 4.000 · A pagar en el lugar $ 16.000").
+- Precios: $ 18.000 de 10 a 17 y $ 20.000 de 17 a 21 en Mi negocio; "Desde $ 18.000" en la ficha; "Después de las 17 puede valer más" en las hojas 2 y 7.
+- Turnos de 45 min, cancelación hasta 3 h antes y el domingo cerrado, iguales en la ficha, el pago y Mi negocio. La frase de su página dice "de lunes a sábado".
+- "Por mañana y tarde" en la hoja 4: la barbería cierra a las 21, así que no hay franja de noche.
+
+## Lo que se corrigió
+
+- La hoja 4 se pasaba 12 mm del A4 (la grilla de horarios de la barbería tiene una fila más): la captura se recorta desde el nombre y el celular quedó en 32 mm de ancho.
+- El número 4 de la hoja 3 tapaba el ícono de Instagram, y el 7 de la hoja 8, el botón "Sumar a alguien": se corrieron a la izquierda, también en la guía de canchas.
+- En la agenda, el turno verde de la captura es uno cargado por teléfono con la seña cobrada: el 5 dice "Con seña cobrada", no "Reservado en bookea.ar".
+
+## Validación
+
+pdf-pro: 9 hojas, Inter Tight, JetBrains Mono y Archivo cargadas, "Barbería Don Ruiz", "con quién", "bookea.ar/donruiz/reservar" y "hola@bookea.ar" presentes; "cancha", "Álamos", "gratis" y "sin comisión" ausentes.
