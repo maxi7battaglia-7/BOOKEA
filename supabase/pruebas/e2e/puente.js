@@ -191,7 +191,8 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname === '/config.js') {
     res.writeHead(200, { 'content-type': 'text/javascript' });
-    return res.end(`window.BOOKEA_CONFIG = { supabaseUrl: "http://localhost:${PUERTO}", supabaseAnonKey: "clave-publica-de-prueba" };`);
+    // ejemplos: true deja los lugares de ejemplo junto a los de verdad (las pruebas los usan); bookea.ar no los muestra
+    return res.end(`window.BOOKEA_CONFIG = { supabaseUrl: "http://localhost:${PUERTO}", supabaseAnonKey: "clave-publica-de-prueba", ejemplos: true };`);
   }
   const archivo = path.join(RAIZ, path.normalize(url.pathname === '/' ? '/index.html' : url.pathname)); // como GitHub Pages
   if (!archivo.startsWith(RAIZ) || !fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) {

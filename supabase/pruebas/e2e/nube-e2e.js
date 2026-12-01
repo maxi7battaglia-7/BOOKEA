@@ -422,6 +422,18 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     const f4 = await nueva();
     await f4.goto(F + '?rubro=padel'); await frenteListo(f4);
     ok(/Los Álamos Pádel/.test(await f4.textContent('#r-list')), 'negocio de verdad: sin Mercado Pago también aparece en la lista de la página (sin seña)');
+    // bookea.ar (config.js sin "ejemplos", pedido del dueño 1/12): solo los negocios de verdad, y los rubros sin lugares lo dicen
+    const real = await nueva();
+    await real.route('**/config.js*', (r) => r.fulfill({ contentType: 'application/javascript', body: 'window.BOOKEA_CONFIG = { supabaseUrl: "http://localhost:8787", supabaseAnonKey: "clave-publica-de-prueba" };' }));
+    await real.goto('http://localhost:8787/index.html'); await frenteListo(real);
+    await real.waitForFunction(() => document.querySelector('#grid-dest .vcard'), null, { timeout: 8000 }).catch(() => {});
+    const tarjetas = await real.$$eval('#grid-dest .vcard', (bs) => bs.map((b) => b.dataset.v));
+    ok(tarjetas.length > 0 && tarjetas.every((id) => id.startsWith('n-')) && (await real.isHidden('#foot-prueba')),
+      'bookea.ar sin ejemplos: en el inicio solo los negocios de verdad (' + tarjetas.join(', ') + ') y el pie no habla de ejemplos');
+    await real.goto('http://localhost:8787/index.html?rubro=tenis'); await frenteListo(real);
+    ok(/Todavía no hay lugares de tenis en Bookea/.test(await real.textContent('#r-list')) && await real.isVisible('#r-list a[href="#sumate"]'),
+      'bookea.ar sin ejemplos: un rubro sin lugares dice "Todavía no hay lugares de tenis" e invita a sumar el negocio');
+    await real.close();
     // bookea.ar/nombre: su página; bookea.ar/nombre/reservar: sus turnos (con la dirección limpia)
     await f4.goto('http://localhost:8787/losalamospadel'); await frenteListo(f4);
     await f4.waitForFunction(() => document.querySelector('.page:not([hidden])').dataset.page === 'local', null, { timeout: 8000 }).catch(() => {});

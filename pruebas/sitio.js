@@ -105,6 +105,8 @@ const medir = () => {
       ok(!(await p.isVisible('#f-cal')) && /^Mañana/.test(await p.textContent('#f-dia-t')), `${w} buscador: al tocar un día se cierra y "Cuándo" dice "Mañana"`); await p.selectOption('#f-franja', 'noche');
       await p.toca('#finder button[type=submit]'); await espera(p);
       ok((await p.pagina()) === 'resultados' && (await p.textContent('#r-t')) === 'Turnos de fútbol en Tunuyán' && /mañana/i.test(await p.textContent('#r-s')) && /noche/.test(await p.textContent('#r-s')), `${w} buscar: resultados de fútbol en Tunuyán, mañana a la noche`);
+      // la ocupación de los lugares de ejemplo cambia con la fecha: si mañana a la noche no queda nada, al próximo día con lugar
+      const sigDia = await p.$('#r-list .empty [data-act="dia-h"]'); if (sigDia) { await sigDia.click(); await espera(p); }
       ok(JSON.stringify(await p.$$eval('#r-list .rcard h3', (l) => l.map((h) => h.textContent))) === '["El Potrero Fútbol"]' && (await p.getAttribute('#r-rubros [data-act="tam-h"][data-k="7"]', 'aria-pressed')) === 'true',
         `${w} buscar: con fútbol 7, solo los lugares con canchas de 7 (y "Fútbol 7" marcado en los resultados)`);
       await p.limpio('resultados');
@@ -292,6 +294,8 @@ const medir = () => {
       }
       // Finanzas en tarjetas y Mi negocio compacto, con la duración y los horarios cada 10 minutos (pedido del dueño, 19/11)
       await p.toca('.menu__i[data-vista="finanzas"]'); await espera(p, 700);
+      // "Últimos 30 días" siempre tiene varios días (el 1 de cada mes, "Este mes" tiene uno solo y no hay promedio ni mejor día)
+      await p.toca('[data-per="d30"]'); await espera(p, 500);
       ok(await p.evaluate(() => document.querySelectorAll('.fz-k').length === 4 && !!document.querySelector('.chart .prom') && !!document.querySelector('.chart .tope-t') && !!document.querySelector('.chart .eje--hoy')), `${w} finanzas: cuatro tarjetas, la línea del promedio, el monto del mejor día y hoy marcado`);
       if (w === 1440) ok(await p.evaluate(() => document.querySelector('.fz').getBoundingClientRect().bottom <= innerHeight), `${w} finanzas: todas las tarjetas entran en la pantalla sin bajar`);
       // la planilla de cobros se descarga en Excel (.xlsx), no en CSV (pedido del dueño, 26/11: el CSV se veía en una sola columna)

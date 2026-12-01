@@ -562,6 +562,13 @@ Pedido del dueño: "imágenes para arrancar con nuestro Instagram", con `marca-b
 - **Arte (canvas-design):** "La semana" (`arte/semana.html`, filosofía "Hueco Encendido" en `arte/filosofia.md`): una semana de 3 canchas en turnos de 90 minutos, lo reservado en verde agua apagado y lo vacío encendido en naranja, con "Cada turno vacío es plata que no vuelve."
 - **La plantilla creció** (`marca-bookea`): `captura` (la pantalla real en marco de celular o de compu, con `recorte` y un círculo naranja `pin` que señala), el formato `destacada`, la foto en `disposicion` arriba (con `altoFoto`), completa o lado, y el cuadrado con márgenes para la grilla en 3:4.
 
+## bookea.ar sin negocios de ejemplo (1/12)
+
+Pedido del dueño: "elimina todos los negocios de ejemplo, deja el de prueba de Bookea únicamente, que voy a tener clientes", y "dejame un archivo para verlo con ejemplos, uno que no esté subido".
+- **bookea.ar** (con la base) muestra solo los negocios de verdad aprobados y en la lista (hoy, CUENTA PRUEBA). Los de ejemplo quedan para el modo de prueba: la vista previa, la copia sin internet (`dist/bookea-sin-internet.zip`, que no se sube) y las pruebas (`ejemplos: true` en `config.js`).
+- **Rubro sin lugares:** en "Libres ahora", una tarjeta punteada "Todavía no hay lugares de … en Bookea. Se van sumando de a uno." con "¿Tenés uno? Sumalo" (a la parte para negocios), seguida de los turnos libres del rubro que sí tenga lugares; abajo, "Ya en Bookea" con todos los lugares. En los resultados, "Todavía no hay lugares de … en Bookea" con "Sumá tu negocio".
+- **Pie:** "En prueba: los lugares de la lista son ejemplos…" solo donde hay ejemplos.
+
 ## Preguntas frecuentes cerradas (28/11)
 
 En la parte para negocios, todas las preguntas arrancan cerradas (antes la primera aparecía abierta): "debería ser al revés". Se abre una a la vez al tocarla.

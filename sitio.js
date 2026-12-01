@@ -1,6 +1,7 @@
 // Bookea — frente público: buscar → resultados → ficha del lugar → pagar la seña (el turno queda guardado 10 minutos) → Mis turnos,
 // y la parte para negocios ("Sumá tu negocio" sigue en admin.html?alta=1, el registro del panel).
-// Sin frameworks. Los lugares de la lista son ejemplos; los negocios de verdad (de la base) se abren con su link
+// Sin frameworks. En bookea.ar, la lista es solo de negocios de verdad (de la base); los lugares de ejemplo van solo
+// en modo de prueba (vista previa, copia sin internet y pruebas: ver CON_EJEMPLOS). Los de verdad se abren con su link
 // (bookea.ar/su-link). El pago con Mercado Pago todavía está simulado: no se cobra nada.
 // Links que siguen andando: index.html?rubro=padel&zona=&dia=0&franja= (y reservar.html, que redirige acá)
 // abre los resultados; #sumate, #como-funciona, #funciones y #preguntas abren la parte para negocios.
@@ -255,6 +256,11 @@
   const S = { page: "home", hs: "padel", rubro: "padel", zona: "", dia: 0, franja: "", techada: false, tam: "", svc: "", nav: 0, ys: {}, f: null, sec: "deportes", ult: { deportes: "padel", servicios: "barberia" }, res: store.get("reserva", null), vencida: null, turnos: [], yo: null, email: "", modoCu: "nueva", pend: "" };
   // Cuentas de los clientes (cuenta.js): con config.js completo, en la base; si no, en este navegador
   const CU = window.BookeaCuenta.crear(window.BOOKEA_CONFIG || {});
+  // Los lugares de ejemplo (VENUES) quedan solo en modo de prueba: la vista previa, la copia sin internet y las pruebas
+  // (o con ejemplos: true en config.js). En bookea.ar, solo los negocios de verdad (pedido del dueño, 1/12: "elimina
+  // todos los negocios de ejemplo, deja el de prueba de Bookea únicamente").
+  const CON_EJEMPLOS = CU.modo !== "nube" || !!(window.BOOKEA_CONFIG || {}).ejemplos;
+  if (!CON_EJEMPLOS) VENUES.splice(0);
   const hoyKey = () => dayInfo(0).key;
   const diaDe = (key) => Math.round((Date.parse(key) - Date.parse(hoyKey())) / 864e5); // 0 = hoy
   const vigente = () => (S.res && S.res.vence > Date.now() ? S.res : null);
@@ -468,12 +474,23 @@
     $$(".hs-grupo", hs).forEach((g) => { const on = g.dataset.sec === S.sec; g.classList.toggle("is-on", on); g.inert = !on; g.setAttribute("aria-hidden", String(!on)); });
     $$(".pill", hs).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
     const vs = VENUES.filter((v) => v.rubro === k);
+    if (!vs.length) {
+      // Todavía no hay lugares de este rubro: lo dice, invita a sumarse y, si hay de otro rubro, muestra esos turnos libres
+      const otro = Object.keys(RUBROS).find((r) => VENUES.some((v) => v.rubro === r));
+      $("#rail-now").innerHTML = sinLugares(R) + (otro ? proximos(otro, 2).map(slotCard).join("") : "");
+      $("#dest-t").textContent = otro ? "Ya en Bookea" : `${R.n}: muy pronto`;
+      $("#grid-dest").innerHTML = VENUES.map(cardV).join("");
+      revelar($("#page-home"));
+      return;
+    }
     // con pocos lugares (hoy, las barberías), dos horarios de cada uno para que la fila llegue al borde
     $("#rail-now").innerHTML = proximos(k, vs.length < 4 ? 2 : 1).map(slotCard).join("") || `<p style="color:var(--ink-500)">Por ahora no quedan turnos de ${R.n.toLowerCase()}. Probá con otro día en el buscador.</p>`;
     $("#dest-t").textContent = `${R.n}: para reservar hoy`;
     $("#grid-dest").innerHTML = vs.map(cardV).join("");
     revelar($("#page-home"));
   }
+  // Un rubro sin lugares todavía (en bookea.ar, hasta que se sume el primero): una tarjeta que lo dice e invita a sumarse
+  const sinLugares = (R) => `<div class="vacio"><p><b>Todavía no hay lugares de ${esc(R.n.toLowerCase())} en Bookea.</b> Se van sumando de a uno.</p><a class="btn btn--line btn--s" href="#sumate">¿Tenés uno? Sumalo</a></div>`;
   function renderHome() { renderBuscador(); renderDestacados(); }
   // El próximo turno libre de cada lugar de un rubro (hoy y los dos días que siguen), del más cercano al más lejano
   // (porLugar: cuántos horarios de cada lugar; "Libres ahora" del inicio usa uno, las otras pantallas dos para llenar el ancho)
@@ -565,6 +582,7 @@
     $("#r-t").textContent = `Turnos de ${R.n.toLowerCase()}${S.zona ? " en " + ZONAS[S.zona] : ""}`;
     $("#r-s").textContent = `${dayFull(S.dia)}${S.franja ? " · " + FRANJAS[S.franja].toLowerCase() : ""} · ${con} ${con === 1 ? "lugar con turnos libres" : "lugares con turnos libres"}`;
     const box = $("#r-list");
+    if (!vs0.length) { box.innerHTML = `<div class="empty"><h3>Todavía no hay lugares de ${esc(R.n.toLowerCase())} en Bookea</h3><p>Se van sumando de a uno. Si tenés uno, sumalo y aparecé acá.</p><a class="btn btn--primary" href="#sumate">Sumá tu negocio</a></div>`; return; }
     if (!lista.length) { box.innerHTML = `<div class="empty"><h3>No hay lugares con esos filtros</h3><p>Probá con otra zona o quitá los filtros.</p><button type="button" class="btn btn--ink" data-act="reset-f">Quitar filtros</button></div>`; return; }
     if (!con) {
       let sig = -1;
@@ -1537,6 +1555,7 @@
     setTimeout(arrancar, Math.max(0, 4000 - performance.now()));
   } else arrancar();
   $("#year").textContent = new Date().getFullYear();
+  $("#foot-prueba").hidden = !CON_EJEMPLOS; // "los lugares de la lista son ejemplos": solo donde los hay
   badges(); reloj(); // si quedó un turno guardado de antes, sigue corriendo su tiempo
   // En pantallas táctiles, que :active (el apretado de botones y tarjetas) funcione también en iPhone
   document.addEventListener("touchstart", () => {}, { passive: true });
