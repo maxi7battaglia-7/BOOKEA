@@ -88,9 +88,9 @@
   "salida": "salida/05-barberia.png",
   "formato": "posteo",
   "estilo": "crema",
-  "disposicion": "completa",
-  "foto": "fotos/barberia-barba.jpg",
-  "foco": "62% 38%",
+  "disposicion": "lado",
+  "foto": "fotos/sillon-barberia.jpg",
+  "foco": "42% 62%",
   "rotulo": "Barberías",
   "titulo": "Elegí el horario",
   "resaltado": "y con quién te atendés."

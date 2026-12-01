@@ -14,7 +14,7 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | 02 | `02-padel.png` | Pádel, la foto al costado: "¿Hay cancha hoy? Fijate en bookea.ar." |
 | 03 | `03a` … `03e` | Carrusel "Cómo reservar", con capturas reales del celular |
 | 04 | `04-la-semana.png` | Arte: "Cada turno vacío es plata que no vuelve." |
-| 05 | `05-barberia.png` | Barberías, la foto completa: "Elegí el horario y con quién te atendés." |
+| 05 | `05-barberia.png` | Barberías, el sillón al costado: "Elegí el horario y con quién te atendés." |
 | 06 | `06-futbol.png` | Fútbol, la foto grande arriba: "La cancha de las 22, reservada desde el celu." |
 | 07 | `07a` … `07e` | Carrusel para negocios: agenda, seña, finanzas y tu página |
 | 08 | `08-cobra-la-sena.png` | Cuadrada, solo letra: "Cobrá la seña al reservar." |
@@ -98,7 +98,7 @@ Cada foto se usa una sola vez. Ninguna lleva nombres en la imagen ni pide crédi
 | Pieza | Foto | De dónde sale |
 |---|---|---|
 | 02 | `assets/p-espera.webp` | Fotos de pádel del dueño de Bookea |
-| 05 | `fotos/barberia-barba.jpg` | Wikimedia Commons, "Barber, Hairdresser" (CC0) |
+| 05 | `fotos/sillon-barberia.jpg` | Wikimedia Commons, "Bluegrass Heritage Museum - barbershop exhibit" (CC0) |
 | 06 | `fotos/futbol-noche.jpg` | Wikimedia Commons, "Bong da mini" (CC0) |
 | 09 | `fotos/celu-cafe.jpg` | Wikimedia Commons, "Hands-coffee-smartphone-technology" (CC0) |
 | Historia 2 | `fotos/padel-techada.jpg` | Wikimedia Commons, "Padel court12" (CC0) |
