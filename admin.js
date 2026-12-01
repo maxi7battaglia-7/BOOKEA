@@ -1251,7 +1251,10 @@
     const enGrilla = (desde, hasta, col) => `grid-row:${fila(desde)} / ${Math.max(fila(desde) + 1, fila(hasta))};grid-column:${col}`;
     let h = `<div class="tl" style="--n:${recs.length};--filas:${(c - a) / 5}" role="group" aria-label="Turnos del ${esc(largo(f))}">`;
     h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
-    for (let t = a; t < c; t += 60) h += `<p class="tl__hora" style="grid-row:${fila(t)} / span 12">${aHora(t)}</p><span class="tl__linea" style="grid-row:${fila(t)}" aria-hidden="true"></span>`;
+    for (let t = a; t < c; t += 30) h += t % 60
+      ? `<span class="tl__linea tl__linea--media" style="grid-row:${fila(t)}" aria-hidden="true"></span>`
+      : `<p class="tl__hora" style="grid-row:${fila(t)} / span 12">${aHora(t)}</p><span class="tl__linea" style="grid-row:${fila(t)}" aria-hidden="true"></span>`;
+    if (f === hoy.fecha && hoy.min >= a && hoy.min < c) h += `<span class="tl__ahora" style="grid-row:${fila(Math.floor(hoy.min / 5) * 5)}" aria-hidden="true"><em>${aHora(hoy.min)}</em></span>`;
     recs.forEach((rec, i) => {
       const col = i + 2;
       if (!ab) h += `<span class="tl__cerrado" style="${enGrilla(a, c, col)}" aria-hidden="true"></span>`;
@@ -1264,13 +1267,13 @@
         // cuánto texto entra: los muy cortos, solo el color; hasta 25 min, una línea; hasta 35, dos; más, todo
         const tam = dur <= 10 ? " tl__t--mini" : dur <= 25 ? " tl__t--1" : dur <= 35 ? " tl__t--2" : "";
         if (r.estado === "bloqueo") {
-          h += `<button type="button" class="slot slot--bloqueo tl__t${tam}${pop}" style="${enGrilla(r.hora, finDe(r), col)}" data-res="${r.id}" aria-label="${esc(`${rec.nombre}, bloqueado de ${rango}`)}"><b>Bloqueado</b><small class="slot__e">${esc(r.nota || "Sin turnos")}</small><small class="slot__t">${rango}</small></button>`;
+          h += `<button type="button" class="slot slot--bloqueo tl__t${tam}${pop}" style="${enGrilla(r.hora, finDe(r), col)}" data-res="${r.id}" aria-label="${esc(`${rec.nombre}, bloqueado de ${rango}`)}"><b><span class="tl__h">${aHora(r.hora)}</span>Bloqueado</b><small class="slot__t">${rango}</small><small class="slot__e">${esc(r.nota || "Sin turnos")}</small></button>`;
           continue;
         }
         const cerrar = r.estado === "confirmada" && terminado(r, hoy);
         const est = cerrar ? "Terminó: marcá si pagó" : etiqueta(r);
         h += `<button type="button" class="slot slot--${r.estado}${r.estado === "confirmada" && !r.sena ? " sin-sena" : ""}${cerrar ? " slot--cerrar" : ""} tl__t${tam}${pop}" style="${enGrilla(r.hora, finDe(r), col)}" data-res="${r.id}" aria-label="${esc(`${r.cliente}, ${r.servicio ? r.servicio + ", " : ""}con ${rec.nombre} de ${rango}: ${est}`)}">
-          <b><span class="tl__h">${aHora(r.hora)}</span>${esc(r.cliente)}</b><small class="slot__e">${est}</small><small class="slot__t">${rango}${r.servicio ? ` · ${esc(r.servicio)}` : ""}</small></button>`;
+          <b><span class="tl__h">${aHora(r.hora)}</span>${esc(r.cliente)}${r.servicio ? `<span class="tl__sv"> · ${esc(r.servicio)}</span>` : ""}</b><small class="slot__t">${aHora(r.hora)} a ${aHora(finDe(r))}${r.servicio ? ` · ${esc(r.servicio)}` : ""}</small><small class="slot__e">${est}</small></button>`;
       }
       // lo libre: desde ahora (hoy) o nada (días que ya pasaron)
       if (f < hoy.fecha) return;
@@ -1282,7 +1285,6 @@
           : `<span class="slot slot--libre slot--ver tl__l${corto}" style="${enGrilla(i0, f0, col)}" aria-label="${esc(`${rec.nombre}: libre de ${rango}`)}"><b>Libre</b><small class="slot__t">${rango}</small></span>`;
       }
     });
-    if (f === hoy.fecha && hoy.min >= a && hoy.min < c) h += `<span class="tl__ahora" style="grid-row:${fila(Math.floor(hoy.min / 5) * 5)}" aria-hidden="true"><em>${aHora(hoy.min)}</em></span>`;
     h += `</div><div class="leyenda" style="margin-top:16px">
       <span><i style="background:var(--v100)"></i>Con seña</span>
       <span><i style="background:#fff;box-shadow:inset 0 0 0 1px var(--control)"></i>Sin seña</span>

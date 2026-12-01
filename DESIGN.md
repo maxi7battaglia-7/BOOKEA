@@ -574,11 +574,14 @@ consultorios…: `esServicio` en `admin.js`); las canchas siguen igual que antes
   servicios que hace; un servicio nuevo viene tildado para todos). No hay "Cada turno dura" ni precios por horario.
   "Así te ven" muestra el horario de hoy y los servicios con duración y precio. Validación: cada servicio con nombre y
   precio, y cada profesional con al menos un servicio.
-- **Agenda (servicios):** el día de corrido, una columna por profesional y una fila cada 5 minutos (8px; 7px en el
-  celular): **cada turno es tan alto como lo que dura**, con su hora, el cliente, el estado y "10:00 a 10:45 · Corte y
-  barba" (los cortos muestran menos texto). Los ratos libres son botones verde agua pálido con "+ Libre", de qué hora a
-  qué hora y cuánto tiempo (tocarlos carga un turno ahí); antes de abrir y después de cerrar, rayado gris; una línea
-  verde agua marca la hora de ahora. El dueño elige a quién mirar con píldoras ("Todos", y cada profesional con sus
+- **Agenda (servicios):** el día de corrido, una columna por profesional y una fila cada 5 minutos (10px: una hora
+  mide 120px; 9px en el celular), con una línea en cada hora y punteada en cada media: **cada turno es tan alto como lo
+  que dura**: el cliente, "10:00 a 10:45 · Corte y barba" y el estado (hasta 35 min, sin el estado; hasta 25 min, una
+  sola línea "10:45 Bruno E. · Barba"). Los ratos libres son blancos con borde punteado verde agua, en una línea:
+  "+ Libre 12:40 a 13:10 · 30 min" (tocarlos carga un turno ahí); bien distintos de un turno. Antes de abrir y después
+  de cerrar, rayado gris. La hora de ahora: una píldora verde agua en la columna de las horas y una línea que pasa
+  **por detrás** de los turnos (nunca tacha un texto). Arreglo del 1/12 ("esto se ve muy mal"): antes la línea de ahora
+  tachaba los turnos, los "Libre" se cortaban y se confundían con los turnos, y no se veían las líneas de las horas. El dueño elige a quién mirar con píldoras ("Todos", y cada profesional con sus
   iniciales; la elegida en noche), y el riel de la derecha sigue a la elegida. La frase de arriba habla de tiempo libre
   ("Quedan 9 h 40 min libres hoy entre todos"). La **semana**: una fila por profesional y en cada día cuántos turnos y
   cuánto le queda libre, con el mismo calor verde agua.
