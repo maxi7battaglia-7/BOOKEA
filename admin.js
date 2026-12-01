@@ -1210,7 +1210,7 @@
     const del = RES.filter((r) => r.fecha === f && ocupa(r));
     const recs = recsVista();
     let h = `<div class="dia" style="--n:${recs.length}" role="grid" aria-label="Turnos del ${esc(largo(f))}">`;
-    h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small title="${esc(r.detalle)}">${esc(r.detalle)}</small>` : ""}</div>`).join("");
     for (const t of horas) {
       const fin = t + NEG.duracion, rangoT = `${aHora(t)} a ${aHora(fin)}`;
       const ahoraAca = f === hoy.fecha && hoy.min >= t && hoy.min < fin;
@@ -1251,7 +1251,7 @@
     const a = Math.floor(ini / 60) * 60, c = Math.ceil(fin / 60) * 60, fila = (t) => Math.round((Math.min(Math.max(t, a), c) - a) / 5) + 2;
     const enGrilla = (desde, hasta, col) => `grid-row:${fila(desde)} / ${Math.max(fila(desde) + 1, fila(hasta))};grid-column:${col}`;
     let h = `<div class="tl" style="--n:${recs.length};--filas:${(c - a) / 5}" role="group" aria-label="Turnos del ${esc(largo(f))}">`;
-    h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small title="${esc(r.detalle)}">${esc(r.detalle)}</small>` : ""}</div>`).join("");
     for (let t = a; t < c; t += 30) h += t % 60
       ? `<span class="tl__linea tl__linea--media" style="grid-row:${fila(t)}" aria-hidden="true"></span>`
       : `<p class="tl__hora" style="grid-row:${fila(t)} / span 12">${aHora(t)}</p><span class="tl__linea" style="grid-row:${fila(t)}" aria-hidden="true"></span>`;

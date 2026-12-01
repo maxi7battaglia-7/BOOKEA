@@ -1460,3 +1460,9 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 /* Cuenta: "Tus señas en Mercado Pago" del profesional (1/12), en una tarjeta angosta: el botón va abajo del texto */
 .cu-mp .mpc { grid-template-columns: minmax(0, 1fr); align-items: start; }
 .cu-mp .mpc__acc { justify-content: flex-start; }
+
+/* Encabezado de cada columna de la agenda (1/12, "eso se ve mal"): el nombre es siempre una píldora (no se estira cuando
+   otra columna tiene un detalle largo) y el detalle va en hasta dos líneas; entero, al pasar el mouse */
+.dia__h { align-content: start; align-self: start; }
+.dia__rec { align-self: start; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dia__h small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.35; }
