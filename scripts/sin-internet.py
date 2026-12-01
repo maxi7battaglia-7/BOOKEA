@@ -5,7 +5,8 @@ Adentro van index.html (el frente: buscar, reservar, pagar la seña, Mis turnos 
 admin.html (el panel) y reservar.html (solo redirige al inicio, para los links viejos). Cada una lleva
 todo adentro (CSS, JS, fotos, logo y letras: Inter Tight y JetBrains Mono en el frente, Archivo en el
 panel), así que funcionan abriendo el archivo en el navegador, sin conexión. El panel va en modo de prueba (config.js vacío): los datos quedan
-guardados solo en ese navegador. Cuenta de prueba: demo@example.com / bookea2026.
+guardados solo en ese navegador. Cuentas de prueba: demo@example.com (canchas), barberia@example.com (servicios) y
+nahuel@example.com (un profesional con su agenda), todas con bookea2026.
 
 Necesita fonttools y brotli (pip install fonttools brotli) para achicar la letra.
 """
@@ -115,7 +116,8 @@ LEEME = """Bookea sin internet
    y entrás al panel con "Ingresar".
 
 El panel funciona en modo de prueba: lo que cargues queda guardado solo en ese navegador.
-Para entrar: email demo@example.com y contraseña bookea2026.
+Para entrar: demo@example.com (canchas), barberia@example.com (barbería) o nahuel@example.com (un profesional
+con su propia agenda). Contraseña de las tres: bookea2026.
 Las cuentas reales (las de bookea.ar) necesitan internet: entrá a https://bookea.ar/admin.html
 """
 zp = root / "dist" / "bookea-sin-internet.zip"
