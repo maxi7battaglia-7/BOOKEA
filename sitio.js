@@ -182,13 +182,14 @@
     const svs = (Array.isArray(f.servicios) ? f.servicios : []).filter((x) => x && x.id && +x.min >= 5)
       .map((x) => ({ id: String(x.id), n: String(x.nombre || "").trim() || "Servicio", min: Math.round(+x.min), precio: Math.max(0, Math.round(+x.precio) || 0) }));
     svs.forEach((x) => (x.p = { 0: x.precio }));
-    const id = "n-" + f.slug, rubro = rubroDe(f.rubro), dur = svs.length ? Math.min(...svs.map((x) => x.min)) : Math.max(5, Math.round(+f.duracion) || 60), units = [], recIds = {}, hace = {};
+    const id = "n-" + f.slug, rubro = rubroDe(f.rubro), dur = svs.length ? Math.min(...svs.map((x) => x.min)) : Math.max(5, Math.round(+f.duracion) || 60), units = [], recIds = {}, hace = {}, cobraRec = {};
     (f.recursos || []).forEach((r) => {
       let u = String(r.nombre || "").trim() || RUBROS[rubro].un;
       if (String(r.detalle || "").trim()) u += " · " + String(r.detalle).trim().toLowerCase();
       while (recIds[u]) u += " (2)";
       units.push(u); recIds[u] = String(r.id);
       hace[u] = Array.isArray(r.servicios) && r.servicios.length ? new Set(r.servicios.map(String)) : null;
+      cobraRec[u] = r.cobra !== false; // la seña de sus turnos se cobra (su Mercado Pago o el del negocio; la base lo dice)
     });
     const franjas = (f.franjas || []).map((x) => ({ desde: x.desde, hasta: x.hasta, precio: Math.max(0, Math.round(+x.precio) || 0) }));
     const foto = /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i.test(f.foto || "") ? f.foto : "";
@@ -201,7 +202,7 @@
       senaPct: f.cobra ? Math.max(0, Math.min(100, +f.senaPct || 0)) : 0, cancel: Math.max(0, Math.round(+f.cancelarHoras) || 0), devuelve: f.devolverSena !== false,
       desc: String(f.descripcion || "").trim(), ame: [], direccion: String(f.direccion || "").trim(), ciudad: String(f.ciudad || "").trim(),
       mapa: MAPS.test(f.mapa || "") ? f.mapa : "", ocup: ocupDe(f.ocupados), ocupI: ocupIDe(f.ocupados, dur), pagina: paginaDeFila(f.pagina),
-      servicio: svs.length > 0, hace,
+      servicio: svs.length > 0, hace, cobraRec,
       svcs: svs.length ? svs : [{ id: "turno", n: `Turno de ${dur} min`, min: dur, p, franjas }],
     };
   };
@@ -228,7 +229,8 @@
     return franjas.length ? franjas[franjas.length - 1].precio : 0;
   };
   const precioDe = (svc, di, start) => (svc.franjas ? precioFr(svc.franjas, start) : svc.precio != null ? svc.precio : di.finde ? svc.p.finde : start >= 20 * 60 ? svc.p.noche : svc.p.dia);
-  const senaDe = (p, v) => (v && v.real ? Math.round((p * v.senaPct) / 100 / 100) * 100 : Math.round((p * SENA) / 50) * 50);
+  // (u: con quién; en un negocio por servicio, un profesional sin Mercado Pago, ni el suyo ni el del negocio, no cobra seña)
+  const senaDe = (p, v, u) => (v && v.real ? (u && v.cobraRec && v.cobraRec[u] === false ? 0 : Math.round((p * v.senaPct) / 100 / 100) * 100) : Math.round((p * SENA) / 50) * 50);
   const pctDe = (v) => (v && v.real ? v.senaPct : Math.round(SENA * 100));
   // Sin seña (pregunta del dueño, 27/11): un negocio de verdad con la seña en 0 % no cobra nada al reservar; el turno
   // queda confirmado en el momento, sin pasar por Mercado Pago (reservar_turno, en esquema.sql). Los de ejemplo siempre piden.
@@ -752,7 +754,7 @@
     // El aviso verde de abajo: aparece solo con un horario elegido y no tapa la lectura
     const ir = $("#ir-pagar");
     if (sel) {
-      const precio = precioDe(svc, di, sel.start), sena = senaDe(precio, v), unitTxt = f.unit === "any" ? sel.libres[0] : f.unit;
+      const unitTxt = f.unit === "any" ? sel.libres[0] : f.unit, precio = precioDe(svc, di, sel.start), sena = senaDe(precio, v, unitTxt);
       ir.innerHTML = `<div class="irpagar__t"><b>${keyLabel(di.key)} · ${sel.t}</b><span>${esc(unitTxt)}${v.svcs.length > 1 ? " · " + esc(svc.n) : ""}${sena ? ` · seña ${money(sena)}` : " · sin seña"} · ${money(precio)} el turno · hasta las ${sel.end}</span></div><button type="button" class="btn irpagar__btn" data-act="reservar">${sena ? "Ir a pagar" : "Reservar"}<svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>`;
       if (ir.hidden) { ir.hidden = false; void ir.offsetWidth; }
       ir.classList.add("is-on");
@@ -766,7 +768,7 @@
     const s = slotsFicha(v, f.dia).find((x) => x.t === f.t);
     if (!s || !s.libres.length) { toast("Ese horario se acaba de ocupar"); return renderBook(); }
     const unit = f.unit !== "any" && s.libres.includes(f.unit) ? f.unit : s.libres[0];
-    const precio = precioDe(svc, di, s.start), sena = senaDe(precio, v);
+    const precio = precioDe(svc, di, s.start), sena = senaDe(precio, v, unit);
     // En uno de verdad va también lo que pide la base: la cancha (rec) y el horario como en su agenda (fa y min).
     // key y t son el día y la hora de verdad: un turno de las 00:30 que sigue a la noche es del día siguiente.
     const real = v.real ? { nid: v.nid, rec: v.recIds[unit], fa: di.key, min: s.start } : {};

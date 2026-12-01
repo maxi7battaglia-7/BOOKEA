@@ -640,6 +640,12 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(JSON.stringify(svsL) === '["s1","s2"]' && pepe && pepe.recurso === lucho.id && pepe.minutos === 30 && pepe.servicio === 'Corte' && pepe.precio === 12000,
       'servicios: Lucho carga un turno: elige entre sus servicios y queda con su duración y su precio');
     await entera(lu, `${out}/nb-servicios-lucho.png`);
+    // su propio Mercado Pago, desde Cuenta (pedido del dueño, 1/12)
+    await lu.click('.menu__i[data-vista="cuenta"]'); await lu.waitForSelector('#g-mp-pro');
+    await lu.waitForFunction(() => !/Mirando/.test(document.querySelector('#g-mp-pro').textContent), null, { timeout: 8000 });
+    ok(/Sin conectar/.test(await lu.textContent('#g-mp-pro')) && await lu.isVisible('#g-mp-pro [data-mpp="conectar"]') && /tus turnos se toman sin seña/.test(await lu.textContent('#g-mp-pro')),
+      'servicios: en Cuenta, Lucho puede conectar su propio Mercado Pago (sin cuenta del negocio, sus turnos van sin seña)');
+    await lu.locator('.cu-mp').screenshot({ path: `${out}/nb-servicios-mp-lucho.png` });
     // un cliente reserva por la página: elige el servicio y el horario sale de lo que dura
     await f4.goto(F + '?lugar=barberiafran'); await frenteListo(f4);
     await f4.waitForFunction(() => document.querySelector('.page:not([hidden])').dataset.page === 'ficha', null, { timeout: 8000 });

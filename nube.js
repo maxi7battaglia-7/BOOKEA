@@ -305,21 +305,23 @@
       // ---------- Equipo del negocio ----------
       // Lo ve solo el dueño: las personas que ya están y las invitaciones sin usar
       // ---------- Mercado Pago: la cuenta con la que el negocio cobra la seña (función "mp" de Supabase) ----------
-      async mercadoPago() {
+      // rec: la de un profesional (su agenda propia); sin rec, la del negocio. Sin rec se llama como antes (anda también
+      // con la base de antes de que cada profesional pudiera conectar la suya)
+      async mercadoPago(rec) {
         try {
-          const { data, error } = await sb.rpc("mi_mercado_pago", { n: negId });
+          const { data, error } = await sb.rpc("mi_mercado_pago", Object.assign({ n: negId }, rec ? { rec } : {}));
           if (error) return fallo(error);
           return { ok: true, mp: data || { conectado: false } };
         } catch (e) { return fallo(e); }
       },
       // La dirección de Mercado Pago para darle permiso a Bookea (la arma la función, que sabe la aplicación)
-      async conectarMercadoPago() {
+      async conectarMercadoPago(rec) {
         try {
           const { data } = await sb.auth.getSession();
           const s = data && data.session;
           if (!s) return { ok: false, error: "sesion" };
           const r = await fetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/mp/conectar`, {
-            method: "POST", body: JSON.stringify({ negocio: negId }),
+            method: "POST", body: JSON.stringify(Object.assign({ negocio: negId }, rec ? { recurso: rec } : {})),
             headers: { Authorization: `Bearer ${s.access_token}`, apikey: supabaseAnonKey, "Content-Type": "application/json" },
           });
           const d = await r.json().catch(() => ({}));
@@ -328,9 +330,9 @@
           return { ok: false, error: e === "permiso" ? "permiso" : e === "sesion" ? "sesion" : e === "sin-configurar" || r.status === 404 ? "mp-sin-configurar" : "mp-no-anda" };
         } catch { return { ok: false, error: "mp-no-anda" }; }
       },
-      async desconectarMercadoPago() {
+      async desconectarMercadoPago(rec) {
         try {
-          const { error } = await sb.rpc("mp_desconectar", { n: negId });
+          const { error } = await sb.rpc("mp_desconectar", Object.assign({ n: negId }, rec ? { rec } : {}));
           if (error) return error.code === "55006" ? { ok: false, error: "mp-ocupado" } : fallo(error);
           return { ok: true };
         } catch (e) { return fallo(e); }

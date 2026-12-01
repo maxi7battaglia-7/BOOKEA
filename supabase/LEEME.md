@@ -358,6 +358,32 @@ con agenda propia avisan "Falta actualizar la base" y la página reserva con la 
 Pruebas: `supabase/pruebas/correr.sh` (esquema y permisos), `node supabase/pruebas/e2e/nube-e2e.js` (la parte
 "Servicios y agenda propia") y `node pruebas/servicios.js` (el panel en modo de prueba).
 
+## Mercado Pago de cada profesional (1/12)
+
+Pedido del dueño: "que cada uno de los profesionales reciba su propio Mercado Pago". Un profesional con su agenda propia
+entra a su panel → **Cuenta → Tus señas en Mercado Pago → Conectar mi Mercado Pago** (con su propia cuenta de Mercado
+Pago). Desde ahí, la seña de sus turnos entra en su cuenta (con la comisión de Bookea, igual que siempre). Si no conectó la
+suya, la seña va a la cuenta del negocio; si el negocio tampoco tiene, sus turnos van sin seña. El dueño ve en Mi negocio
+quién cobra en su propia cuenta. Las devoluciones salen de la misma cuenta que cobró, y las llaves de cada una se renuevan
+solas.
+
+- Base: `mp_cuentas`, `mp_estados` y `mp_cobros` tienen `recurso` ('' = la cuenta del negocio); `cuenta_cobro(negocio,
+  recurso)` dice con cuál se cobra cada turno. Las llaves de cada cuenta van aparte en Vault
+  (`mercadopago_llave_<negocio>_<recurso>`).
+- Función `mp`: conecta con `{ negocio, recurso }`, cobra con la cuenta que dice la base y consulta, devuelve y renueva con
+  la de cada cobro (`mp_cuentas_de_usuario`, `mp_cuentas_por_renovar`).
+
+**Para que funcione en bookea.ar, una vez y en este orden:**
+1. **SQL Editor:** pegá todo `supabase/esquema.sql` → **Run**.
+2. **Edge Functions → mp → Code:** reemplazá todo `index.ts` por el de `supabase/functions/mp/index.ts` → **Deploy**
+   (Verify JWT sigue apagado; los secretos no cambian).
+
+Si se hace al revés (primero la función), la función nueva no encuentra `mp_cuentas_de_usuario` hasta que corras el SQL.
+Hasta hacer los dos pasos, todo sigue cobrando con la cuenta del negocio, como antes.
+
+Pruebas: `supabase/pruebas/correr.sh` ("Mercado Pago de cada profesional") y `node supabase/pruebas/e2e/mp-e2e.js`
+(la parte "profesional": conectar, cobrar, el aviso, devolver, renovar y desconectar con la cuenta de un profesional).
+
 ## Que Supabase no pause el proyecto (25/11)
 
 En el plan gratis, Supabase pausa un proyecto que pasa 7 días casi sin uso (avisa por mail antes). Pausado, bookea.ar

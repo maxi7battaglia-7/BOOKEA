@@ -201,6 +201,57 @@ const conectar = async (token, negocio, cambiar) => {
     await mp('/ajustes', { romperRenovar: false });
     ok((await conectar(ana, neg)).v.a === `${B}/admin.html?mp=conectado` && !(await rpc(ana, 'mi_mercado_pago', { n: neg })).data.reconectar, 'al conectarla de nuevo, vuelve a cobrar');
 
+    // ---------- Mercado Pago de cada profesional (pedido del dueño, 1/12) ----------
+    // Barbería Lu: Nahu (p1, con su agenda) conecta su cuenta; Gabi (p2) no; el negocio tampoco (todavía)
+    await sql(`insert into auth.users (email, raw_user_meta_data) values
+      ('lu@prueba.com', '{"nombre":"Lu","negocio":"Barbería Lu","rubro":"Barbería"}'),
+      ('nahu@prueba.com', '{"nombre":"Nahu"}'),
+      ('cami@prueba.com', '{"nombre":"Cami Sol","celular":"261 333 2222","cliente":true}')`);
+    const nahu = await sql(`select to_json(id) from auth.users where email = 'nahu@prueba.com'`);
+    const cami = await sql(`select to_json(id) from auth.users where email = 'cami@prueba.com'`);
+    const negB = await sql(`select to_json(id) from negocios where email_dueno = 'lu@prueba.com'`);
+    await sql(`with x as (update negocios set estado = 'aprobado', ciudad = 'Tunuyán', ajustes = jsonb_build_object(
+      'recursos', jsonb_build_array(jsonb_build_object('id', 'p1', 'nombre', 'Nahu', 'detalle', '', 'servicios', '[]'::jsonb),
+                                    jsonb_build_object('id', 'p2', 'nombre', 'Gabi', 'detalle', '', 'servicios', '[]'::jsonb)),
+      'servicios', jsonb_build_array(jsonb_build_object('id', 's1', 'nombre', 'Corte', 'min', 30, 'precio', 10000)),
+      'duracion', 30, 'franjas', '[]'::jsonb, 'senaPct', 20, 'cancelarHoras', 2, 'devolverSena', true,
+      'horario', (select jsonb_agg(jsonb_build_object('abre', '08:00', 'cierra', '23:00', 'cerrado', false)) from generate_series(0, 6)))
+      where id = '${negB}' returning 1) select count(*) from x`);
+    await sql(`with x as (insert into miembros (negocio_id, user_id, rol, permisos, nombre, email, recurso)
+      values ('${negB}', '${nahu}', 'encargado', '{agenda,turnos}', 'Nahu', 'nahu@prueba.com', 'p1') returning 1) select count(*) from x`);
+    ok((await fn('conectar', { token: nahu, cuerpo: { negocio: negB, recurso: 'p2' } })).estado === 403
+      && (await fn('conectar', { token: nahu, cuerpo: { negocio: negB } })).estado === 403, 'profesional: no conecta la cuenta de otro profesional ni la del negocio');
+    const cN = await fn('conectar', { token: nahu, cuerpo: { negocio: negB, recurso: 'p1' } });
+    const aN = await ir(cN.d.url), vN = await ir(aN.a);
+    const ctaN = await sql(`select row_to_json(c) from mp_cuentas c where c.negocio_id = '${negB}'`);
+    ok(vN.a === `${B}/admin.html?mp=conectado` && ctaN && ctaN.recurso === 'p1' && ctaN.quien === nahu, 'profesional: Nahu conecta su propio Mercado Pago desde su panel');
+    const llaveN = await sql(`select to_json(d.decrypted_secret) from vault.decrypted_secrets d join mp_cuentas c on c.llave_id = d.id where c.negocio_id = '${negB}' and c.recurso = 'p1'`);
+    const verN = await rpc(nahu, 'mi_mercado_pago', { n: negB, rec: 'p1' });
+    ok(verN.data && verN.data.conectado && !verN.data.negocio_conectado && !JSON.stringify(verN.data).includes('PRUEBA_'), 'profesional: ve su cuenta conectada (sin las llaves)');
+    const reservarB = async (rec, minuto) => (await rpc(cami, 'reservar_turno', { t: { negocio_id: negB, recurso: rec, servicio_id: 's1', fecha_agenda: dia, minuto } })).data;
+    const tN = await reservarB('p1', 10 * 60), tG = await reservarB('p2', 10 * 60);
+    ok(tN && tN.estado === 'pendiente' && tN.sena === 2000 && tG && tG.estado === 'confirmado' && tG.sena === 0,
+      'profesional: con Nahu, la seña se cobra; con Gabi (ni ella ni el negocio conectaron), sin seña');
+    const cobN = await fn('cobrar', { token: cami, cuerpo: { turno: tN.id } });
+    const pedN = (await mp()).pedidos.find((p) => p.ruta === '/mp-api/checkout/preferences' && p.idem === `bookea-${tN.id}-0`);
+    const kN = await sql(`select row_to_json(k) from mp_cobros k where k.turno_id = '${tN.id}'`);
+    ok(cobN.estado === 200 && pedN && pedN.llave === llaveN && kN && kN.recurso === 'p1', 'profesional: la seña se cobra con la cuenta de Nahu (y el cobro anota con cuál)');
+    const prefN = (await mp()).prefs.find((x) => x.external_reference === `bk-${tN.id}-0`);
+    await mp('/pagar', { pref: prefN.id });
+    ok((await sql(`select to_json(estado) from turnos where id = '${tN.id}'`)) === 'confirmado', 'profesional: el aviso del pago a la cuenta de Nahu confirma el turno');
+    await rpc(cami, 'cancelar_turno', { turno: tN.id });
+    await fn('devolver');
+    const devN = (await mp()).pedidos.find((p) => p.idem === `bookea-devolver-bk-${tN.id}-0`);
+    ok(devN && devN.llave === llaveN && (await sql(`select to_json(devolucion) from mp_cobros where turno_id = '${tN.id}'`)) === 'hecha',
+      'profesional: si cancelan con tiempo, la seña se devuelve desde la cuenta de Nahu');
+    await sql(`update mp_cuentas set vence = now() + interval '10 days' where negocio_id = '${negB}'`);
+    await fn('renovar');
+    const llaveN2 = await sql(`select to_json(d.decrypted_secret) from vault.decrypted_secrets d join mp_cuentas c on c.llave_id = d.id where c.negocio_id = '${negB}' and c.recurso = 'p1'`);
+    ok(llaveN2 !== llaveN && (await sql(`select to_json(vence > now() + interval '170 days') from mp_cuentas where negocio_id = '${negB}' and recurso = 'p1'`)),
+      'profesional: sus llaves también se renuevan solas');
+    ok((await rpc(nahu, 'mp_desconectar', { n: negB, rec: 'p1' })).data === true && (await sql(`select to_json(count(*)) from mp_cuentas where negocio_id = '${negB}'`)) === 0,
+      'profesional: Nahu desconecta la suya');
+
     // ---------- Lo demás ----------
     ok((await fn('nada')).estado === 404 && (await fn('cobrar', { metodo: 'GET' })).estado === 405, 'rutas que no existen');
     ok((await rpc(beto, 'mp_desconectar', { n: neg })).error && (await rpc(ana, 'mp_desconectar', { n: neg })).error, 'nadie más desconecta la cuenta, y Ana tampoco con un cliente pagando');

@@ -597,6 +597,12 @@ consultorios…: `esServicio` en `admin.js`); las canchas siguen igual que antes
   horarios salen de a lo que dura el servicio desde que abre, más los que siguen justo a otro turno; "¿Con quién?" ofrece
   solo a los que hacen ese servicio y están libres ese rato. En la ficha, "Servicios y precios". Las barberías de
   ejemplo (modo de prueba) tienen Corte 30, Corte y barba 45 y Barba 20.
+- **Mercado Pago de cada profesional (1/12):** en Cuenta, el profesional con su agenda tiene "Tus señas en Mercado
+  Pago": el estado (Conectada, Sin conectar, Hay que conectarla de nuevo), qué pasa con sus señas mientras tanto (van a la
+  cuenta del negocio o sin seña) y "Conectar mi Mercado Pago" en naranja (se abre en otra pestaña, como la del negocio);
+  conectada, "Desconectar" con confirmación. En una tarjeta angosta el botón va abajo del texto. En Mi negocio, la
+  tarjeta de Mercado Pago del dueño suma "Cobran en su propia cuenta: Nahuel, Fede" y cómo conecta cada uno la suya. En
+  la página, con un profesional que no cobra (ni él ni el negocio tienen Mercado Pago), el aviso verde dice "sin seña".
 - **Modo de prueba:** una barbería de ejemplo, "Barbería Don Ruiz" (`barberia@example.com`, el dueño, y
   `nahuel@example.com`, con su agenda propia; contraseña `bookea2026`), con tres profesionales y turnos de distinta duración.
 

@@ -1456,3 +1456,7 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .chip-p--ag .ico { width: 13px; height: 13px; }
 .ag-elige .ag-cual { margin: 0 0 4px 46px; }
 .ag-elige .ag-cual[hidden] { display: none; }
+
+/* Cuenta: "Tus señas en Mercado Pago" del profesional (1/12), en una tarjeta angosta: el botón va abajo del texto */
+.cu-mp .mpc { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.cu-mp .mpc__acc { justify-content: flex-start; }

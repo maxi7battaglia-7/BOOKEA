@@ -584,10 +584,10 @@
     if (!Array.isArray(YO.permisos)) YO.permisos = [];
     $("#entrada").hidden = true; $("#cargando").hidden = true; $("#panel").hidden = false;
     pintarLado(); pintarMenu();
-    MPE = null; mpEsperando = false; mpConfirmar = false;
+    MPE = null; mpEsperando = false; mpConfirmar = false; MPP = null; mppEsperando = false; mppConfirmar = false;
     // Volvió de Mercado Pago en esta misma pestaña (el navegador no dejó abrir otra): a Mi negocio, con lo que pasó
     const mp = MP_AL_ENTRAR; MP_AL_ENTRAR = null;
-    ir(primeraVista(mp && puedeVer("negocio") ? "negocio" : vistaInicial || "agenda"), { foco: false });
+    ir(primeraVista(mp && agendaPropia() ? "cuenta" : mp && puedeVer("negocio") ? "negocio" : vistaInicial || "agenda"), { foco: false });
     if (mp) setTimeout(() => aviso(MP_VUELTA[mp]), 400);
     if (store.modo === "nube") sincronizar(); // un negocio nuevo guarda acá sus ajustes iniciales
   };
@@ -2030,8 +2030,15 @@
       if (dueno) acc = `<button type="button" class="btn btn--line" data-mp="conectar">Conectar Mercado Pago</button>`;
     } else {
       estado = `<span class="estado estado--cancelada"><i></i>Sin conectar</span>`;
-      texto = "Mientras no la conectes, los turnos que reservan en bookea.ar se toman sin seña. Conectala para cobrar la seña.";
+      texto = (m.profesionales || []).length ? "Mientras no la conectes, los turnos de quien no conectó la suya se toman sin seña. Conectala para cobrarles la seña."
+        : "Mientras no la conectes, los turnos que reservan en bookea.ar se toman sin seña. Conectala para cobrar la seña.";
       if (dueno) acc = `<button type="button" class="btn btn--naranja" data-mp="conectar">Conectar Mercado Pago</button>`;
+    }
+    // Servicios: cada profesional puede cobrar en su propia cuenta (la conecta desde su panel, en Cuenta)
+    if (esServicio(NEG) && dueno) {
+      const suyas = (m.profesionales || []).filter((x) => !x.reconectar).map((x) => nombreRec(x.recurso));
+      datos = [datos, suyas.length ? `Cobran en su propia cuenta: ${suyas.map(esc).join(", ")}` : ""].filter(Boolean).join(" · ");
+      texto += " Cada profesional con su agenda puede conectar su propio Mercado Pago desde su panel (Cuenta): la seña de sus turnos entra en su cuenta.";
     }
     if (mpEsperando && dueno && !anda) {
       texto = "Seguí en la pestaña de Mercado Pago: cuando des el permiso, esto se actualiza solo.";
@@ -2087,9 +2094,81 @@
   // La pestaña de Mercado Pago avisa cuando vuelve: el panel (que siguió abierto en esta) lo dice y se actualiza
   const alVolverMP = (r) => {
     if (!MP_VUELTA[r] || !YO) return;
-    mpEsperando = false; aviso(MP_VUELTA[r]);
+    mpEsperando = false; mppEsperando = false; aviso(MP_VUELTA[r]);
     if (vistaActual === "negocio") { MPE = null; pintarMP(); cargarMP(); }
+    if (vistaActual === "cuenta") { MPP = null; pintarMPPro(); cargarMPPro(); }
   };
+  // ---------- Mercado Pago de cada profesional (pedido del dueño, 1/12) ----------
+  // Un profesional con su agenda conecta su propia cuenta desde Cuenta: la seña de sus turnos entra en su Mercado Pago (si
+  // no la conecta, en la del negocio; si el negocio tampoco tiene, sus turnos van sin seña). La desconecta él o el dueño.
+  let MPP = null, mppEsperando = false, mppConfirmar = false;
+  const htmlMPPro = () => {
+    if (store.modo !== "nube") return `<div class="mpc__info"><span class="estado estado--cancelada"><i></i>Versión de prueba</span><p class="mpc__t">Acá no se conecta Mercado Pago. Con tu cuenta de Bookea, conectás la tuya en este lugar y la seña de tus turnos entra en tu Mercado Pago.</p></div>`;
+    const m = MPP;
+    if (!m) return `<div class="mpc__info"><p class="mpc__t mpc__t--cargando">Mirando tu cuenta de Mercado Pago…</p></div>`;
+    if (m.error) return `<div class="mpc__info"><p class="mpc__t">${esc(MENSAJES[m.error] || MENSAJES.otro)}</p></div><div class="mpc__acc"><button type="button" class="btn btn--line" data-mpp="ver">Probar de nuevo</button></div>`;
+    const anda = m.conectado && !m.reconectar, sin = (+NEG.senaPct || 0) === 0;
+    let estado, texto, datos = "", acc;
+    if (anda) {
+      estado = `<span class="estado estado--confirmada"><i></i>Conectada</span>`;
+      texto = sin ? "Está conectada, pero el negocio no pide seña (0 %): tus turnos se confirman al reservar." : "La seña de tus turnos entra en tu cuenta de Mercado Pago. Si cancelan con tiempo, se les devuelve sola desde tu cuenta.";
+      datos = [m.cuenta ? `Cuenta N° ${esc(m.cuenta)}` : "", m.desde ? `conectada el ${diaMes(m.desde)}` : "",
+        +m.cobradas ? `${m.cobradas} ${+m.cobradas === 1 ? "seña cobrada" : "señas cobradas"}` : ""].filter(Boolean).join(" · ");
+      acc = mppConfirmar
+        ? `<p class="mpc__conf">¿Desconectarla? ${m.negocio_conectado ? "La seña de tus turnos pasa a la cuenta del negocio." : "Tus turnos se toman sin seña."}</p><button type="button" class="btn btn--warn" data-mpp="desconectar-si">Sí, desconectar</button><button type="button" class="btn btn--line" data-mpp="desconectar-no">No</button>`
+        : `<button type="button" class="btn btn--line" data-mpp="desconectar">Desconectar</button>`;
+    } else if (m.conectado) {
+      estado = `<span class="estado estado--ausente"><i></i>Hay que conectarla de nuevo</span>`;
+      texto = `Mercado Pago dejó de aceptar la conexión (quizás le quitaste el permiso a Bookea). Mientras tanto, ${m.negocio_conectado ? "la seña de tus turnos entra en la cuenta del negocio" : "tus turnos se toman sin seña"}.`;
+      acc = `<button type="button" class="btn btn--naranja" data-mpp="conectar">Conectar de nuevo</button>`;
+    } else {
+      estado = `<span class="estado estado--cancelada"><i></i>Sin conectar</span>`;
+      texto = m.negocio_conectado ? "Mientras no conectes la tuya, la seña de tus turnos entra en la cuenta de Mercado Pago del negocio."
+        : "Mientras no conectes la tuya (y el negocio tampoco tenga una), tus turnos se toman sin seña.";
+      acc = `<button type="button" class="btn btn--naranja" data-mpp="conectar">Conectar mi Mercado Pago</button>`;
+    }
+    if (mppEsperando && !anda) {
+      texto = "Seguí en la pestaña de Mercado Pago: cuando des el permiso, esto se actualiza solo.";
+      acc = `<button type="button" class="btn btn--line" data-mpp="ver">Ya di el permiso</button><button type="button" class="btn btn--ghost" data-mpp="conectar">Abrir Mercado Pago de nuevo</button>`;
+    }
+    const sinDev = +m.sin_devolver || 0;
+    return `<div class="mpc__info">${estado}<p class="mpc__t">${texto}</p>${datos ? `<p class="mpc__d">${datos}</p>` : ""}${sinDev
+      ? `<p class="mpc__alerta">${sinDev === 1 ? "Una seña no se pudo devolver" : `${sinDev} señas no se pudieron devolver`} por Mercado Pago (quizás no había saldo en tu cuenta). Devolvela desde tu Mercado Pago.</p>` : ""}</div><div class="mpc__acc">${acc}</div>`;
+  };
+  const pintarMPPro = () => { const c = $("#g-mp-pro"); if (c) c.innerHTML = htmlMPPro(); };
+  const cargarMPPro = async () => {
+    if (store.modo !== "nube" || !store.mercadoPago || !agendaPropia()) return pintarMPPro();
+    const r = await store.mercadoPago(YO.recurso);
+    MPP = r.ok ? r.mp : { error: r.error };
+    if (MPP.conectado && !MPP.reconectar) mppEsperando = false;
+    pintarMPPro();
+  };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest("#g-mp-pro [data-mpp]");
+    if (!b || b.disabled) return;
+    const q = b.dataset.mpp;
+    if (q === "conectar") {
+      let w = null;
+      try { w = window.open("", "_blank"); } catch { w = null; }
+      ocupado(b, true, "Abriendo Mercado Pago…");
+      const r = await store.conectarMercadoPago(YO.recurso);
+      ocupado(b, false);
+      if (!r.ok) { if (w) w.close(); aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
+      local.set(MP_PESTANA, String(Date.now()));
+      if (w && !w.closed) { try { w.opener = null; } catch { /* igual sigue */ } w.location.href = r.url; mppEsperando = true; pintarMPPro(); }
+      else window.location.href = r.url;
+    } else if (q === "ver") { MPP = null; pintarMPPro(); cargarMPPro(); }
+    else if (q === "desconectar") { mppConfirmar = true; pintarMPPro(); }
+    else if (q === "desconectar-no") { mppConfirmar = false; pintarMPPro(); }
+    else if (q === "desconectar-si") {
+      ocupado(b, true, "Desconectando…");
+      const r = await store.desconectarMercadoPago(YO.recurso);
+      mppConfirmar = false;
+      if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); pintarMPPro(); return; }
+      aviso("Desconectaste tu Mercado Pago.");
+      await cargarMPPro();
+    }
+  });
   if (mpCanal) mpCanal.onmessage = (e) => alVolverMP(e.data);
   else window.addEventListener("storage", (e) => { if (e.key === MP_RESULTADO && e.newValue) alVolverMP(e.newValue.split("|")[0]); });
 
@@ -2873,6 +2952,8 @@
           : `<div class="cu-yo__eq"><h3 id="cu-5">Tu lugar en el equipo</h3><p>Lo que podés hacer lo elige el dueño del negocio. En este panel podés:</p>
             <div class="eq__p">${chipAgenda(YO.recurso || "", YO.rol)}${chipsPermisos(YO.permisos, YO.rol)}</div><p>${agendaPropia() ? "Ves y manejás solo tus turnos. " : ""}Si necesitás algo más, pedíselo al dueño.</p></div>`}
         </section>
+        ${agendaPropia() ? `<section class="card cu-c cu-mp" aria-labelledby="cu-6"><div><h2 id="cu-6">Tus señas en Mercado Pago</h2><p class="card__sub">Conectá tu cuenta y la seña de cada turno tuyo que reservan en bookea.ar entra en tu Mercado Pago.</p></div>
+          <div class="mpc" id="g-mp-pro" aria-live="polite">${htmlMPPro()}</div></section>` : ""}
         <section class="card cu-c" aria-labelledby="cu-1"><div><h2 id="cu-1">Tus datos</h2><p class="card__sub">Tu nombre aparece en el panel. El email es con el que entrás${local_ ? "" : " y adonde te llega el link si te olvidás la contraseña"}.</p></div>
           <form class="cu-f" id="f-datos" novalidate>
             <div class="field"><label for="cu-nombre">Tu nombre</label><input id="cu-nombre" value="${esc(YO.nombre)}" autocomplete="name" aria-describedby="cu-nombre-err" /><p class="field__err" id="cu-nombre-err" hidden>Escribí tu nombre.</p></div>
@@ -2893,6 +2974,7 @@
         ${local_ ? `<section class="card cu-c peligro" aria-labelledby="cu-3"><div><h2 id="cu-3">Datos de prueba</h2><p class="card__sub">En esta vista de prueba, todo se guarda solo en este navegador. Si borrás todo, vuelve el negocio de ejemplo y se pierden las cuentas que creaste.</p></div>
           <button type="button" class="btn btn--warn" id="cu-reset">Borrar todo y volver al ejemplo</button></section>` : ""}
       </div>`;
+    if (agendaPropia()) cargarMPPro(); // su Mercado Pago (profesional con agenda propia)
     $("#f-datos").addEventListener("submit", async (e) => {
       e.preventDefault();
       const nom = $("#cu-nombre").value.trim(), btn = $('button[type="submit"]', e.target);

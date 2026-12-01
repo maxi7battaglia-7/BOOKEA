@@ -4,7 +4,8 @@
 // comisión no se podía pagar (ver supabase/LEEME.md, "Probarlo").
 //
 // Rutas (https://<proyecto>.supabase.co/functions/v1/mp/…):
-//   POST /mp/conectar  el panel, con la sesión del dueño: { negocio } → { url } de Mercado Pago para darle permiso a Bookea
+//   POST /mp/conectar  el panel, con la sesión del dueño: { negocio } → { url } de Mercado Pago para darle permiso a Bookea;
+//                      con { negocio, recurso }, la cuenta de un profesional (la conecta él desde su panel, o el dueño)
 //   GET  /mp/oauth     Mercado Pago vuelve acá con el permiso: guarda las llaves del negocio (en Vault) y vuelve al panel
 //   POST /mp/cobrar    la página, con la sesión del cliente: { turno } → { url } para pagar la seña en Mercado Pago;
 //                      con { turno, revisar: true, pago? } → { estado }: le pregunta a Mercado Pago si ya se pagó
@@ -16,6 +17,10 @@
 //
 // Nunca le cree al navegador: el monto, la comisión y la cuenta del negocio salen de la base, y lo que pasó con cada
 // cobro se le pregunta a Mercado Pago con las llaves del negocio. Las llaves no salen nunca de acá ni de la base.
+//
+// Cada profesional puede cobrar en su propia cuenta (pedido del dueño, 1/12): una cuenta es la del negocio (recurso "")
+// o la de un profesional (su columna de la agenda). La base dice con cuál se cobra cada turno (mp_datos_cobro → cuenta)
+// y anota con cuál se hizo cada cobro, así se consulta y se devuelve con esa misma.
 //
 // Secretos (Supabase → Edge Functions → Secrets): MP_CLIENT_ID y MP_CLIENT_SECRET (la aplicación BOOKEA en Mercado
 // Pago → Credenciales) y MP_WEBHOOK_SECRET (Webhooks → clave secreta). SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los
@@ -56,6 +61,8 @@ class Falla extends Error {
 const esUuid = (x: unknown): boolean => typeof x === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const esOrden = (x: unknown): boolean => typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x);
 const esPago = (x: unknown): boolean => /^[0-9]{1,24}$/.test(String(x ?? ""));
+// la cuenta de un profesional ("" = la del negocio)
+const recDe = (x: unknown): string => (typeof x === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x) ? x : "");
 const pesos = (n: number): string => `${Math.round(n)}.00`;
 // Una fecha como la pide Mercado Pago, con la hora de Argentina: 2026-11-28T12:00:00.000-03:00
 const fechaMP = (ms: number): string => new Date(ms - 3 * 3600e3).toISOString().replace("Z", "-03:00");
@@ -140,23 +147,32 @@ async function pedirLlaves(campos: Record<string, string>): Promise<{ ok: boolea
   return { ok: r.ok && !!(d && d.access_token), estado: r.status, d: d || {} };
 }
 
-// Las llaves de un negocio; si vencen en menos de 30 días, se renuevan antes
-async function llavesDe(negocio: string): Promise<Datos> {
-  const ll = await base("mp_llaves", { n: negocio });
+// Las llaves de una cuenta (la del negocio, o la de un profesional con "rec"); si vencen en menos de 30 días, se renuevan antes
+async function llavesDe(negocio: string, rec = ""): Promise<Datos> {
+  const ll = await base("mp_llaves", { n: negocio, rec });
   if (!ll || !ll.llave) throw new Falla("sin-cuenta", 409);
   if (ll.reconectar) throw new Falla("reconectar", 409);
-  if (Date.parse(ll.vence) - Date.now() < 30 * 864e5) return await renovar(negocio, ll);
+  if (Date.parse(ll.vence) - Date.now() < 30 * 864e5) return await renovar(negocio, ll, rec);
   return ll;
 }
-async function renovar(negocio: string, ll: Datos): Promise<Datos> {
+// Las llaves de varias cuentas en una misma pasada (cada una se pide una sola vez)
+const llavero = () => {
+  const m = new Map<string, Datos>();
+  return async (negocio: string, rec = ""): Promise<Datos> => {
+    const k = `${negocio}|${rec}`;
+    if (!m.has(k)) m.set(k, await llavesDe(negocio, rec));
+    return m.get(k) as Datos;
+  };
+};
+async function renovar(negocio: string, ll: Datos, rec = ""): Promise<Datos> {
   const r = await pedirLlaves({ grant_type: "refresh_token", refresh_token: String(ll.renovar || "") });
   if (r.ok) {
-    await base("mp_guardar_cuenta", { n: negocio, quien: null, d: { ...r.d, user_id: r.d.user_id ?? ll.usuario } });
+    await base("mp_guardar_cuenta", { n: negocio, quien: null, d: { ...r.d, user_id: r.d.user_id ?? ll.usuario }, rec });
     return { ...ll, llave: r.d.access_token, renovar: r.d.refresh_token, vence: new Date(Date.now() + (+r.d.expires_in || 15552000) * 1000).toISOString() };
   }
-  console.error(`mp: no se pudo renovar la cuenta del negocio ${negocio}: ${r.estado} ${r.d.error || ""}`);
-  if (r.d.error === "invalid_grant") { // el dueño quitó el permiso, o ya no sirve: hay que conectarla de nuevo
-    await base("mp_marcar_reconectar", { n: negocio });
+  console.error(`mp: no se pudo renovar la cuenta del negocio ${negocio}${rec ? ` (profesional ${rec})` : ""}: ${r.estado} ${r.d.error || ""}`);
+  if (r.d.error === "invalid_grant") { // quitó el permiso, o ya no sirve: hay que conectarla de nuevo
+    await base("mp_marcar_reconectar", { n: negocio, rec });
     throw new Falla("reconectar", 409);
   }
   if (Date.parse(ll.vence) > Date.now() + 60e3) return ll; // Mercado Pago no contestó: la llave de ahora todavía sirve
@@ -224,7 +240,7 @@ async function conectar(req: Request): Promise<Datos> {
   const b = await leer(req);
   if (!esUuid(b.negocio)) throw new Falla("datos", 400);
   if (!env("MP_CLIENT_ID") || !env("MP_CLIENT_SECRET")) throw new Falla("sin-configurar", 503);
-  const p = await base("mp_empezar_conexion", { n: b.negocio, quien: u.id });
+  const p = await base("mp_empezar_conexion", { n: b.negocio, quien: u.id, rec: recDe(b.recurso) });
   const q = new URLSearchParams({ client_id: env("MP_CLIENT_ID"), response_type: "code", platform_id: "mp", state: p.estado,
     redirect_uri: vuelta(), code_challenge: p.desafio, code_challenge_method: "S256" });
   return { url: `${mpAuth()}/authorization?${q}` };
@@ -246,9 +262,9 @@ async function alVolver(req: Request): Promise<Response> {
     return ir("error");
   }
   // Qué llave dio Mercado Pago (solo el prefijo: APP_USR o TEST), si es de prueba (live_mode) y de qué cuenta
-  console.log(`mp: Mercado Pago dio las llaves del negocio ${e.negocio}: llave ${String(r.d.access_token || "").split("-")[0].slice(0, 10)}…`
+  console.log(`mp: Mercado Pago dio las llaves del negocio ${e.negocio}${e.recurso ? ` (profesional ${e.recurso})` : ""}: llave ${String(r.d.access_token || "").split("-")[0].slice(0, 10)}…`
     + ` · live_mode ${r.d.live_mode} · cuenta ${r.d.user_id}${env("MP_TEST_TOKEN") === "true" ? " · pedidas con test_token" : ""}`);
-  await base("mp_guardar_cuenta", { n: e.negocio, quien: e.quien, d: r.d });
+  await base("mp_guardar_cuenta", { n: e.negocio, quien: e.quien, d: r.d, rec: recDe(e.recurso) });
   return ir("conectado");
 }
 
@@ -261,20 +277,22 @@ async function cobrar(req: Request): Promise<Datos> {
   const d = await base("mp_datos_cobro", { turno: b.turno, quien: u.id });
   let estado = String(d.estado);
   const abiertos: Datos[] = Array.isArray(d.abiertos) ? d.abiertos : [];
-  let ll: Datos | null = null;
+  const llaves = llavero();
   let reusar = "";
-  // Primero, los cobros que ya tiene: si alguno se pagó, el turno queda confirmado; si sigue abierto, se usa ese link
+  // Primero, los cobros que ya tiene (cada uno con la cuenta con que se hizo): si alguno se pagó, el turno queda
+  // confirmado; si sigue abierto, se usa ese link
   if (abiertos.length && d.negocio) {
-    ll = await llavesDe(d.negocio);
-    // Volvió de Mercado Pago con el id del pago: se trae directo (la búsqueda puede tardar unos segundos en mostrarlo)
-    let vuelto: Datos | null = null;
-    if (esPago(b.pago)) {
-      const p = await pagoDe(ll.llave, String(b.pago));
-      if (p.ok && esPago(p.d.id)) vuelto = p.d;
-    }
+    const vueltos = new Map<string, Datos | null>();
     for (const a of abiertos) {
       if (!esOrden(a.orden)) continue;
-      const r = await consultar(ll.llave, a.orden, d.turno, vuelto && vuelto.external_reference === a.orden ? [vuelto] : []);
+      const rec = recDe(a.recurso), lla = await llaves(d.negocio, rec);
+      // Volvió de Mercado Pago con el id del pago: se trae directo (la búsqueda puede tardar unos segundos en mostrarlo)
+      if (esPago(b.pago) && !vueltos.has(rec)) {
+        const p = await pagoDe(lla.llave, String(b.pago));
+        vueltos.set(rec, p.ok && esPago(p.d.id) ? p.d : null);
+      }
+      const vuelto = vueltos.get(rec);
+      const r = await consultar(lla.llave, a.orden, d.turno, vuelto && vuelto.external_reference === a.orden ? [vuelto] : []);
       if (r && r.estado) estado = String(r.estado);
       if (!reusar && r && r.cobro === "creado" && esDeMercadoPago(a.url)) reusar = a.url;
     }
@@ -283,7 +301,7 @@ async function cobrar(req: Request): Promise<Datos> {
   if (!d.cobra) throw new Falla("no-cobra", 409);
   if (!(d.minutos >= 3)) throw new Falla("vencido", 409);
   if (reusar) return { estado, url: reusar };
-  ll = ll || (await llavesDe(d.negocio));
+  const cuenta = recDe(d.cuenta), ll = await llaves(d.negocio, cuenta); // la del profesional del turno, o la del negocio
   const monto = Math.round(+d.monto), titulo = String(d.titulo || "Seña").slice(0, 120);
   const orden = `bk-${d.turno}-${d.intento}`; // la referencia del cobro: con esta se buscan después sus pagos
   const volver = (r: string) => `${sitio()}/?pago=${r}&turno=${d.turno}`;
@@ -306,9 +324,9 @@ async function cobrar(req: Request): Promise<Datos> {
     console.error(`mp: Mercado Pago no armó el cobro del turno ${d.turno}: ${o.estado} ${JSON.stringify(o.d).slice(0, 800)}`);
     throw new Falla("mercado-pago", 502);
   }
-  console.log(`mp: cobro ${orden} armado: preferencia ${o.d.id} · ${comision ? `comisión ${comision}` : "sin comisión"}`
+  console.log(`mp: cobro ${orden} armado${cuenta ? ` con la cuenta del profesional ${cuenta}` : ""}: preferencia ${o.d.id} · ${comision ? `comisión ${comision}` : "sin comisión"}`
     + `${o.d.marketplace ? ` · ${o.d.marketplace}` : ""}${o.d.marketplace_fee !== undefined ? ` (Mercado Pago dice ${o.d.marketplace_fee})` : ""}`);
-  await base("mp_cobro_creado", { turno: d.turno, orden, url: o.d.init_point, monto, comision });
+  await base("mp_cobro_creado", { turno: d.turno, orden, url: o.d.init_point, monto, comision, rec: cuenta });
   return { estado, url: o.d.init_point };
 }
 
@@ -347,18 +365,20 @@ async function aviso(req: Request): Promise<Datos> {
   console.log(`mp: aviso de Mercado Pago: ${b.action || tipo || "?"} ${id} · cuenta ${b.user_id ?? "?"}${b.live_mode !== undefined ? ` · live_mode ${b.live_mode}` : ""}`);
   if (!secreto) console.error("mp: falta la firma secreta de los avisos: el aviso no se puede comprobar (igual se consulta a Mercado Pago)");
   if (tipo !== "payment" || !esPago(id)) return { ok: true, ignorado: true }; // otros eventos (o el de prueba del panel)
-  // De qué negocio es: el aviso dice de qué cuenta de Mercado Pago es el pago; el pago se le pide a Mercado Pago con sus
-  // llaves (si el aviso mintiera la cuenta, Mercado Pago no lo encuentra) y su referencia dice qué cobro es
+  // De qué cuenta es: el aviso dice de qué cuenta de Mercado Pago es el pago (la de un negocio o la de un profesional);
+  // el pago se le pide a Mercado Pago con sus llaves (si el aviso mintiera la cuenta, Mercado Pago no lo encuentra) y su
+  // referencia dice qué cobro es
   const usuario = String(b.user_id ?? "");
-  const negocios: string[] = /^[0-9]{1,20}$/.test(usuario) ? (await base("mp_negocios_de_cuenta", { usuario })) || [] : [];
-  if (!negocios.length) return { ok: true, ignorado: true }; // no es de un negocio de Bookea (igual se repasa cada 5 minutos)
-  const ll = await llavesDe(negocios[0]);
+  const cuentas: Datos[] = /^[0-9]{1,20}$/.test(usuario) ? (await base("mp_cuentas_de_usuario", { usuario })) || [] : [];
+  if (!cuentas.length) return { ok: true, ignorado: true }; // no es de un negocio de Bookea (igual se repasa cada 5 minutos)
+  const llaves = llavero();
+  const ll = await llaves(cuentas[0].negocio, recDe(cuentas[0].recurso));
   const p = await pagoDe(ll.llave, id);
   if (p.estado === 404) return { ok: true, ignorado: true };
   if (!p.ok) throw new Falla("mercado-pago", 502); // Mercado Pago lo vuelve a mandar
   const k = esOrden(p.d.external_reference) ? await base("mp_cobro", { orden: p.d.external_reference }) : null;
-  if (!k || !k.negocio || !negocios.includes(k.negocio)) return { ok: true, ignorado: true }; // no es un cobro de Bookea
-  const llk = k.negocio === negocios[0] ? ll : await llavesDe(k.negocio);
+  if (!k || !k.negocio || !cuentas.some((c) => c.negocio === k.negocio && recDe(c.recurso) === recDe(k.recurso))) return { ok: true, ignorado: true }; // no es un cobro de Bookea
+  const llk = await llaves(k.negocio, recDe(k.recurso));
   const r = await consultar(llk.llave, k.orden, k.turno || undefined, [p.d]);
   if (!r) throw new Falla("mercado-pago", 502);
   if (r.accion === "devolver") await devolver();
@@ -369,13 +389,12 @@ async function aviso(req: Request): Promise<Datos> {
 // pago no llegó (o el cliente cerró la página antes de volver), el turno se confirma igual, o la seña se devuelve.
 async function revisar(): Promise<Datos> {
   const lista = await base("mp_por_revisar", {});
-  const llaves = new Map<string, Datos>();
+  const llaves = llavero();
   let n = 0, devolverAlgo = false;
   for (const k of Array.isArray(lista) ? lista : []) {
     if (!esOrden(k.orden) || !esUuid(k.negocio)) continue;
     try {
-      if (!llaves.has(k.negocio)) llaves.set(k.negocio, await llavesDe(k.negocio));
-      const r = await consultar((llaves.get(k.negocio) as Datos).llave, k.orden, k.turno || undefined);
+      const r = await consultar((await llaves(k.negocio, recDe(k.recurso))).llave, k.orden, k.turno || undefined);
       if (r) n++;
       if (r && r.accion === "devolver") devolverAlgo = true;
     } catch (e) {
@@ -395,7 +414,7 @@ async function devolver(): Promise<Datos> {
     let hecha = false, detalle = "";
     try {
       if (!esUuid(k.negocio)) throw new Falla("sin-cuenta", 409);
-      const ll = await llavesDe(k.negocio);
+      const ll = await llavesDe(k.negocio, recDe(k.recurso)); // la cuenta con que se cobró
       if (esPago(k.pago)) { // la devolución entera del pago que se acreditó
         const r = await mp(ll.llave, "POST", `/v1/payments/${k.pago}/refunds`, {}, `bookea-devolver-${k.orden}`);
         hecha = r.ok;
@@ -421,11 +440,11 @@ async function devolver(): Promise<Datos> {
 
 // Una vez por día: las llaves que vencen en menos de 30 días se renuevan
 async function renovarTodas(): Promise<Datos> {
-  const lista = await base("mp_por_renovar", {});
+  const lista = await base("mp_cuentas_por_renovar", {});
   let n = 0;
-  for (const neg of Array.isArray(lista) ? lista : []) {
+  for (const c of Array.isArray(lista) ? lista : []) {
     try {
-      if (esUuid(neg)) { await llavesDe(neg); n++; }
+      if (c && esUuid(c.negocio)) { await llavesDe(c.negocio, recDe(c.recurso)); n++; }
     } catch { /* queda anotado en el registro; mañana se vuelve a intentar */ }
   }
   return { ok: true, renovadas: n };

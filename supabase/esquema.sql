@@ -799,7 +799,7 @@ begin
                 || case when btrim(coalesce(rec ->> 'detalle', '')) <> '' then ' · ' || lower(left(btrim(rec ->> 'detalle'), 17)) else '' end;
     servicio := case when sv is null then 'Turno de ' || dur || ' min' else left(btrim(coalesce(sv ->> 'nombre', '')), 60) end;
     if servicio = '' then servicio := 'Turno de ' || dur || ' min'; end if;
-    cobra    := sena > 0 and public.tiene_mercado_pago(neg.id);
+    cobra    := sena > 0 and public.cuenta_cobro(neg.id, rec ->> 'id') is not null; -- su cuenta o la del negocio
     if not cobra then sena := 0; end if;  -- sin Mercado Pago no hay cómo cobrarla: el turno va sin seña
   end if;
   if f + h < public.ahora_mendoza() then raise exception 'Ese horario ya pasó' using errcode = '23514'; end if;
@@ -996,16 +996,37 @@ create index if not exists mp_cobros_abiertos on public.mp_cobros (creado) where
 create index if not exists mp_cobros_por_turno on public.mp_cobros (turno_id);
 create index if not exists mp_cobros_por_negocio on public.mp_cobros (negocio_id);
 create index if not exists mp_cobros_a_devolver on public.mp_cobros (actualizado) where devolucion = 'pendiente';
+-- Mercado Pago de cada profesional (pedido del dueño, 1/12: "que cada uno de los profesionales reciba su propio Mercado
+-- Pago"): una cuenta es del negocio (recurso '') o de un profesional (su columna de la agenda). La seña de un turno va a
+-- la cuenta de su profesional si la conectó; si no, a la del negocio (cuenta_cobro). Cada cobro anota con qué cuenta se
+-- hizo, así se consulta y se devuelve con esa.
+alter table public.mp_cuentas add column if not exists recurso text not null default '' check (char_length(recurso) <= 40);
+alter table public.mp_estados add column if not exists recurso text not null default '' check (char_length(recurso) <= 40);
+alter table public.mp_cobros add column if not exists recurso text not null default '' check (char_length(recurso) <= 40);
+do $$ begin
+  if (select array_length(conkey, 1) from pg_constraint where conname = 'mp_cuentas_pkey') = 1 then
+    alter table public.mp_cuentas drop constraint mp_cuentas_pkey;
+    alter table public.mp_cuentas add constraint mp_cuentas_pkey primary key (negocio_id, recurso);
+  end if;
+end $$;
 alter table public.mp_cuentas enable row level security;
 alter table public.mp_estados enable row level security;
 alter table public.mp_cobros enable row level security;
 -- Sin políticas: desde la página y el panel no se leen ni se tocan (solo con las funciones de abajo)
 revoke all on public.mp_cuentas, public.mp_estados, public.mp_cobros from anon, authenticated;
 
--- ¿Ya cobra la seña con Mercado Pago? Conectó su cuenta y la conexión sigue andando.
+-- ¿Ya cobra la seña con Mercado Pago? Conectó una cuenta (la del negocio o la de algún profesional) y sigue andando.
 create or replace function public.tiene_mercado_pago(n uuid) returns boolean
 language sql stable set search_path = '' as $$
   select exists (select 1 from public.mp_cuentas c where c.negocio_id = n and not c.reconectar)
+$$;
+-- Con qué cuenta se cobra la seña de un turno de esa columna (cancha o profesional): la del profesional si conectó la
+-- suya, si no la del negocio (''); null si ninguna (el turno va sin seña)
+create or replace function public.cuenta_cobro(n uuid, rec text) returns text
+language sql stable set search_path = '' as $$
+  select case when coalesce(rec, '') <> '' and exists (select 1 from public.mp_cuentas c where c.negocio_id = n and c.recurso = rec and not c.reconectar) then rec
+              when exists (select 1 from public.mp_cuentas c where c.negocio_id = n and c.recurso = '' and not c.reconectar) then ''
+         end
 $$;
 -- ¿Pide seña? El % de seña de su Mi negocio es más que 0. Sin seña (pregunta del dueño, 27/11: "un negocio que no
 -- quiere cobrar seña"), el turno queda confirmado al reservar, sin pasar por Mercado Pago (reservar_turno).
@@ -1055,19 +1076,28 @@ begin
 end $$;
 
 -- ---------- Conectar la cuenta (OAuth con PKCE) ----------
--- 1. El dueño toca "Conectar Mercado Pago": la función (que ya comprobó quién es) pide un pedido de conexión.
-create or replace function public.mp_empezar_conexion(n uuid, quien uuid) returns jsonb
+-- 1. Tocan "Conectar Mercado Pago": la función (que ya comprobó quién es) pide un pedido de conexión. La cuenta del
+--    negocio (rec '') la conecta el dueño; la de un profesional, él mismo (su agenda propia) o el dueño.
+drop function if exists public.mp_empezar_conexion(uuid, uuid);
+create or replace function public.mp_empezar_conexion(n uuid, quien uuid, rec text default '') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   e text := encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')), 'hex');
   v text := encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')), 'hex');
+  r text := coalesce(rec, '');
 begin
   if not exists (select 1 from public.miembros m join public.negocios x on x.id = m.negocio_id
-                  where m.negocio_id = n and m.user_id = quien and m.rol = 'dueno' and x.estado = 'aprobado') then
+                  where m.negocio_id = n and m.user_id = quien and x.estado = 'aprobado'
+                    and (m.rol = 'dueno' or (r <> '' and m.recurso = r))) then
     raise exception 'Solo el dueño puede conectar Mercado Pago' using errcode = '42501';
   end if;
-  delete from public.mp_estados x where x.creado < now() - interval '1 day' or x.negocio_id = n;
-  insert into public.mp_estados (estado, negocio_id, quien, verificador) values (e, n, quien, v);
+  if r <> '' and not exists (select 1 from public.negocios x,
+                               jsonb_array_elements(case when jsonb_typeof(x.ajustes -> 'recursos') = 'array' then x.ajustes -> 'recursos' else '[]'::jsonb end) q
+                              where x.id = n and q ->> 'id' = r) then
+    raise exception 'No existe ese profesional' using errcode = 'P0002';
+  end if;
+  delete from public.mp_estados x where x.creado < now() - interval '1 day' or (x.negocio_id = n and x.recurso = r);
+  insert into public.mp_estados (estado, negocio_id, recurso, quien, verificador) values (e, n, r, quien, v);
   -- el desafío PKCE (S256): base64url del sha256 del verificador
   return jsonb_build_object('estado', e, 'desafio', translate(rtrim(encode(sha256(convert_to(v, 'UTF8')), 'base64'), '='), '+/', '-_'));
 end $$;
@@ -1078,15 +1108,18 @@ declare x public.mp_estados%rowtype;
 begin
   delete from public.mp_estados s where s.estado = e returning * into x;
   if not found or x.creado < now() - interval '15 minutes' then return null; end if;
-  return jsonb_build_object('negocio', x.negocio_id, 'quien', x.quien, 'verificador', x.verificador);
+  return jsonb_build_object('negocio', x.negocio_id, 'recurso', x.recurso, 'quien', x.quien, 'verificador', x.verificador);
 end $$;
 -- 3. Con las llaves que dio Mercado Pago (al conectar o al renovarlas): se guardan en Vault y el negocio queda conectado.
 --    "d" es la respuesta de Mercado Pago: access_token, refresh_token, user_id, expires_in y live_mode.
---    "quien" va vacío cuando la función solo las renueva.
-create or replace function public.mp_guardar_cuenta(n uuid, quien uuid, d jsonb) returns jsonb
+--    "quien" va vacío cuando la función solo las renueva. "rec": de qué profesional es ('' = del negocio).
+drop function if exists public.mp_guardar_cuenta(uuid, uuid, jsonb);
+create or replace function public.mp_guardar_cuenta(n uuid, quien uuid, d jsonb, rec text default '') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   c   public.mp_cuentas%rowtype;
+  r   text := coalesce(rec, '');
+  nom text := n::text || case when coalesce(rec, '') <> '' then '_' || rec else '' end; -- el nombre de sus llaves en Vault
   acc text := d ->> 'access_token';
   ren text := d ->> 'refresh_token';
   usu text := d ->> 'user_id';
@@ -1099,7 +1132,7 @@ begin
     raise exception 'Mercado Pago no devolvió una cuenta válida' using errcode = '22023';
   end if;
   if not exists (select 1 from public.negocios x where x.id = n) then raise exception 'No existe ese negocio' using errcode = 'P0002'; end if;
-  select * into c from public.mp_cuentas x where x.negocio_id = n for update;
+  select * into c from public.mp_cuentas x where x.negocio_id = n and x.recurso = r for update;
   if found and c.llave_id is not null and c.renovar_id is not null then
     perform vault.update_secret(c.llave_id, acc);
     perform vault.update_secret(c.renovar_id, ren);
@@ -1107,36 +1140,44 @@ begin
            real = coalesce(d ->> 'live_mode', 'true') <> 'false', reconectar = false, actualizado = now(),
            quien = coalesce(mp_guardar_cuenta.quien, x.quien),
            conectado = case when mp_guardar_cuenta.quien is not null then now() else x.conectado end
-     where x.negocio_id = n;
+     where x.negocio_id = n and x.recurso = r;
   else
-    delete from vault.secrets s where s.name in ('mercadopago_llave_' || n, 'mercadopago_renovar_' || n);
-    la := vault.create_secret(acc, 'mercadopago_llave_' || n);
-    lr := vault.create_secret(ren, 'mercadopago_renovar_' || n);
-    insert into public.mp_cuentas as x (negocio_id, mp_usuario, llave_id, renovar_id, vence, real, quien)
-      values (n, usu, la, lr, now() + make_interval(secs => seg), coalesce(d ->> 'live_mode', 'true') <> 'false', mp_guardar_cuenta.quien)
-      on conflict (negocio_id) do update set mp_usuario = excluded.mp_usuario, llave_id = excluded.llave_id, renovar_id = excluded.renovar_id,
+    delete from vault.secrets s where s.name in ('mercadopago_llave_' || nom, 'mercadopago_renovar_' || nom);
+    la := vault.create_secret(acc, 'mercadopago_llave_' || nom);
+    lr := vault.create_secret(ren, 'mercadopago_renovar_' || nom);
+    insert into public.mp_cuentas as x (negocio_id, recurso, mp_usuario, llave_id, renovar_id, vence, real, quien)
+      values (n, r, usu, la, lr, now() + make_interval(secs => seg), coalesce(d ->> 'live_mode', 'true') <> 'false', mp_guardar_cuenta.quien)
+      on conflict (negocio_id, recurso) do update set mp_usuario = excluded.mp_usuario, llave_id = excluded.llave_id, renovar_id = excluded.renovar_id,
          vence = excluded.vence, real = excluded.real, reconectar = false, quien = excluded.quien, conectado = now(), actualizado = now();
   end if;
   return jsonb_build_object('conectado', true, 'cuenta', usu);
 end $$;
--- Las llaves de un negocio, para la función (cobrar, consultar un pago, devolver, renovar)
-create or replace function public.mp_llaves(n uuid) returns jsonb
+-- Las llaves de una cuenta (la del negocio, o la de un profesional), para la función (cobrar, consultar, devolver, renovar)
+drop function if exists public.mp_llaves(uuid);
+create or replace function public.mp_llaves(n uuid, rec text default '') returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('negocio', c.negocio_id, 'usuario', c.mp_usuario, 'vence', c.vence, 'reconectar', c.reconectar,
+  select jsonb_build_object('negocio', c.negocio_id, 'recurso', c.recurso, 'usuario', c.mp_usuario, 'vence', c.vence, 'reconectar', c.reconectar,
            'llave', (select s.decrypted_secret from vault.decrypted_secrets s where s.id = c.llave_id),
            'renovar', (select s.decrypted_secret from vault.decrypted_secrets s where s.id = c.renovar_id))
-    from public.mp_cuentas c where c.negocio_id = n
+    from public.mp_cuentas c where c.negocio_id = n and c.recurso = coalesce(rec, '')
 $$;
 -- No se pudo renovar (el dueño quitó el permiso desde Mercado Pago, por ejemplo): hay que conectarla de nuevo.
 -- Mientras tanto el negocio toma los turnos sin seña.
-create or replace function public.mp_marcar_reconectar(n uuid) returns void
+drop function if exists public.mp_marcar_reconectar(uuid);
+create or replace function public.mp_marcar_reconectar(n uuid, rec text default '') returns void
 language sql security definer set search_path = '' as $$
-  update public.mp_cuentas set reconectar = true, actualizado = now() where negocio_id = n
+  update public.mp_cuentas set reconectar = true, actualizado = now() where negocio_id = n and recurso = coalesce(rec, '')
 $$;
 -- Las cuentas cuya llave vence en menos de 30 días (la función las renueva una vez por día; ver pg_cron, abajo)
+-- (mp_por_renovar es la de antes, solo las de los negocios; la función nueva usa mp_cuentas_por_renovar)
 create or replace function public.mp_por_renovar() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(c.negocio_id), '[]'::jsonb) from public.mp_cuentas c
+   where not c.reconectar and c.recurso = '' and c.vence < now() + interval '30 days'
+$$;
+create or replace function public.mp_cuentas_por_renovar() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('negocio', c.negocio_id, 'recurso', c.recurso)), '[]'::jsonb) from public.mp_cuentas c
    where not c.reconectar and c.vence < now() + interval '30 days'
 $$;
 create or replace function public.mp_borrar_llaves(a uuid, b uuid) returns void
@@ -1150,29 +1191,47 @@ end $$;
 -- ---------- Panel: cómo está la conexión, y desconectarla ----------
 -- Lo ve cualquiera del equipo (sin las llaves). "sin_devolver": señas que Mercado Pago no dejó devolver (por ejemplo,
 -- sin saldo en la cuenta): el negocio las tiene que devolver desde Mercado Pago.
-create or replace function public.mi_mercado_pago(n uuid) returns jsonb
+-- "rec": la de un profesional (la ve él o el dueño). A la del negocio el dueño le ve además cómo cobra cada profesional.
+drop function if exists public.mi_mercado_pago(uuid);
+create or replace function public.mi_mercado_pago(n uuid, rec text default '') returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare c public.mp_cuentas%rowtype;
+declare
+  c public.mp_cuentas%rowtype;
+  r text := coalesce(rec, '');
 begin
-  if not public.es_miembro_activo(n) then raise exception 'sin permiso para ver este negocio' using errcode = '42501'; end if;
-  select * into c from public.mp_cuentas x where x.negocio_id = n;
+  if not public.es_miembro_activo(n) or (r <> '' and not public.es_dueno(n)
+       and not exists (select 1 from public.miembros m where m.negocio_id = n and m.user_id = auth.uid() and m.recurso = r)) then
+    raise exception 'sin permiso para ver este negocio' using errcode = '42501';
+  end if;
+  select * into c from public.mp_cuentas x where x.negocio_id = n and x.recurso = r;
   return jsonb_build_object('conectado', c.negocio_id is not null, 'cuenta', c.mp_usuario, 'real', c.real,
-    'reconectar', coalesce(c.reconectar, false), 'desde', c.conectado, 'dueno', public.es_dueno(n),
-    'cobradas', (select count(*) from public.mp_cobros k where k.negocio_id = n and k.estado = 'aprobado'),
-    'sin_devolver', (select count(*) from public.mp_cobros k where k.negocio_id = n and k.devolucion = 'fallo'));
+    'reconectar', coalesce(c.reconectar, false), 'desde', c.conectado, 'dueno', public.es_dueno(n), 'recurso', r,
+    'negocio_conectado', exists (select 1 from public.mp_cuentas x where x.negocio_id = n and x.recurso = '' and not x.reconectar),
+    'cobradas', (select count(*) from public.mp_cobros k where k.negocio_id = n and k.recurso = r and k.estado = 'aprobado'),
+    'sin_devolver', (select count(*) from public.mp_cobros k where k.negocio_id = n and k.recurso = r and k.devolucion = 'fallo'),
+    'profesionales', case when r = '' and public.es_dueno(n) then
+        (select coalesce(jsonb_agg(jsonb_build_object('recurso', x.recurso, 'real', x.real, 'reconectar', x.reconectar, 'desde', x.conectado)), '[]'::jsonb)
+           from public.mp_cuentas x where x.negocio_id = n and x.recurso <> '') else '[]'::jsonb end);
 end $$;
 -- El dueño la desconecta: los turnos se toman sin seña. No se puede mientras alguien está pagando
 -- una seña o hay una por devolver (las dos cosas necesitan la cuenta).
-create or replace function public.mp_desconectar(n uuid) returns boolean
+-- (la de un profesional, él mismo o el dueño)
+drop function if exists public.mp_desconectar(uuid);
+create or replace function public.mp_desconectar(n uuid, rec text default '') returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare c public.mp_cuentas%rowtype;
+declare
+  c public.mp_cuentas%rowtype;
+  r text := coalesce(rec, '');
 begin
-  if not public.es_dueno(n) then raise exception 'Solo el dueño puede desconectar Mercado Pago' using errcode = '42501'; end if;
+  if not public.es_dueno(n) and not (r <> '' and exists (select 1 from public.miembros m join public.negocios x on x.id = m.negocio_id
+                                                           where m.negocio_id = n and m.user_id = auth.uid() and m.recurso = r and x.estado = 'aprobado')) then
+    raise exception 'Solo el dueño puede desconectar Mercado Pago' using errcode = '42501';
+  end if;
   if exists (select 1 from public.turnos t where t.negocio_id = n and t.estado = 'pendiente' and t.vence > now())
-     or exists (select 1 from public.mp_cobros k where k.negocio_id = n and k.devolucion = 'pendiente') then
+     or exists (select 1 from public.mp_cobros k where k.negocio_id = n and k.recurso = r and k.devolucion = 'pendiente') then
     raise exception 'Hay un cobro en curso: probá de nuevo en unos minutos' using errcode = '55006';
   end if;
-  delete from public.mp_cuentas x where x.negocio_id = n returning * into c;
+  delete from public.mp_cuentas x where x.negocio_id = n and x.recurso = r returning * into c;
   if c.negocio_id is null then return false; end if;
   perform public.mp_borrar_llaves(c.llave_id, c.renovar_id);
   return true;
@@ -1184,25 +1243,28 @@ end $$;
 create or replace function public.mp_datos_cobro(turno uuid, quien uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  t public.turnos%rowtype;
-  c public.clientes%rowtype;
+  t  public.turnos%rowtype;
+  c  public.clientes%rowtype;
+  cu text;
 begin
   perform public.vencer_pendientes(); -- si ya se le pasó el tiempo, el turno dice "cancelado" (y un pago tardío se devuelve)
   select * into t from public.turnos x where x.id = turno and x.cliente_id = quien;
   if not found then raise exception 'No existe ese turno' using errcode = 'P0002'; end if;
   select * into c from public.clientes x where x.id = quien;
+  -- con qué cuenta: la del profesional del turno si conectó la suya, si no la del negocio
+  cu := public.cuenta_cobro(t.negocio_id, (select r.recurso from public.reservas r where r.id = t.reserva_id));
   return jsonb_build_object('turno', t.id, 'estado', t.estado, 'pago', t.pago, 'negocio', t.negocio_id, 'codigo', t.codigo,
-    'monto', t.sena, 'comision', t.comision,
+    'monto', t.sena, 'comision', t.comision, 'cuenta', cu,
     -- el mail del cliente, para que Mercado Pago lo complete; con una cuenta de prueba de Mercado Pago, uno de prueba:
     -- en modo prueba no puede intervenir una persona real (probado el 27/11)
-    'email', case when exists (select 1 from public.mp_cuentas k where k.negocio_id = t.negocio_id and k.real) then c.email
+    'email', case when exists (select 1 from public.mp_cuentas k where k.negocio_id = t.negocio_id and k.recurso = coalesce(cu, '') and k.real) then c.email
                   else 'test_user_bookea@testuser.com' end,
     'titulo', left('Seña · ' || t.lugar || ' · ' || to_char(t.fecha, 'DD/MM') || ' ' || to_char(t.hora, 'HH24:MI') || ' · ' || t.cancha, 120),
     -- minutos que le quedan para pagar (el cobro de Mercado Pago vence un poco antes que el turno guardado)
     'minutos', case when t.estado = 'pendiente' then floor(extract(epoch from (t.vence - now())) / 60)::integer else 0 end,
-    'cobra', t.negocio_id is not null and public.tiene_mercado_pago(t.negocio_id),
+    'cobra', t.negocio_id is not null and cu is not null,
     'intento', (select count(*) from public.mp_cobros k where k.turno_id = t.id),
-    'abiertos', (select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'url', k.url) order by k.creado desc), '[]'::jsonb)
+    'abiertos', (select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'url', k.url, 'recurso', k.recurso) order by k.creado desc), '[]'::jsonb)
                    from public.mp_cobros k where k.turno_id = t.id and k.estado = 'creado' and k.orden like 'bk-%'));
 end $$;
 -- Los intentos de pago de un cobro, con el motivo de cada uno (status_detail): "No pudimos procesar tu pago" no le dice
@@ -1215,31 +1277,39 @@ language sql security definer set search_path = '' as $$
      and octet_length(mp_anotar_pagos.pagos::text) <= 4000 and k.pagos is distinct from mp_anotar_pagos.pagos
 $$;
 -- La función armó el cobro en Mercado Pago: se anota (para encontrarlo cuando Mercado Pago avise)
-create or replace function public.mp_cobro_creado(turno uuid, orden text, url text, monto integer, comision integer) returns void
+-- ("rec": con la cuenta de qué profesional se cobró; '' = la del negocio)
+drop function if exists public.mp_cobro_creado(uuid, text, text, integer, integer);
+create or replace function public.mp_cobro_creado(turno uuid, orden text, url text, monto integer, comision integer, rec text default '') returns void
 language sql security definer set search_path = '' as $$
-  insert into public.mp_cobros (orden, turno_id, negocio_id, monto, comision, url)
+  insert into public.mp_cobros (orden, turno_id, negocio_id, monto, comision, url, recurso)
     select mp_cobro_creado.orden, t.id, t.negocio_id, mp_cobro_creado.monto, mp_cobro_creado.comision,
-           left(coalesce(mp_cobro_creado.url, ''), 500)
+           left(coalesce(mp_cobro_creado.url, ''), 500), left(coalesce(mp_cobro_creado.rec, ''), 40)
       from public.turnos t where t.id = mp_cobro_creado.turno
   on conflict (orden) do update set url = excluded.url, actualizado = now()
 $$;
 -- Un cobro, por su referencia (para el aviso de Mercado Pago: de qué negocio es, así se consulta con sus llaves)
 create or replace function public.mp_cobro(orden text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('orden', k.orden, 'negocio', k.negocio_id, 'turno', k.turno_id, 'estado', k.estado, 'monto', k.monto)
+  select jsonb_build_object('orden', k.orden, 'negocio', k.negocio_id, 'recurso', k.recurso, 'turno', k.turno_id, 'estado', k.estado, 'monto', k.monto)
     from public.mp_cobros k where k.orden = mp_cobro.orden
 $$;
 -- Los negocios conectados con una cuenta de Mercado Pago (el aviso de un pago dice de qué cuenta es: user_id)
 create or replace function public.mp_negocios_de_cuenta(usuario text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(c.negocio_id order by c.conectado desc), '[]'::jsonb) from public.mp_cuentas c
-   where c.mp_usuario = mp_negocios_de_cuenta.usuario and not c.reconectar
+   where c.mp_usuario = mp_negocios_de_cuenta.usuario and not c.reconectar and c.recurso = ''
+$$;
+-- Lo mismo, con el profesional: [{negocio, recurso}] (la función nueva usa esta)
+create or replace function public.mp_cuentas_de_usuario(usuario text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('negocio', c.negocio_id, 'recurso', c.recurso) order by c.conectado desc), '[]'::jsonb) from public.mp_cuentas c
+   where c.mp_usuario = mp_cuentas_de_usuario.usuario and not c.reconectar
 $$;
 -- Los cobros abiertos de las últimas 2 horas: la función se los pregunta a Mercado Pago cada 5 minutos (pg_cron, abajo),
 -- por si el aviso no llegó (así un pago no se pierde aunque el cliente cierre la página antes de volver)
 create or replace function public.mp_por_revisar() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'negocio', k.negocio_id, 'turno', k.turno_id) order by k.creado), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'negocio', k.negocio_id, 'recurso', k.recurso, 'turno', k.turno_id) order by k.creado), '[]'::jsonb)
     from (select * from public.mp_cobros x where x.estado = 'creado' and x.negocio_id is not null and x.orden like 'bk-%'
             and x.creado > now() - interval '2 hours' order by x.creado desc limit 50) k
 $$;
@@ -1283,8 +1353,8 @@ begin
     end if;
     -- El mismo link se pagó otra vez (o un cobro que ya no estaba abierto): ese pago va en su propia fila y se devuelve
     if k.pago <> '' or k.estado not in ('creado', 'rechazado') then
-      insert into public.mp_cobros (orden, turno_id, negocio_id, monto, comision, estado, devolucion, pago, detalle)
-        values (left(k.orden || '-' || pa, 64), k.turno_id, k.negocio_id, k.monto, k.comision, 'aprobado', 'pendiente', pa,
+      insert into public.mp_cobros (orden, turno_id, negocio_id, recurso, monto, comision, estado, devolucion, pago, detalle)
+        values (left(k.orden || '-' || pa, 64), k.turno_id, k.negocio_id, k.recurso, k.monto, k.comision, 'aprobado', 'pendiente', pa,
                 left('Pagado otra vez: ' || pa, 200))
         on conflict do nothing;
       if not found then return re || jsonb_build_object('accion', 'nada'); end if;
@@ -1338,7 +1408,7 @@ end $$;
 -- La cola, para la función: los cobros a devolver, de a 20
 create or replace function public.mp_por_devolver() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'pago', k.pago, 'negocio', k.negocio_id, 'monto', k.monto,
+  select coalesce(jsonb_agg(jsonb_build_object('orden', k.orden, 'pago', k.pago, 'negocio', k.negocio_id, 'recurso', k.recurso, 'monto', k.monto,
                                                'intentos', k.intentos) order by k.actualizado), '[]'::jsonb)
     from (select * from public.mp_cobros x where x.devolucion = 'pendiente' order by x.actualizado limit 20) k
 $$;
@@ -1390,18 +1460,20 @@ grant execute on function public.vencer_pendientes() to authenticated;  -- el pa
 revoke all on function public.mp_borrar_llaves(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.turno_a_devolver() from public, anon, authenticated;
 revoke all on function public.mp_avisar_devolucion() from public, anon, authenticated;
-revoke all on function public.mi_mercado_pago(uuid) from public, anon;
-grant execute on function public.mi_mercado_pago(uuid) to authenticated;
-revoke all on function public.mp_desconectar(uuid) from public, anon;
-grant execute on function public.mp_desconectar(uuid) to authenticated;
+revoke all on function public.mi_mercado_pago(uuid, text) from public, anon;
+grant execute on function public.mi_mercado_pago(uuid, text) to authenticated;
+revoke all on function public.mp_desconectar(uuid, text) from public, anon;
+grant execute on function public.mp_desconectar(uuid, text) to authenticated;
+revoke all on function public.cuenta_cobro(uuid, text) from public, anon, authenticated;
 -- Solo la función (con la clave secreta)
 do $$
 declare f text;
 begin
-  foreach f in array array['mp_empezar_conexion(uuid, uuid)', 'mp_tomar_estado(text)', 'mp_guardar_cuenta(uuid, uuid, jsonb)',
-    'mp_llaves(uuid)', 'mp_marcar_reconectar(uuid)', 'mp_datos_cobro(uuid, uuid)', 'mp_cobro_creado(uuid, text, text, integer, integer)',
+  foreach f in array array['mp_empezar_conexion(uuid, uuid, text)', 'mp_tomar_estado(text)', 'mp_guardar_cuenta(uuid, uuid, jsonb, text)',
+    'mp_llaves(uuid, text)', 'mp_marcar_reconectar(uuid, text)', 'mp_datos_cobro(uuid, uuid)', 'mp_cobro_creado(uuid, text, text, integer, integer, text)',
     'mp_cobro(text)', 'mp_resultado(text, text, text, text, numeric)', 'mp_por_devolver()', 'mp_devolucion(text, boolean, text)',
-    'mp_por_renovar()', 'mp_anotar_pagos(text, jsonb)', 'mp_negocios_de_cuenta(text)', 'mp_por_revisar()'] loop
+    'mp_por_renovar()', 'mp_anotar_pagos(text, jsonb)', 'mp_negocios_de_cuenta(text)', 'mp_por_revisar()',
+    'mp_cuentas_de_usuario(text)', 'mp_cuentas_por_renovar()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
@@ -1477,6 +1549,8 @@ language sql stable set search_path = '' as $$
     -- cada cancha o profesional; el profesional, con los servicios que hace (vacío: todos)
     'recursos', (select coalesce(jsonb_agg(jsonb_build_object('id', r ->> 'id', 'nombre', coalesce(r ->> 'nombre', ''),
                                                               'detalle', coalesce(r ->> 'detalle', ''),
+                                                              -- ¿la seña de sus turnos se cobra? (su Mercado Pago o el del negocio)
+                                                              'cobra', public.cuenta_cobro(x.id, r ->> 'id') is not null,
                                                               'servicios', (select coalesce(jsonb_agg(s), '[]'::jsonb)
                                                                               from jsonb_array_elements_text(case when jsonb_typeof(r -> 'servicios') = 'array' then r -> 'servicios' else '[]'::jsonb end) s
                                                                              where s ~ '^[a-z0-9_-]{1,40}$')) order by i), '[]'::jsonb)

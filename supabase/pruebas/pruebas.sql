@@ -1648,4 +1648,147 @@ begin
 end $$;
 reset role;
 
+
+-- =============== Mercado Pago de cada profesional (pedido del dueño, 1/12) ===============
+-- En Barbería Fran (seña 20 %): Lucho (p1) conecta su cuenta; Gabi (p2) no. La seña de un turno va a la cuenta de su
+-- profesional si la conectó; si no, a la del negocio; si no hay ninguna, el turno va sin seña.
+update public.negocios set ajustes = ajustes || '{"senaPct": 20}' where id = current_setting('prueba.neg_fran')::uuid;
+set role service_role;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid; r jsonb;
+begin
+  r := public.mp_empezar_conexion(neg, '00000000-0000-0000-0000-0000000000f2', 'p1');
+  assert char_length(r ->> 'estado') = 64, 'Lucho no pudo empezar a conectar su cuenta: ' || r::text;
+  assert (public.mp_tomar_estado(r ->> 'estado')) ->> 'recurso' = 'p1', 'el pedido de conexión no dice de qué profesional es';
+  begin
+    perform public.mp_empezar_conexion(neg, '00000000-0000-0000-0000-0000000000f2', 'p2');
+    raise exception 'FALLA: Lucho conectó la cuenta de Gabi';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.mp_empezar_conexion(neg, '00000000-0000-0000-0000-0000000000f2');
+    raise exception 'FALLA: Lucho conectó la cuenta del negocio';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.mp_empezar_conexion(neg, '00000000-0000-0000-0000-0000000000f1', 'p9');
+    raise exception 'FALLA: se conectó la cuenta de un profesional que no existe';
+  exception when no_data_found then null;
+  end;
+  perform public.mp_empezar_conexion(neg, '00000000-0000-0000-0000-0000000000f1', 'p2'); -- el dueño, la de cualquiera
+  r := public.mp_guardar_cuenta(neg, '00000000-0000-0000-0000-0000000000f2',
+    '{"access_token": "PRUEBA_LLAVE_lucho_0123456789", "refresh_token": "PRUEBA_RENOVAR_lucho", "user_id": 777, "live_mode": true}', 'p1');
+  assert (r ->> 'conectado')::boolean, 'no se guardó la cuenta de Lucho';
+  assert public.mp_llaves(neg, 'p1') ->> 'llave' = 'PRUEBA_LLAVE_lucho_0123456789' and public.mp_llaves(neg) is null,
+    'las llaves de Lucho no quedaron como suyas';
+  assert public.mp_cuentas_de_usuario('777') = jsonb_build_array(jsonb_build_object('negocio', neg, 'recurso', 'p1'))
+     and public.mp_negocios_de_cuenta('777') = '[]'::jsonb, 'la cuenta de Lucho no se encuentra por su número';
+  raise notice 'OK  un profesional conecta su propio Mercado Pago (no el de otro ni el del negocio), con sus llaves aparte';
+end $$;
+reset role;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid; l jsonb;
+begin
+  assert public.cuenta_cobro(neg, 'p1') = 'p1' and public.cuenta_cobro(neg, 'p2') is null, 'con qué cuenta se cobra';
+  l := public.lugares_publicos('barberiafran') -> 0;
+  assert (l -> 'recursos' -> 0 ->> 'cobra')::boolean and not (l -> 'recursos' -> 1 ->> 'cobra')::boolean and (l ->> 'senaPct')::numeric = 20,
+    'la página no sabe qué profesional cobra la seña: ' || (l -> 'recursos')::text;
+  raise notice 'OK  la página sabe qué profesional cobra la seña (Lucho sí, Gabi no)';
+end $$;
+-- Cami reserva con Lucho (paga la seña con la cuenta de Lucho) y con Gabi (sin seña: ni ella ni el negocio conectaron)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c9', false) \g /dev/null
+set role authenticated;
+do $$
+declare t jsonb; d date := current_setting('prueba.dia_fran')::date; neg text := current_setting('prueba.neg_fran');
+begin
+  t := public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p1', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 960));
+  assert t ->> 'estado' = 'pendiente' and (t ->> 'sena')::int = 2400, 'con Lucho tenía que pedir la seña: ' || t::text;
+  perform set_config('prueba.turno_lucho', t ->> 'id', false);
+  t := public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 1000));
+  assert t ->> 'estado' = 'confirmado' and (t ->> 'sena')::int = 0, 'con Gabi (sin Mercado Pago) tenía que ir sin seña: ' || t::text;
+  raise notice 'OK  la seña de un turno con Lucho se cobra; la de uno con Gabi no (no hay cuenta para cobrarla)';
+end $$;
+reset role;
+set role service_role;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid; d jsonb; k jsonb;
+begin
+  d := public.mp_datos_cobro(current_setting('prueba.turno_lucho')::uuid, '00000000-0000-0000-0000-0000000000c9');
+  assert d ->> 'cuenta' = 'p1' and (d ->> 'cobra')::boolean, 'el cobro no va a la cuenta de Lucho: ' || d::text;
+  perform public.mp_cobro_creado(current_setting('prueba.turno_lucho')::uuid, 'bk-lucho-01', 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=1-lucho', 2400, 24, 'p1');
+  k := public.mp_cobro('bk-lucho-01');
+  assert k ->> 'recurso' = 'p1' and k ->> 'negocio' = neg::text, 'el cobro no anota con qué cuenta se hizo: ' || k::text;
+  assert public.mp_por_revisar() @> jsonb_build_array(jsonb_build_object('orden', 'bk-lucho-01', 'recurso', 'p1')), 'revisar no sabe con qué cuenta';
+  assert (public.mp_datos_cobro(current_setting('prueba.turno_lucho')::uuid, '00000000-0000-0000-0000-0000000000c9') -> 'abiertos' -> 0 ->> 'recurso') = 'p1',
+    'el cobro abierto no dice con qué cuenta se hizo';
+  -- el negocio conecta la suya: los turnos de Gabi se cobran con la del negocio; los de Lucho, con la de Lucho
+  perform public.mp_guardar_cuenta(neg, '00000000-0000-0000-0000-0000000000f1',
+    '{"access_token": "PRUEBA_LLAVE_fran_0123456789", "refresh_token": "PRUEBA_RENOVAR_fran", "user_id": 888, "live_mode": true}');
+  assert public.mp_llaves(neg) ->> 'llave' = 'PRUEBA_LLAVE_fran_0123456789' and public.mp_llaves(neg, 'p1') ->> 'llave' = 'PRUEBA_LLAVE_lucho_0123456789',
+    'se mezclaron las llaves del negocio y las de Lucho';
+  assert public.mp_cuentas_por_renovar() = '[]'::jsonb, 'cuentas recién conectadas para renovar';
+  raise notice 'OK  el cobro va con la cuenta de Lucho y lo anota; con la cuenta del negocio, los de Gabi van al negocio';
+end $$;
+reset role;
+do $$ begin
+  assert public.cuenta_cobro(current_setting('prueba.neg_fran')::uuid, 'p2') = '' and public.cuenta_cobro(current_setting('prueba.neg_fran')::uuid, 'p1') = 'p1',
+    'con la cuenta del negocio, Gabi cobra con la del negocio y Lucho con la suya';
+end $$;
+-- Lo que ve cada uno en el panel
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false) \g /dev/null
+set role authenticated;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid; m jsonb;
+begin
+  m := public.mi_mercado_pago(neg, 'p1');
+  assert (m ->> 'conectado')::boolean and m ->> 'cuenta' = '777' and (m ->> 'negocio_conectado')::boolean and m -> 'profesionales' = '[]'::jsonb, 'Lucho ve: ' || m::text;
+  begin
+    perform public.mi_mercado_pago(neg, 'p2');
+    raise exception 'FALLA: Lucho vio la cuenta de Gabi';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.mp_desconectar(neg, 'p2');
+    raise exception 'FALLA: Lucho desconectó la cuenta de Gabi';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.mp_desconectar(neg);
+    raise exception 'FALLA: Lucho desconectó la cuenta del negocio';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK  Lucho ve su cuenta; no ve ni desconecta la de Gabi ni la del negocio';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false) \g /dev/null
+set role authenticated;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid; m jsonb;
+begin
+  m := public.mi_mercado_pago(neg);
+  assert (m ->> 'conectado')::boolean and m ->> 'cuenta' = '888' and jsonb_array_length(m -> 'profesionales') = 1 and m -> 'profesionales' -> 0 ->> 'recurso' = 'p1',
+    'el dueño ve: ' || m::text;
+  raise notice 'OK  el dueño ve la cuenta del negocio y qué profesionales cobran en la suya';
+end $$;
+reset role;
+-- Lucho desconecta la suya cuando no hay cobros en curso: sus turnos pasan a la cuenta del negocio
+update public.turnos set estado = 'cancelado', cancelado = now(), cancelado_por = 'sin_pago' where id = current_setting('prueba.turno_lucho')::uuid;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false) \g /dev/null
+set role authenticated;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid;
+begin
+  assert public.mp_desconectar(neg, 'p1'), 'Lucho no pudo desconectar su cuenta';
+end $$;
+reset role;
+do $$
+declare neg uuid := current_setting('prueba.neg_fran')::uuid;
+begin
+  assert public.cuenta_cobro(neg, 'p1') = '' and public.mp_llaves(neg, 'p1') is null and public.mp_llaves(neg) is not null,
+    'al desconectar, Lucho no pasó a la cuenta del negocio';
+  assert not exists (select 1 from vault.secrets s where s.name like 'mercadopago_%_' || neg || '_p1'), 'quedaron las llaves de Lucho en Vault';
+  delete from public.mp_cuentas where negocio_id = neg;
+  raise notice 'OK  Lucho desconecta la suya (se borran sus llaves) y sus señas vuelven a la cuenta del negocio';
+end $$;
+
 \echo 'Todas las pruebas del esquema pasaron.'
