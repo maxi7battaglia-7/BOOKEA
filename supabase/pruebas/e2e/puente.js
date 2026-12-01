@@ -54,6 +54,7 @@ const filtros = (fs_) => {
 };
 
 const FUNCIONES = new Set(['revisar_negocio', 'guardar_pagina', 'crear_invitacion', 'ver_invitacion', 'aceptar_invitacion', 'anular_invitacion', 'cambiar_permisos', 'quitar_miembro',
+  'cambiar_agenda', 'crear_mi_negocio', // la agenda propia de un profesional y sumar un negocio a una cuenta que ya existía (1/12)
   'guardar_mis_datos', 'reservar_turno', 'cancelar_turno', 'borrar_mi_cuenta', // las de los clientes de bookea.ar (cuenta.js)
   'lugares_publicos', 'horarios_ocupados', // las que la página pide sin cuenta (los negocios de verdad y sus horarios ocupados)
   'mi_mercado_pago', 'mp_desconectar', 'vencer_pendientes']); // Mercado Pago, desde el panel

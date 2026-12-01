@@ -419,15 +419,55 @@ create trigger sincronizar_nombre after update of raw_user_meta_data on auth.use
 -- de la cuenta (raw_user_meta_data). Esto corre dentro de la base, en el mismo paso en que
 -- Supabase crea la cuenta: no hay forma de quedar con una cuenta sin negocio, ni de
 -- atarse al negocio de otro.
+-- Crea el negocio de una cuenta (queda pendiente hasta que el equipo de Bookea lo apruebe) y la deja como dueña.
+-- La usan el alta de una cuenta nueva y crear_mi_negocio (una cuenta que ya existía, por ejemplo la de un cliente).
+create or replace function public.negocio_para(uid uuid, correo text, quien text, nom_neg text, rubro text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  n    text := left(btrim(coalesce(nom_neg, '')), 80);
+  base text;
+  s    text;
+  k    int  := 1;
+  nid  uuid;
+begin
+  -- link de reservas: el nombre del negocio sin tildes ni espacios; si ya existe, se le suma un número
+  base := regexp_replace(translate(lower(n), 'áàäâãéèëêíìïîóòöôõúùüûñç', 'aaaaaeeeeiiiiooooouuuunc'), '[^a-z0-9]+', '', 'g');
+  base := left(base, 24);
+  if base = '' then base := 'minegocio'; end if;
+  s := base;
+  while exists (select 1 from public.negocios where slug = s) loop
+    k := k + 1;
+    s := left(base, 24) || k::text;
+  end loop;
+  insert into public.negocios (slug, nombre, rubro, estado, nombre_dueno, email_dueno)
+    values (s, n, left(btrim(coalesce(rubro, '')), 60), 'pendiente', left(btrim(coalesce(quien, '')), 80), left(coalesce(correo, ''), 200))
+    returning id into nid;
+  insert into public.miembros (negocio_id, user_id, rol, nombre, email)
+    values (nid, uid, 'dueno', left(btrim(coalesce(quien, '')), 80), left(lower(coalesce(correo, '')), 200));
+  return nid;
+end $$;
+
+-- Sumar un negocio a la cuenta que ya tenés (pedido del dueño, 1/12: "si ya tenés mail de cliente, no te deja crear
+-- cuenta de administrador… deberías poder usar ambas"): con el mismo email y la misma contraseña se reservan turnos y
+-- se maneja el negocio. Una cuenta tiene un solo negocio (o es parte de un equipo).
+create or replace function public.crear_mi_negocio(quien text, negocio text, rubro text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare correo text;
+begin
+  if auth.uid() is null then raise exception 'Hace falta iniciar sesión' using errcode = '42501'; end if;
+  if char_length(btrim(coalesce(negocio, ''))) < 2 then raise exception 'Falta el nombre del negocio' using errcode = '23514'; end if;
+  if exists (select 1 from public.miembros m where m.user_id = auth.uid()) then
+    raise exception 'Esa cuenta ya está en un negocio' using errcode = '23505';
+  end if;
+  select u.email into correo from auth.users u where u.id = auth.uid();
+  return public.negocio_para(auth.uid(), correo, quien, negocio, rubro);
+end $$;
+
 create or replace function public.alta_de_cuenta() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   meta     jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   nom_neg  text  := left(btrim(coalesce(meta ->> 'negocio', '')), 80);
-  base     text;
-  s        text;
-  k        int   := 1;
-  nid      uuid;
 begin
   -- Cliente que se registra en la página de reservas (bookea.ar) para pagar la seña: se guardan sus datos y
   -- listo, no tiene negocio. Aceptó las condiciones y la política de privacidad en ese mismo paso.
@@ -453,21 +493,7 @@ begin
     end if;
     return new;
   end if;
-  -- link de reservas: el nombre del negocio sin tildes ni espacios; si ya existe, se le suma un número
-  base := regexp_replace(translate(lower(nom_neg), 'áàäâãéèëêíìïîóòöôõúùüûñç', 'aaaaaeeeeiiiiooooouuuunc'), '[^a-z0-9]+', '', 'g');
-  base := left(base, 24);
-  if base = '' then base := 'minegocio'; end if;
-  s := base;
-  while exists (select 1 from public.negocios where slug = s) loop
-    k := k + 1;
-    s := left(base, 24) || k::text;
-  end loop;
-  insert into public.negocios (slug, nombre, rubro, estado, nombre_dueno, email_dueno)
-    values (s, nom_neg, left(btrim(coalesce(meta ->> 'rubro', '')), 60), 'pendiente',
-            left(btrim(coalesce(meta ->> 'nombre', '')), 80), left(coalesce(new.email, ''), 200))
-    returning id into nid;
-  insert into public.miembros (negocio_id, user_id, rol, nombre, email)
-    values (nid, new.id, 'dueno', left(btrim(coalesce(meta ->> 'nombre', '')), 80), left(lower(coalesce(new.email, '')), 200));
+  perform public.negocio_para(new.id, new.email, meta ->> 'nombre', nom_neg, meta ->> 'rubro');
   return new;
 end $$;
 drop trigger if exists alta_de_cuenta on auth.users;
@@ -509,6 +535,9 @@ grant execute on function public.es_admin_bookea() to authenticated;
 revoke all on function public.revisar_negocio(uuid, boolean) from public, anon;
 grant execute on function public.revisar_negocio(uuid, boolean) to authenticated;
 revoke all on function public.alta_de_cuenta() from public, anon, authenticated;
+revoke all on function public.negocio_para(uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.crear_mi_negocio(text, text, text) from public, anon;
+grant execute on function public.crear_mi_negocio(text, text, text) to authenticated;
 revoke all on function public.sincronizar_nombre() from public, anon, authenticated;
 revoke all on function public.reserva_sin_pisar() from public, anon, authenticated;
 revoke all on function public.unir_por_invitacion(uuid, text, text) from public, anon, authenticated;

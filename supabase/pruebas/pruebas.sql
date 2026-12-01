@@ -1791,4 +1791,46 @@ begin
   raise notice 'OK  Lucho desconecta la suya (se borran sus llaves) y sus señas vuelven a la cuenta del negocio';
 end $$;
 
+
+-- =============== Una cuenta de cliente suma su negocio (pedido del dueño, 1/12) ===============
+-- "Si ya tenés mail de cliente, no te deja crear cuenta de administrador… deberías poder usar ambas"
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c9', false) \g /dev/null
+set role authenticated;
+do $$
+declare n uuid; x public.negocios%rowtype;
+begin
+  n := public.crear_mi_negocio('Cami Sol', 'Estética Cami', 'Estética');
+  select * into x from public.negocios where id = n;
+  assert x.estado = 'pendiente' and x.slug = 'esteticacami' and x.email_dueno = 'cami@prueba.com' and x.nombre_dueno = 'Cami Sol', 'negocio: ' || to_jsonb(x)::text;
+  assert (select rol from public.miembros where user_id = auth.uid()) = 'dueno', 'no quedó como dueña';
+  assert exists (select 1 from public.clientes where id = auth.uid()), 'perdió sus datos de clienta';
+  begin
+    perform public.crear_mi_negocio('Cami', 'Otro más', 'Uñas');
+    raise exception 'FALLA: una cuenta creó dos negocios';
+  exception when unique_violation then null;
+  end;
+  raise notice 'OK  una clienta suma su negocio a su misma cuenta (queda pendiente, como dueña, y sigue siendo clienta); uno solo por cuenta';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false) \g /dev/null
+set role authenticated;
+do $$ begin
+  begin
+    perform public.crear_mi_negocio('Lucho', 'Lo de Lucho', 'Barbería');
+    raise exception 'FALLA: alguien de un equipo creó otro negocio';
+  exception when unique_violation then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform public.crear_mi_negocio('Nadie', 'Sin sesión', 'Barbería');
+    raise exception 'FALLA: sin sesión se creó un negocio';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK  sin sesión, o ya en un equipo, no se crea otro negocio';
+end $$;
+reset role;
+
 \echo 'Todas las pruebas del esquema pasaron.'

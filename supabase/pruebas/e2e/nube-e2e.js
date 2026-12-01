@@ -661,6 +661,18 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
       where t.negocio_id = (select id from negocios where email_dueno = 'fran@prueba.com')) x`);
     ok(tB && tB.servicio === 'Barba' && tB.cancha === 'Gabi' && tB.hora === '10:45:00' && tB.fin === '11:05:00' && tB.precio === 8000 && tB.minutos === 20 && tB.r_servicio === 'Barba',
       `servicios: el turno queda en la base con su servicio, su duración y su profesional (${JSON.stringify(tB)})`);
+    // ---------- Una cuenta de cliente suma su negocio (pedido del dueño, 1/12: "deberías poder usar ambas") ----------
+    const cn = await nueva();
+    await cn.goto(URL_); await cn.waitForSelector('#f-ingresar:not([hidden])');
+    await registrar(cn, { nombre: 'Nico Ríos', negocio: 'Pádel Nico', rubro: 'Pádel', email: 'nico@prueba.com', clave: 'otraclave99' });
+    await cn.waitForFunction(() => !document.querySelector('#r-email-err').hidden, null, { timeout: 8000 });
+    ok(/misma contraseña/.test(await cn.textContent('#r-email-err')), 'cliente que suma su negocio: con otra contraseña, se le pide la misma de su cuenta');
+    await cn.fill('#r-clave', 'canchas2026'); await cn.fill('#r-clave2', 'canchas2026'); await cn.click('#f-registro button[type=submit]');
+    await cn.waitForSelector('#f-espera:not([hidden])', { timeout: 8000 });
+    const negNico = await sql(`select row_to_json(x) from (select n.estado, n.nombre, m.rol from negocios n join miembros m on m.negocio_id = n.id join auth.users u on u.id = m.user_id where u.email = 'nico@prueba.com') x`);
+    ok(negNico && negNico.estado === 'pendiente' && negNico.nombre === 'Pádel Nico' && negNico.rol === 'dueno'
+      && (await sql("select count(*) from clientes c join auth.users u on u.id = c.id where u.email = 'nico@prueba.com'")) === 1,
+      'cliente que suma su negocio: con su misma contraseña, el negocio queda en su cuenta (en revisión) y sigue siendo cliente');
     ok(!sv.errs.filter((x) => !/Failed to load resource/.test(x)).length && !lu.errs.filter((x) => !/Failed to load resource/.test(x)).length,
       `servicios: sin errores en la consola del panel ${sv.errs.concat(lu.errs).join(' | ')}`);
     for (const [n, p] of [['f1', f1], ['f2', f2], ['f3', f3], ['f4', f4], ['an', an]]) ok(!p.errs.filter((x) => !/Failed to load resource/.test(x)).length, `frente: sin errores en la consola (${n}) ${p.errs.join(' | ')}`);

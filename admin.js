@@ -466,7 +466,8 @@
     red: "No hay conexión. Revisá internet y probá de nuevo.",
     libreria: "No pudimos conectarnos con Bookea. Revisá internet y recargá la página.",
     "sin-negocio": "Tu cuenta no está en ningún negocio. Si te invitaron a un equipo, abrí el link que te mandaron.",
-    cliente: "Esta cuenta es para reservar turnos: tus turnos están en Mis turnos, en la página de reservas (bookea.ar). El panel es para negocios.",
+    cliente: "Esta cuenta es para reservar turnos: tus turnos están en Mis turnos, en la página de reservas (bookea.ar). ¿Tenés un negocio? Tocá “Crear cuenta” con este mismo email y tu misma contraseña, y lo sumamos a esta cuenta.",
+    "existe-clave": "Ya tenés una cuenta de Bookea con ese email (por ejemplo, la de reservar turnos). Escribí la misma contraseña de esa cuenta y sumamos tu negocio. Si no la recordás, pedí una nueva desde “¿Te olvidaste la contraseña?”.",
     permiso: "No tenés permiso para hacer eso. Si lo necesitás, pedíselo al dueño del negocio.",
     "sin-fotos": "Todavía no se pueden guardar fotos: falta un paso de configuración en Bookea.",
     "ya-en-equipo": "Esa persona ya está en tu equipo.",
@@ -827,7 +828,7 @@
     const r = await store.registrar({ nombre, negocio, rubro, email, clave });
     ocupado(btn, false);
     if (!r.ok) {
-      if (r.error === "existe" || r.error === "email-invalido" || r.error === "email-no-autorizado") { marcar(v("r-email"), "r-email-err", MENSAJES[r.error]); v("r-email").focus(); return; }
+      if (r.error === "existe" || r.error === "existe-clave" || r.error === "email-invalido" || r.error === "email-no-autorizado") { marcar(v("r-email"), "r-email-err", MENSAJES[r.error]); v("r-email").focus(); return; }
       if (r.error === "clave-debil") { marcar(v("r-clave"), "r-clave-err", MENSAJES["clave-debil"]); v("r-clave").focus(); return; }
       msg.textContent = MENSAJES[r.error] || MENSAJES.otro;
       return;

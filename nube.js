@@ -159,6 +159,19 @@
       return { ok: true, datos: { cuenta, negocio, reservas } };
     };
 
+    // El email ya tiene cuenta: se entra con la contraseña que escribió y, si esa cuenta no tiene negocio, se le suma
+    // el nuevo (queda pendiente, como cualquier negocio nuevo). Con otra contraseña, o si ya tiene negocio, no.
+    const sumarNegocio = async ({ nombre, negocio, rubro, email, clave }) => {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: clave });
+      if (error) { const t = tipoDeError(error); return { ok: false, error: t === "credenciales" ? "existe-clave" : t }; }
+      const { data: ms, error: e1 } = await sb.from("miembros").select("negocio_id").eq("user_id", data.user.id);
+      if (e1) return fallo(e1);
+      if (ms && ms.length) { try { await sb.auth.signOut(); } catch { /* igual */ } return { ok: false, error: "existe" }; }
+      const { error: e2 } = await sb.rpc("crear_mi_negocio", { quien: nombre, negocio, rubro });
+      if (e2) return fallo(e2);
+      return cargarTodo(data.user);
+    };
+
     const api = {
       modo: "nube",
 
@@ -180,6 +193,8 @@
       },
 
       // Crea la cuenta. El negocio lo crea la base en el mismo paso (con nombre, negocio y rubro).
+      // Si el email ya tiene cuenta (por ejemplo, la de un cliente que reserva turnos), con su misma contraseña el negocio
+      // se suma a esa cuenta (pedido del dueño, 1/12: "deberías poder usar ambas").
       async registrar({ nombre, negocio, rubro, email, clave }) {
         try { await listo(); } catch { return { ok: false, error: "libreria" }; }
         try {
@@ -187,9 +202,10 @@
           const { data, error } = await sb.auth.signUp({
             email, password: clave, options: { data: { nombre, negocio, rubro }, emailRedirectTo: vuelta },
           });
+          if (error && tipoDeError(error) === "existe") return sumarNegocio({ nombre, negocio, rubro, email, clave });
           if (error) return fallo(error);
           // Supabase no avisa si el email ya tenía cuenta (para no revelarlo): devuelve una cuenta sin identidades
-          if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { ok: false, error: "existe" };
+          if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return sumarNegocio({ nombre, negocio, rubro, email, clave });
           if (!data.session) return { ok: true, confirmar: true };
           return cargarTodo(data.user);
         } catch (e) { return fallo(e); }

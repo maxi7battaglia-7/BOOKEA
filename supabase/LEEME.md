@@ -358,6 +358,14 @@ con agenda propia avisan "Falta actualizar la base" y la página reserva con la 
 Pruebas: `supabase/pruebas/correr.sh` (esquema y permisos), `node supabase/pruebas/e2e/nube-e2e.js` (la parte
 "Servicios y agenda propia") y `node pruebas/servicios.js` (el panel en modo de prueba).
 
+## Una misma cuenta para reservar y para el negocio (1/12)
+
+Si alguien ya tiene cuenta en Bookea (por ejemplo, la que usa para reservar turnos) y registra su negocio en el panel con
+el mismo email, escribe **la misma contraseña** de esa cuenta y el negocio se suma a ella (queda en revisión, como todo
+negocio nuevo). Con el mismo email y la misma contraseña reserva turnos en bookea.ar y entra al panel. Con otra contraseña,
+el registro le pide la de su cuenta (o que pida una nueva). Base: `crear_mi_negocio` (y `negocio_para`, que usa también el
+alta de una cuenta nueva). Hace falta correr de nuevo `esquema.sql`.
+
 ## Mercado Pago de cada profesional (1/12)
 
 Pedido del dueño: "que cada uno de los profesionales reciba su propio Mercado Pago". Un profesional con su agenda propia
