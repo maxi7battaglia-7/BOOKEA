@@ -103,9 +103,9 @@
   // canchas de fútbol con su tamaño: cf(5, 5, 7) = Cancha 1 y 2 de fútbol 5, Cancha 3 de fútbol 7
   const cf = (...tams) => tams.map((t, i) => `Cancha ${i + 1} · Fútbol ${t}`);
   const BARB = (a, b, c) => [
-    { id: "corte", n: "Corte", min: 45, p: P(a, a, a) },
+    { id: "corte", n: "Corte", min: 30, p: P(a, a, a) },
     { id: "corte-barba", n: "Corte y barba", min: 45, p: P(b, b, b) },
-    { id: "barba", n: "Barba", min: 45, p: P(c, c, c) },
+    { id: "barba", n: "Barba", min: 20, p: P(c, c, c) },
   ];
   const REG = { "Valle de Uco": ["tunuyan", "tupungato", "san-carlos"] };
   const AM = { vest: "Vestuarios", est: "Estacionamiento", palas: "Alquiler de paletas", buf: "Buffet", led: "Iluminación LED", cesped: "Césped sintético", luz: "Iluminación nocturna", parr: "Parrilla", polvo: "Polvo de ladrillo", raq: "Alquiler de raquetas", wifi: "Wi-Fi", mate: "Café y mate", qr: "Pago con QR", aire: "Aire acondicionado", cuen: "Mercado Pago", tv: "TV y música", duchas: "Duchas", clases: "Clases", torneos: "Torneos", cumple: "Cumpleaños", pileta: "Pileta", quincho: "Quincho" };
@@ -156,6 +156,12 @@
   const sumarDia = (key, n) => new Date(Date.parse(key + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   // Los horarios ocupados: "cancha|fecha de la agenda|minuto"
   const ocupDe = (lista) => new Set((lista || []).map(([rec, fecha, min]) => `${rec}|${String(fecha).slice(0, 10)}|${+min}`));
+  // …y, para los que trabajan por servicio (cada turno dura distinto), de qué minuto a qué minuto: "profesional|fecha" → [[desde, hasta]]
+  const ocupIDe = (lista, dur) => {
+    const m = new Map();
+    (lista || []).forEach(([rec, fecha, min, d]) => { const k = `${rec}|${String(fecha).slice(0, 10)}`; if (!m.has(k)) m.set(k, []); m.get(k).push([+min, +min + (+d || dur)]); });
+    return m;
+  };
   // Su página (bookea.ar/nombre): frase, historia, logo, portada, galería y redes. Las fotos, solo las de Bookea (Supabase Storage).
   const FOTO_OK = /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/negocios\/[0-9a-f-]{36}\/[a-z0-9._-]+$/i;
   const fotoOk = (u) => (FOTO_OK.test(u || "") ? u : "");
@@ -172,12 +178,17 @@
     };
   };
   const lugarDeFila = (f) => {
-    const id = "n-" + f.slug, rubro = rubroDe(f.rubro), dur = Math.max(5, Math.round(+f.duracion) || 60), units = [], recIds = {};
+    // Servicios (1/12): cada uno con su duración y su precio, y cada profesional hace los suyos (vacío: todos)
+    const svs = (Array.isArray(f.servicios) ? f.servicios : []).filter((x) => x && x.id && +x.min >= 5)
+      .map((x) => ({ id: String(x.id), n: String(x.nombre || "").trim() || "Servicio", min: Math.round(+x.min), precio: Math.max(0, Math.round(+x.precio) || 0) }));
+    svs.forEach((x) => (x.p = { 0: x.precio }));
+    const id = "n-" + f.slug, rubro = rubroDe(f.rubro), dur = svs.length ? Math.min(...svs.map((x) => x.min)) : Math.max(5, Math.round(+f.duracion) || 60), units = [], recIds = {}, hace = {};
     (f.recursos || []).forEach((r) => {
       let u = String(r.nombre || "").trim() || RUBROS[rubro].un;
       if (String(r.detalle || "").trim()) u += " · " + String(r.detalle).trim().toLowerCase();
       while (recIds[u]) u += " (2)";
       units.push(u); recIds[u] = String(r.id);
+      hace[u] = Array.isArray(r.servicios) && r.servicios.length ? new Set(r.servicios.map(String)) : null;
     });
     const franjas = (f.franjas || []).map((x) => ({ desde: x.desde, hasta: x.hasta, precio: Math.max(0, Math.round(+x.precio) || 0) }));
     const foto = /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i.test(f.foto || "") ? f.foto : "";
@@ -189,19 +200,21 @@
       // la seña que de verdad se cobra: sin Mercado Pago conectado, ninguna (la base ya la manda en 0; por las dudas)
       senaPct: f.cobra ? Math.max(0, Math.min(100, +f.senaPct || 0)) : 0, cancel: Math.max(0, Math.round(+f.cancelarHoras) || 0), devuelve: f.devolverSena !== false,
       desc: String(f.descripcion || "").trim(), ame: [], direccion: String(f.direccion || "").trim(), ciudad: String(f.ciudad || "").trim(),
-      mapa: MAPS.test(f.mapa || "") ? f.mapa : "", ocup: ocupDe(f.ocupados), pagina: paginaDeFila(f.pagina),
-      svcs: [{ id: "turno", n: `Turno de ${dur} min`, min: dur, p, franjas }],
+      mapa: MAPS.test(f.mapa || "") ? f.mapa : "", ocup: ocupDe(f.ocupados), ocupI: ocupIDe(f.ocupados, dur), pagina: paginaDeFila(f.pagina),
+      servicio: svs.length > 0, hace,
+      svcs: svs.length ? svs : [{ id: "turno", n: `Turno de ${dur} min`, min: dur, p, franjas }],
     };
   };
   // Los minutos en que empieza cada turno de un día (los de ejemplo tienen el mismo horario todos los días; los de
   // verdad, el de su panel, y un turno de las 00:30 que sigue a la noche es de ese mismo día de la agenda)
-  const iniciosDe = (v, dow) => {
+  // (dur: lo que dura el turno; en los que trabajan por servicio, el del servicio elegido)
+  const iniciosDe = (v, dow, dur = v.dur) => {
     const out = [];
-    if (!v.real) { v.bloques.forEach(([a, b]) => { for (let t = toMin(a); t + v.dur <= toMin(b); t += v.dur) out.push(t); }); return out; }
+    if (!v.real) { v.bloques.forEach(([a, b]) => { for (let t = toMin(a); t + dur <= toMin(b); t += dur) out.push(t); }); return out; }
     const h = v.horario[dow], a = h && !h.cerrado ? hhmm(h.abre) : null; let c = h ? hhmm(h.cierra) : null;
     if (a === null || c === null) return out;
     if (c <= a) c += 1440;
-    for (let t = a; t + v.dur <= c; t += v.dur) out.push(t);
+    for (let t = a; t + dur <= c; t += dur) out.push(t);
     return out;
   };
   // Precio: los de ejemplo, por día, noche y fin de semana; los de verdad, por sus franjas (igual que el panel y la base)
@@ -214,7 +227,7 @@
     }
     return franjas.length ? franjas[franjas.length - 1].precio : 0;
   };
-  const precioDe = (svc, di, start) => (svc.franjas ? precioFr(svc.franjas, start) : di.finde ? svc.p.finde : start >= 20 * 60 ? svc.p.noche : svc.p.dia);
+  const precioDe = (svc, di, start) => (svc.franjas ? precioFr(svc.franjas, start) : svc.precio != null ? svc.precio : di.finde ? svc.p.finde : start >= 20 * 60 ? svc.p.noche : svc.p.dia);
   const senaDe = (p, v) => (v && v.real ? Math.round((p * v.senaPct) / 100 / 100) * 100 : Math.round((p * SENA) / 50) * 50);
   const pctDe = (v) => (v && v.real ? v.senaPct : Math.round(SENA * 100));
   // Sin seña (pregunta del dueño, 27/11): un negocio de verdad con la seña en 0 % no cobra nada al reservar; el turno
@@ -298,9 +311,18 @@
   // Al abrir la ficha de uno de verdad (y después de un "ya lo reservó otro"), sus horarios ocupados al momento
   const refrescarOcupados = (v) => CU.ocupados(v.slug).then((r) => {
     if (!r.ok) return;
-    v.ocup = ocupDe(r.lista);
+    v.ocup = ocupDe(r.lista); v.ocupI = ocupIDe(r.lista, v.dur);
     if (S.page === "ficha" && S.f && S.f.v === v.id) renderBook();
   });
+
+  // Un turno recién reservado ocupa su horario (en los que trabajan por servicio, lo que dura su servicio)
+  const ocupar = (v, r) => {
+    v.ocup.add(`${r.rec}|${r.fa}|${r.min}`);
+    if (!v.ocupI) return;
+    const k = `${r.rec}|${r.fa}`, d = (v.svcs.find((x) => x.id === r.svc) || v.svcs[0]).min;
+    if (!v.ocupI.has(k)) v.ocupI.set(k, []);
+    v.ocupI.get(k).push([r.min, r.min + d]);
+  };
 
   // ---------- Disponibilidad (cada turno tiene su propia capacidad) ----------
   const hash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
@@ -308,9 +330,35 @@
   // sigue con el mismo (reservar() lo reconoce). En la versión real, la base lo bloquea para los demás.
   const usado = (vid, key, t, unit) => S.turnos.some((x) => x.vid === vid && x.key === key && x.t === t && x.unit === unit);
   // En los de verdad, libres son las canchas sin turno en su agenda; en los de ejemplo, un cupo inventado fijo por horario
-  const slotsFor = (v, dayI) => {
+  // Se reserva por servicio (cada turno dura lo que su servicio y se elige con quién): los de verdad con su lista de
+  // servicios y las barberías de ejemplo
+  const porServicio = (v) => !!v.servicio || v.rubro === "barberia";
+  // El servicio que se está mirando: el elegido en el buscador (por su nombre, en los de verdad) o el primero
+  const svcDe = (v) => v.svcs.find((x) => x.id === S.svc) || (S.svc && SVCS[S.svc] ? v.svcs.find((x) => sinTildes(x.n) === sinTildes(SVCS[S.svc])) : null) || v.svcs[0];
+  // Un negocio de verdad por servicio: los horarios salen de a lo que dura el servicio desde que abre, y además los que
+  // siguen justo a un turno o terminan justo cuando empieza otro (así no quedan huecos). Libre = un profesional que hace
+  // ese servicio y no tiene nada en ese rato.
+  const slotsServicio = (v, di, dayI, sv, now) => {
+    const h = v.horario[di.dow], a = h && !h.cerrado ? hhmm(h.abre) : null; let c = h ? hhmm(h.cierra) : null;
+    if (a === null || c === null) return [];
+    if (c <= a) c += 1440;
+    const dur = sv.min, us = v.units.filter((u) => !v.hace[u] || v.hace[u].has(sv.id));
+    const ocup = (u) => v.ocupI.get(`${v.recIds[u]}|${di.key}`) || [];
+    const libre = (u, t) => !ocup(u).some(([i, f]) => t < f && i < t + dur) && !usado(v.id, t >= 1440 ? sumarDia(di.key, 1) : di.key, fmt(t), u);
+    const sirve = (t) => t >= a && t + dur <= c && t % 5 === 0 && !(dayI === 0 && t < now.min + 30);
+    const base = new Set(), extra = new Set();
+    for (let t = a; t + dur <= c; t += dur) base.add(t);
+    us.forEach((u) => ocup(u).forEach(([i, f]) => { extra.add(f); extra.add(i - dur); }));
+    const slot = (t) => ({ t: fmt(t), start: t, end: fmt(t + dur), franja: franjaDe(t), libres: us.filter((u) => libre(u, t)), total: us.length });
+    const lista = [...base].filter(sirve).map(slot);
+    [...extra].filter((t) => sirve(t) && !base.has(t)).map(slot).forEach((x) => { if (x.libres.length) lista.push(x); });
+    return lista.sort((x, y) => x.start - y.start);
+  };
+  const slotsFor = (v, dayI, sv = svcDe(v)) => {
     const di = dayInfo(dayI), now = nowM(), out = [];
-    iniciosDe(v, di.dow).forEach((t) => {
+    if (v.real && v.servicio) return slotsServicio(v, di, dayI, sv, now);
+    const dur = porServicio(v) && sv && sv.min ? sv.min : v.dur;
+    iniciosDe(v, di.dow, dur).forEach((t) => {
       if (dayI === 0 && t < now.min + 30) return;
       const ts = fmt(t);
       let libres;
@@ -321,7 +369,7 @@
         const occ = v.ocup + (t >= 20 * 60 ? 16 : 0) + (di.finde ? 12 : 0);
         libres = v.units.filter((u) => hash(`${v.id}|${di.key}|${ts}|${u}`) % 100 >= occ && !usado(v.id, di.key, ts, u));
       }
-      out.push({ t: ts, start: t, end: fmt(t + v.dur), franja: franjaDe(t), libres, total: v.units.length });
+      out.push({ t: ts, start: t, end: fmt(t + dur), franja: franjaDe(t), libres, total: v.units.length });
     });
     return out;
   };
@@ -334,14 +382,17 @@
   const tamOn = (rubro = S.rubro) => !!S.tam && rubro === "futbol";
   const cabe = (u, rubro = S.rubro) => !tamOn(rubro) || !tamDe(u) || tamDe(u) === S.tam;
   // en la ficha: solo las canchas del tamaño elegido
-  const slotsFicha = (v, d) => (tamOn(v.rubro) ? slotsFor(v, d).map((s) => ({ ...s, libres: s.libres.filter((u) => cabe(u, v.rubro)) })) : slotsFor(v, d));
+  const slotsFicha = (v, d) => {
+    const sv = S.f && S.f.v === v.id ? curSvc() : undefined; // en la ficha, el servicio elegido ahí
+    return tamOn(v.rubro) ? slotsFor(v, d, sv).map((s) => ({ ...s, libres: s.libres.filter((u) => cabe(u, v.rubro)) })) : slotsFor(v, d, sv);
+  };
   // Turnos libres con los filtros del home (franja y, si corresponde, cancha techada o tamaño de la cancha)
   const libresF = (v, d, fr = S.franja) => slotsFor(v, d)
     .map((s) => (techOn() ? { ...s, libres: s.libres.filter(esTech) } : s))
     .map((s) => (tamOn(v.rubro) ? { ...s, libres: s.libres.filter((u) => cabe(u, v.rubro)) } : s))
     .filter((s) => s.libres.length && (!fr || s.franja === fr));
   const matchV = (v) => v.rubro === S.rubro && (!S.zona || v.zona === S.zona) && (!techOn() || v.units.some(esTech)) && (!tamOn() || v.units.some((u) => cabe(u)));
-  const quedan = (s, v) => (s.libres.length === 1 ? `Último${v.rubro === "barberia" ? "" : " lugar"}` : `${s.libres.length} libres`);
+  const quedan = (s, v) => (s.libres.length === 1 ? `Último${porServicio(v) ? "" : " lugar"}` : `${s.libres.length} libres`);
   const franjasDe = (rubro) => {
     const set = new Set();
     VENUES.filter((v) => v.rubro === rubro).forEach((v) => [0, 1, 2, 3, 4, 5, 6].forEach((d) => iniciosDe(v, d).forEach((t) => set.add(franjaDe(t)))));
@@ -368,7 +419,7 @@
     if (page === "ficha") {
       const v = venue(st.v); if (!v) return go("home", {}, true);
       if (v.real) refrescarOcupados(v);
-      const svc0 = v.svcs.find((s) => s.id === S.svc) || v.svcs[0];
+      const svc0 = svcDe(v);
       S.f = { v: v.id, dia: st.dia ?? 0, abierto: st.dia != null, svc: svc0.id, t: st.t || null, unit: "any" };
       if (S.f.t && !slotsFor(v, S.f.dia).some((s) => s.t === S.f.t && s.libres.length)) S.f.t = null;
     }
@@ -630,10 +681,10 @@
   // Las filas de la tabla de precios: por franja (los de verdad), por servicio (barberías de ejemplo) o día, noche y finde
   const preciosHTML = (v) => {
     const sv0 = v.svcs[0];
-    return v.real
+    return v.real && !v.servicio
         ? (sv0.franjas.length ? sv0.franjas : [{ desde: "", precio: 0 }]).map((x) => `<tr><th scope="row">${x.desde ? `${esc(x.desde)} a ${esc(x.hasta)}` : "Turno"}<small>${pideSena(v) ? `seña ${money(senaDe(x.precio, v))}` : "sin seña"}</small></th><td>${money(x.precio)}</td></tr>`).join("")
-        : v.rubro === "barberia"
-        ? v.svcs.map((s) => `<tr><th scope="row">${s.n}<small>${s.min} min</small></th><td>${money(s.p.dia)}</td></tr>`).join("")
+        : porServicio(v)
+        ? v.svcs.map((s) => `<tr><th scope="row">${esc(s.n)}<small>${s.min} min${v.real ? ` · ${pideSena(v) ? `seña ${money(senaDe(s.precio, v))}` : "sin seña"}` : ""}</small></th><td>${money(s.precio != null ? s.precio : s.p.dia)}</td></tr>`).join("")
         : `<tr><th scope="row">Lun a vie · hasta las 20<small>seña ${money(senaDe(sv0.p.dia))}</small></th><td>${money(sv0.p.dia)}</td></tr><tr><th scope="row">Lun a vie · desde las 20<small>seña ${money(senaDe(sv0.p.noche))}</small></th><td>${money(sv0.p.noche)}</td></tr><tr><th scope="row">Sáb y dom<small>seña ${money(senaDe(sv0.p.finde))}</small></th><td>${money(sv0.p.finde)}</td></tr>`;
   };
   function renderFicha() {
@@ -655,7 +706,7 @@
           <div class="blk"><h2>Sobre el lugar</h2><p>${esc(v.desc)} ${v.units.length} ${R.uns}: ${v.units.map(esc).join(", ")}.</p></div>
           ${v.real ? `<div class="blk"><h2>Horarios</h2><table class="ptable"><caption class="sr-only">Horarios</caption><tbody>${horariosDe(v).map(([d, h]) => `<tr${h === "Cerrado" ? ' class="is-cerrado"' : ""}><th scope="row">${d}</th><td>${esc(h)}</td></tr>`).join("")}</tbody></table></div>`
             : `<div class="blk"><h2>Lo que ofrece</h2><ul class="ame">${v.ame.map((k) => `<li>${AMI}${AM[k]}</li>`).join("")}</ul></div>`}
-          <div class="blk"><h2>${v.rubro === "barberia" ? "Servicios y precios" : "Precios por horario"}</h2><table class="ptable"><caption class="sr-only">Precios</caption><tbody>${filas}</tbody></table></div>
+          <div class="blk"><h2>${porServicio(v) ? "Servicios y precios" : "Precios por horario"}</h2><table class="ptable"><caption class="sr-only">Precios</caption><tbody>${filas}</tbody></table></div>
           <div class="blk blk--donde"><h2>Dónde queda</h2>${dondeQueda(v)}<p class="mapnote">${v.real ? (comoLlegar(v) ? "Tocá el mapa para ver cómo llegar." : "La dirección te llega al confirmar el turno.") : "Ubicación aproximada. La dirección exacta te llega al confirmar el turno."}</p></div>
           <div class="blk blk--ancho"><h2>Información adicional</h2><dl class="dl info">
             ${v.real ? "" : `<div>${INFO("clock", "Horarios")}<dd><b>Todos los días</b> · ${horarios(v)}</dd></div>`}
@@ -678,9 +729,9 @@
     if (!sel) f.t = null;
     if (sel && !sel.libres.includes(f.unit)) f.unit = sel.libres[0]; // la primera libre queda elegida, y se ve cuál es
     // Con más de una cancha (o barbero) libre a esa hora, se elige cuál justo debajo del horario elegido (pedido del dueño, 19/11)
-    const qu = v.rubro === "barberia" ? "con quién" : `${R.un.toLowerCase()}`;
-    const eleccion = sel && sel.libres.length > 1 ? `<div class="eleccion" id="f-eleccion"><p class="slots__g">${v.rubro === "barberia" ? "¿Con quién?" : `¿En qué ${qu}?`} · ${sel.t}</p>
-      <div class="slots" role="group" aria-label="Elegí ${v.rubro === "barberia" ? qu : `la ${qu}`} para las ${sel.t}">${sel.libres.map((u) => { const [nom, det] = u.split(" · "); return `<button type="button" class="slot slot--u${f.unit === u ? " is-on" : ""}" data-act="f-unit" data-u="${esc(u)}" aria-pressed="${f.unit === u}"><b>${esc(nom)}</b><small>${det ? esc(cap(det)) : "Libre"}</small></button>`; }).join("")}</div></div>` : "";
+    const qu = porServicio(v) ? "con quién" : `${R.un.toLowerCase()}`;
+    const eleccion = sel && sel.libres.length > 1 ? `<div class="eleccion" id="f-eleccion"><p class="slots__g">${porServicio(v) ? "¿Con quién?" : `¿En qué ${qu}?`} · ${sel.t}</p>
+      <div class="slots" role="group" aria-label="Elegí ${porServicio(v) ? qu : `la ${qu}`} para las ${sel.t}">${sel.libres.map((u) => { const [nom, det] = u.split(" · "); return `<button type="button" class="slot slot--u${f.unit === u ? " is-on" : ""}" data-act="f-unit" data-u="${esc(u)}" aria-pressed="${f.unit === u}"><b>${esc(nom)}</b><small>${det ? esc(cap(det)) : "Libre"}</small></button>`; }).join("")}</div></div>` : "";
     // Un día sin horario en su Mi negocio dice "Cerrado", no "Completo" (pedido del dueño, 28/11); hoy, pasada la última
     // hora, "Sin horarios"
     const cerradoDia = (i) => !iniciosDe(v, dayInfo(i).dow).length;
@@ -959,7 +1010,7 @@
     const v = venue(r.vid);
     if (!v) { S.res = null; guardar(); return sinTurno(root); } // el lugar ya no está en la página
     const R = RUBROS[v.rubro], svc = v.svcs.find((s) => s.id === r.svc) || v.svcs[0];
-    const quien = v.rubro === "barberia" ? `Con ${esc(r.unit)}` : esc(r.unit);
+    const quien = porServicio(v) ? `Con ${esc(r.unit)}` : esc(r.unit);
     const sin = sinSena(r); // el lugar no pide seña: se confirma sin pagar nada
     root.innerHTML = `
       <a class="back" href="#" data-act="back"><svg class="icon"><use href="#i-back"/></svg>Volver</a>
@@ -975,7 +1026,7 @@
             <p class="chk__when"><span>${keyLabel(r.key)} ·</span> <span>${r.t}–${r.end}</span></p>
             <ul class="chk__facts">
               <li><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${v.rubro === "barberia" ? esc(svc.n) + " · " : ""}${svc.min} min</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${porServicio(v) ? esc(svc.n) + " · " : ""}${svc.min} min</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>${quien}</li>
             </ul>
             <button type="button" class="link" data-act="cambiar">Cambiar horario</button>
@@ -994,7 +1045,7 @@
           <div class="panel chk__mapa"><h2>Dónde queda</h2>${dondeQueda(v)}<p class="mapnote">Los datos del turno te llegan por mail al confirmar.</p></div></aside>
         <div class="pasos"><h2>Cómo sigue</h2><ol>
           <li><span class="pasos__n">1</span>${sin ? "<b>Confirmás el turno</b><span>Sin seña: no pagás nada ahora. Queda confirmado en el momento.</span>" : `<b>Pagás la seña</b><span>${money(r.sena)} con Mercado Pago. El turno queda confirmado en el momento.</span>`}</li>
-          <li><span class="pasos__n">2</span><b>Te llega por mail</b><span>La confirmación con el día, la hora, ${v.rubro === "barberia" ? "con quién" : "la cancha"} y el código del turno. También queda en Mis turnos.</span></li>
+          <li><span class="pasos__n">2</span><b>Te llega por mail</b><span>La confirmación con el día, la hora, ${porServicio(v) ? "con quién" : "la cancha"} y el código del turno. También queda en Mis turnos.</span></li>
           <li><span class="pasos__n">3</span><b>${sin ? "Pagás en el lugar" : "El resto, en el lugar"}</b><span>${money(r.precio - r.sena)} el día del turno. Llegá 10 minutos antes.</span></li>
         </ol></div>
       </div>
@@ -1015,7 +1066,7 @@
   function otraVez() {
     const x = S.vencida; if (!x) return;
     const v = venue(x.vid); if (!v) { S.vencida = null; return go("home", {}, true); }
-    const dia = diaDe(x.fa || x.key), s = dia >= 0 && dia < 7 ? slotsFor(v, dia).find((y) => y.t === x.t) : null;
+    const dia = diaDe(x.fa || x.key), s = dia >= 0 && dia < 7 ? slotsFor(v, dia, v.svcs.find((y) => y.id === x.svc)).find((y) => y.t === x.t) : null;
     if (!s || !s.libres.length) { S.vencida = null; toast("Ese horario ya se ocupó: elegí otro"); return go("ficha", { v: v.id, dia: Math.max(0, Math.min(6, dia)) }, true); }
     S.res = { ...x, unit: s.libres.includes(x.unit) ? x.unit : s.libres[0], vence: Date.now() + HOLD }; S.vencida = null;
     guardar(); renderPago(); revelar($("#page-pago")); window.scrollTo(0, 0);
@@ -1217,7 +1268,7 @@
     }
     if (res.turno.estado === "pendiente") return irAMercadoPago(res.turno, ov, v, r); // el negocio cobra la seña de verdad
     ov.innerHTML = `<div class="mpov__in"><div class="okc"><svg class="icon"><use href="#i-check"/></svg></div><h2>¡Turno confirmado!</h2><p>${sin ? "Este lugar no pide seña: lo pagás en el lugar." : v.real ? "Bookea está en prueba: no se cobró la seña." : "Es una demo: no se cobró nada."}</p></div>`;
-    if (v.real) v.ocup.add(`${r.rec}|${r.fa}|${r.min}`); // ya está en su agenda
+    if (v.real) ocupar(v, r); // ya está en su agenda
     await espera(reduce ? 300 : 1200);
     S.turnos = S.turnos.concat(res.turno); S.res = null; S.vencida = null; guardar(); reloj();
     ov.remove(); pagando = false;
@@ -1229,7 +1280,7 @@
   // "mp" arma el cobro con la cuenta del negocio y se va a Mercado Pago; al volver, se pregunta cómo salió (volverDePago).
   // Si no se pudo abrir, el turno sigue esperando en Mis turnos, con "Pagar seña".
   async function irAMercadoPago(t, ov, v, r) {
-    if (v.real) v.ocup.add(`${r.rec}|${r.fa}|${r.min}`); // ya está en su agenda
+    if (v.real) ocupar(v, r); // ya está en su agenda
     S.turnos = S.turnos.filter((x) => x.id !== t.id).concat(t); S.res = null; S.vencida = null; guardar(); reloj();
     const c = await CU.cobrar(t.id);
     if (c.ok && c.url) { store.set("pagando", { id: t.id, desde: Date.now() }); location.assign(c.url); return; }
@@ -1304,7 +1355,7 @@
         <div class="tcard__money"><span>Seña a pagar <b>${money(it.sena)}</b></span><span>En el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
       const txt = encodeURIComponent(`Turno en ${v.name}: ${keyLabel(it.key)} ${it.t} hs (${it.unit}). Código ${it.code}.`);
       return `<article class="tcard${st.nuevos && st.nuevos.includes(it.id) ? " is-new" : ""}"><div class="tcard__h"><span class="code">${it.code}</span><span class="status"${pasado ? ' style="color:var(--ink-500);background:var(--ink-100)"' : ""}>${pasado ? "Finalizado" : "Confirmado"}</span></div>
-        <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n}${v.rubro === "barberia" ? " · " + svc.n : ""} · ${esc(it.unit)} · ${ZONAS[v.zona]}</p></div>
+        <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n}${porServicio(v) ? " · " + esc(svc.n) : ""} · ${esc(it.unit)} · ${ZONAS[v.zona]}</p></div>
         <div class="tcard__act"><a class="btn btn--line btn--s" href="https://wa.me/?text=${txt}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-wa"/></svg>Compartir</a>${pasado ? "" : `<button type="button" class="btn btn--cancelar btn--s" data-act="cancel" data-id="${it.id}">Cancelar turno</button>`}</div></div>
         <div class="tcard__money">${sinSena(it) ? "<span>Sin seña</span>" : `<span>Seña pagada <b>${money(it.sena)}</b></span>`}<span>A pagar en el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
     }).join("") + `</div>${cuenta}</div>` + mas;

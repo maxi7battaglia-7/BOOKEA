@@ -1435,4 +1435,217 @@ begin
 end $$;
 create or replace function public.bookea_comision_pct() returns numeric language sql immutable as $$ select 0::numeric $$;
 
+
+-- =============== Servicios y agenda propia de cada profesional (pedido del dueño, 1/12) ===============
+-- Barbería Fran: tres servicios con su duración y su precio; Lucho hace solo cortes, Gabi hace todo.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000f1', 'fran@prueba.com', '{"nombre":"Fran","negocio":"Barbería Fran","rubro":"Barbería"}'),
+  ('00000000-0000-0000-0000-0000000000c9', 'cami@prueba.com', '{"nombre":"Cami","celular":"261 333 2222","cliente":true}');
+select set_config('prueba.neg_fran', (select id::text from public.negocios where email_dueno = 'fran@prueba.com'), false) \g /dev/null
+select set_config('prueba.dia_fran', (select (current_date + 3 + case when extract(dow from current_date + 3) = 0 then 1 else 0 end)::text), false) \g /dev/null
+update public.negocios set estado = 'aprobado', ciudad = 'Tunuyán', whatsapp = '2622 55 0000', ajustes = jsonb_build_object(
+  'recursos', jsonb_build_array(jsonb_build_object('id', 'p1', 'nombre', 'Lucho', 'detalle', '', 'servicios', jsonb_build_array('corte')),
+                                jsonb_build_object('id', 'p2', 'nombre', 'Gabi', 'detalle', '', 'servicios', '[]'::jsonb)),
+  'servicios', jsonb_build_array(jsonb_build_object('id', 'corte', 'nombre', 'Corte', 'min', 30, 'precio', 12000),
+                                 jsonb_build_object('id', 'cyb', 'nombre', 'Corte y barba', 'min', 45, 'precio', 16000),
+                                 jsonb_build_object('id', 'barba', 'nombre', 'Barba', 'min', 20, 'precio', 8000)),
+  'duracion', 30,
+  'horario', (select jsonb_agg(jsonb_build_object('abre', '10:00', 'cierra', '20:00', 'cerrado', d = 0) order by d) from generate_series(0, 6) d),
+  'franjas', '[]'::jsonb, 'senaPct', 0, 'cancelarHoras', 6, 'devolverSena', true)
+ where id = current_setting('prueba.neg_fran')::uuid;
+
+-- El dueño invita a Lucho con su agenda propia (p1) y a Mica, que atiende el mostrador y ve todas
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false) \g /dev/null
+set role authenticated;
+do $$
+declare t1 text; t2 text;
+begin
+  t1 := public.crear_invitacion(current_setting('prueba.neg_fran')::uuid, 'lucho@prueba.com', 'Lucho', array['turnos'], 'p1');
+  t2 := public.crear_invitacion(current_setting('prueba.neg_fran')::uuid, 'mica@prueba.com', 'Mica', array['turnos']);
+  perform set_config('prueba.t_lucho', t1, false);
+  perform set_config('prueba.t_mica', t2, false);
+  assert (select recurso from public.invitaciones where email = 'lucho@prueba.com') = 'p1', 'la invitación no guardó la agenda de Lucho';
+  assert (select recurso from public.invitaciones where email = 'mica@prueba.com') = '', 'la invitación sin agenda tiene una';
+  -- turnos del dueño: uno de Gabi (p2) a las 10:00 y un bloqueo de Lucho (p1) a las 18:00
+  insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, servicio, cliente, precio, estado)
+    values (current_setting('prueba.neg_fran')::uuid, 'p2', current_setting('prueba.dia_fran')::date, 600, 45, 'Corte y barba', 'Cliente de Gabi', 16000, 'confirmada'),
+           (current_setting('prueba.neg_fran')::uuid, 'p1', current_setting('prueba.dia_fran')::date, 1080, 60, '', '', 0, 'bloqueo');
+  raise notice 'OK  el dueño invita con agenda propia (un profesional) o sin ella (ve todas)';
+end $$;
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000f2', 'lucho@prueba.com', jsonb_build_object('nombre', 'Lucho', 'invitacion', current_setting('prueba.t_lucho'))),
+  ('00000000-0000-0000-0000-0000000000f3', 'mica@prueba.com', jsonb_build_object('nombre', 'Mica', 'invitacion', current_setting('prueba.t_mica')));
+do $$ begin
+  assert (select recurso from public.miembros where user_id = '00000000-0000-0000-0000-0000000000f2') = 'p1', 'Lucho entró sin su agenda';
+  assert (select recurso from public.miembros where user_id = '00000000-0000-0000-0000-0000000000f3') = '', 'Mica entró con una agenda';
+  raise notice 'OK  con el link, cada uno entra con la agenda que eligió el dueño';
+end $$;
+
+-- Lucho: ve y toca solo su agenda
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int; d date := current_setting('prueba.dia_fran')::date; neg uuid := current_setting('prueba.neg_fran')::uuid;
+begin
+  select count(*) into n from public.reservas;
+  assert n = 1 and (select recurso from public.reservas) = 'p1', 'Lucho ve ' || n || ' turnos (tendría que ver solo el suyo)';
+  raise notice 'OK  un profesional con agenda propia ve solo sus turnos, no los de los demás';
+  insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, servicio, cliente, precio, estado, origen)
+    values (neg, 'p1', d, 660, 30, 'Corte', 'Cliente de Lucho', 12000, 'confirmada', 'telefono');
+  begin
+    insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+      values (neg, 'p2', d, 700, 30, 'Metido', 12000, 'confirmada');
+    raise exception 'FALLA: Lucho cargó un turno en la agenda de Gabi';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.reservas set recurso = 'p2' where recurso = 'p1' and cliente = 'Cliente de Lucho';
+    raise exception 'FALLA: Lucho pasó un turno a la agenda de Gabi';
+  exception when insufficient_privilege then null;
+  end;
+  update public.reservas set estado = 'cancelada' where recurso = 'p2';
+  get diagnostics n = row_count;
+  assert n = 0, 'FALLA: Lucho canceló un turno de Gabi';
+  delete from public.reservas where recurso = 'p2';
+  get diagnostics n = row_count;
+  assert n = 0, 'FALLA: Lucho borró un turno de Gabi';
+  raise notice 'OK  carga turnos en su agenda, pero no en la de otro, ni los pasa, ni toca los de los demás';
+  begin
+    perform public.cambiar_agenda(neg, auth.uid(), '');
+    raise exception 'FALLA: Lucho se sacó su agenda propia para ver todas';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.miembros set recurso = '' where user_id = auth.uid();
+    raise exception 'FALLA: Lucho cambió su agenda tocando la tabla';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK  nadie cambia su propia agenda: lo hace el dueño';
+end $$;
+reset role;
+
+-- Mica (sin agenda propia) ve todas; el dueño también
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', false) \g /dev/null
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.reservas) = 3, 'Mica no ve todas las agendas';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false) \g /dev/null
+set role authenticated;
+do $$
+declare d date := current_setting('prueba.dia_fran')::date; neg uuid := current_setting('prueba.neg_fran')::uuid; r text;
+begin
+  assert (select count(*) from public.reservas) = 3, 'el dueño no ve todas las agendas';
+  raise notice 'OK  el dueño, y quien no tiene agenda propia, ven todas';
+  -- turnos que se pisan: Gabi tiene 10:00 a 10:45; uno a las 10:30 no entra, uno a las 10:45 sí
+  begin
+    insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+      values (neg, 'p2', d, 630, 30, 'Pisa', 12000, 'confirmada');
+    raise exception 'FALLA: entró un turno que se pisa con otro';
+  exception when unique_violation then null;
+  end;
+  insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+    values (neg, 'p2', d, 645, 30, 'Justo después', 12000, 'confirmada');
+  insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+    values (neg, 'p1', d, 630, 30, 'Otra columna', 12000, 'confirmada');
+  -- estirar un turno sobre el siguiente tampoco
+  begin
+    update public.reservas set minutos = 60 where cliente = 'Cliente de Gabi';
+    raise exception 'FALLA: se estiró un turno sobre el siguiente';
+  exception when unique_violation then null;
+  end;
+  -- uno cancelado no ocupa: el horario se puede volver a cargar
+  update public.reservas set estado = 'cancelada' where cliente = 'Justo después';
+  insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+    values (neg, 'p2', d, 645, 20, 'En su lugar', 8000, 'confirmada');
+  -- un turno sin duración dura lo de Mi negocio (30 min)
+  insert into public.reservas (negocio_id, recurso, fecha, hora, cliente, precio, estado)
+    values (neg, 'p2', d, 720, 'Sin duración', 12000, 'confirmada');
+  assert (select minutos from public.reservas where cliente = 'Sin duración') = 30, 'un turno sin duración no tomó la del negocio';
+  -- el panel guarda con upsert: marcar que pagó un turno que ya estaba no revisa nada
+  insert into public.reservas (id, negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+    select id, negocio_id, recurso, fecha, hora, minutos, cliente, precio, 'jugada' from public.reservas where cliente = 'Cliente de Gabi'
+  on conflict (id) do update set estado = excluded.estado;
+  assert (select estado from public.reservas where cliente = 'Cliente de Gabi') = 'jugada', 'el upsert no marcó que pagó';
+  raise notice 'OK  dos turnos de la misma columna no se pisan, aunque duren distinto (cancelado no ocupa; marcar que pagó no revisa)';
+  -- el dueño cambia la agenda de Lucho
+  r := public.cambiar_agenda(neg, '00000000-0000-0000-0000-0000000000f2', ' p2 ');
+  assert r = 'p2' and (select recurso from public.miembros where user_id = '00000000-0000-0000-0000-0000000000f2') = 'p2', 'cambiar_agenda: ' || r;
+  perform public.cambiar_agenda(neg, '00000000-0000-0000-0000-0000000000f2', 'p1');
+  raise notice 'OK  el dueño cambia la agenda de alguien de su equipo';
+end $$;
+reset role;
+-- Un turno viejo que se pisa (de cuando el negocio tenía otra duración) se puede seguir marcando
+alter table public.reservas disable trigger reservas_sin_pisar;
+insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, cliente, precio, estado)
+  values (current_setting('prueba.neg_fran')::uuid, 'p2', current_setting('prueba.dia_fran')::date, 1200, 60, 'Viejo A', 1, 'confirmada'),
+         (current_setting('prueba.neg_fran')::uuid, 'p2', current_setting('prueba.dia_fran')::date, 1230, 60, 'Viejo B', 1, 'confirmada');
+alter table public.reservas enable trigger reservas_sin_pisar;
+update public.reservas set estado = 'jugada', nota = 'pagó' where cliente in ('Viejo A', 'Viejo B');
+delete from public.reservas where cliente in ('Viejo A', 'Viejo B');
+
+-- La página: los servicios, qué hace cada profesional y cuánto dura cada turno ocupado
+set role anon;
+do $$
+declare l jsonb; o jsonb;
+begin
+  l := public.lugares_publicos('barberiafran') -> 0;
+  assert jsonb_array_length(l -> 'servicios') = 3 and l -> 'servicios' -> 1 ->> 'nombre' = 'Corte y barba'
+     and (l -> 'servicios' -> 1 ->> 'min')::int = 45 and (l -> 'servicios' -> 1 ->> 'precio')::int = 16000, 'servicios: ' || (l -> 'servicios')::text;
+  assert l -> 'recursos' -> 0 -> 'servicios' = '["corte"]'::jsonb and l -> 'recursos' -> 1 -> 'servicios' = '[]'::jsonb, 'qué hace cada uno: ' || (l -> 'recursos')::text;
+  o := public.horarios_ocupados('barberiafran');
+  assert o @> jsonb_build_array(jsonb_build_array('p2', current_setting('prueba.dia_fran'), 600, 45)), 'falta cuánto dura cada turno: ' || o::text;
+  assert l::text not like '%Cliente de%', 'la página ve nombres de clientes';
+  raise notice 'OK  la página recibe los servicios (nombre, duración y precio), qué hace cada profesional y cuánto dura cada turno ocupado';
+end $$;
+reset role;
+
+-- Cami reserva por la página: el servicio pone la duración y el precio
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c9', false) \g /dev/null
+set role authenticated;
+do $$
+declare t jsonb; r public.reservas%rowtype; d date := current_setting('prueba.dia_fran')::date; neg text := current_setting('prueba.neg_fran');
+begin
+  t := public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'cyb', 'fecha_agenda', d, 'minuto', 785,
+    'precio', 1, 'servicio', 'Inventado'));
+  assert t ->> 'servicio' = 'Corte y barba' and t ->> 'servicio_id' = 'cyb' and t ->> 'cancha' = 'Gabi' and (t ->> 'precio')::int = 16000
+     and t ->> 'hora' = '13:05:00' and t ->> 'fin' = '13:50:00' and t ->> 'estado' = 'confirmado', 'turno por servicio: ' || t::text;
+  reset role;
+  select * into r from public.reservas where id = (t ->> 'reserva_id')::uuid;
+  assert r.minutos = 45 and r.servicio = 'Corte y barba' and r.precio = 16000 and r.recurso = 'p2' and r.hora = 785, 'en la agenda: ' || to_jsonb(r)::text;
+  set role authenticated;
+  raise notice 'OK  por la página, el servicio pone la duración, el precio y el nombre (en el turno del cliente y en la agenda)';
+  begin
+    perform public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 810));
+    raise exception 'FALLA: se reservó un turno que se pisa con otro';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p1', 'servicio_id', 'barba', 'fecha_agenda', d, 'minuto', 900));
+    raise exception 'FALLA: se reservó con Lucho un servicio que no hace';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'nada', 'fecha_agenda', d, 'minuto', 900));
+    raise exception 'FALLA: se reservó un servicio que no existe';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 1185));
+    raise exception 'FALLA: se reservó un turno que termina después de cerrar';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p2', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 902));
+    raise exception 'FALLA: se reservó a una hora que no es de a 5 minutos';
+  exception when no_data_found then null;
+  end;
+  t := public.reservar_turno(jsonb_build_object('negocio_id', neg, 'recurso', 'p1', 'servicio_id', 'corte', 'fecha_agenda', d, 'minuto', 900));
+  assert t ->> 'cancha' = 'Lucho' and t ->> 'fin' = '15:30:00', 'corte con Lucho: ' || t::text;
+  raise notice 'OK  no se reserva si se pisa, si el profesional no hace ese servicio, si no existe, si termina después de cerrar o fuera de los 5 minutos';
+end $$;
+reset role;
+
 \echo 'Todas las pruebas del esquema pasaron.'

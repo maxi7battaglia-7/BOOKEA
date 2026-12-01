@@ -9,7 +9,8 @@
   "use strict";
   const LIBRERIA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
   const COLS_NEG = ["nombre", "rubro", "ciudad", "direccion", "whatsapp", "slug", "foto", "descripcion", "mapa"];
-  const AJUSTES = ["recursos", "duracion", "horario", "franjas", "senaPct", "cancelarHoras", "devolverSena"];
+  // servicios: en un negocio de servicios, cada uno con su nombre, duración y precio (1/12)
+  const AJUSTES = ["recursos", "duracion", "horario", "franjas", "senaPct", "cancelarHoras", "devolverSena", "servicios"];
   const POR_PAGINA = 1000; // Supabase devuelve como mucho 1000 filas por pedido
   const DIAS_ATRAS = 400; // se traen los turnos del último año y pico, y todos los que vienen
 
@@ -40,15 +41,18 @@
     for (const c of AJUSTES) if (n[c] !== undefined) f.ajustes[c] = n[c];
     return f;
   };
+  // minutos y servicio (1/12): lo que dura cada turno y su servicio. Si la base todavía no tiene esas columnas (falta
+  // correr esquema.sql), no se mandan: el panel sigue guardando como antes.
   const resDeFila = (f) => ({
     id: f.id, recurso: f.recurso, fecha: f.fecha, hora: +f.hora, cliente: f.cliente || "", wa: f.wa || "",
     precio: +f.precio || 0, sena: +f.sena || 0, estado: f.estado, retenida: !!f.retenida, origen: f.origen || "", nota: f.nota || "",
+    minutos: f.minutos == null ? null : +f.minutos, servicio: f.servicio || "",
   });
-  const filaDeRes = (r, negocio_id) => ({
+  const filaDeRes = (r, negocio_id, conMinutos = true) => Object.assign({
     id: r.id, negocio_id, recurso: String(r.recurso), fecha: r.fecha, hora: Math.round(+r.hora), cliente: r.cliente || "", wa: r.wa || "",
     precio: Math.max(0, Math.round(+r.precio || 0)), sena: Math.max(0, Math.round(+r.sena || 0)), estado: r.estado,
     retenida: !!r.retenida, origen: r.origen || "", nota: r.nota || "",
-  });
+  }, conMinutos ? { minutos: r.minutos ? Math.round(+r.minutos) : null, servicio: String(r.servicio || "").slice(0, 60) } : {});
 
   // ---------- Errores, en palabras del panel ----------
   const tipoDeError = (e) => {
@@ -90,7 +94,7 @@
   const enTandas = (lista, n) => { const out = []; for (let i = 0; i < lista.length; i += n) out.push(lista.slice(i, i + n)); return out; };
 
   const crear = ({ supabaseUrl, supabaseAnonKey }) => {
-    let sb = null, cuenta = null, negId = null;
+    let sb = null, cuenta = null, negId = null, conMinutos = true;
     // Lo último que sabemos que quedó guardado en la base, para mandar solo lo que cambió
     let fotoNeg = null;
     const fotoRes = new Map();
@@ -139,16 +143,19 @@
       try { await sb.rpc("vencer_pendientes"); } catch { /* sigue igual */ }
       let reservas;
       try { reservas = await traerReservas(); } catch (e) { return fallo(e); }
+      // ¿La base ya sabe cuánto dura cada turno? (si no, falta correr esquema.sql: se guarda como antes)
+      try { conMinutos = !(await sb.from("reservas").select("minutos").range(0, 0)).error; } catch { conMinutos = false; }
       const negocio = negDeFila(fila);
       // ¿Es del equipo de Bookea? (si la tabla no existe todavía, no lo es)
       const { data: ad } = await sb.from("admins_bookea").select("user_id").eq("user_id", user.id);
       cuenta = {
         id: user.id, email: user.email, nombre: (user.user_metadata && user.user_metadata.nombre) || "",
         rol: ms[0].rol, permisos: Array.isArray(ms[0].permisos) ? ms[0].permisos : [], admin: !!(ad && ad.length),
+        recurso: ms[0].recurso || "", // su agenda propia (un profesional): la base le deja ver solo esa
       };
       fotoNeg = JSON.stringify(filaDeNeg(negocio));
       fotoRes.clear();
-      for (const r of reservas) fotoRes.set(r.id, JSON.stringify(filaDeRes(r, negId)));
+      for (const r of reservas) fotoRes.set(r.id, JSON.stringify(filaDeRes(r, negId, conMinutos)));
       return { ok: true, datos: { cuenta, negocio, reservas } };
     };
 
@@ -206,7 +213,7 @@
           }
           const vivos = new Set(), cambiadas = [], nuevas = [];
           for (const r of reservas) {
-            const f = filaDeRes(r, negId), k = JSON.stringify(f);
+            const f = filaDeRes(r, negId, conMinutos), k = JSON.stringify(f);
             vivos.add(r.id);
             const antes = fotoRes.get(r.id);
             if (antes === k) continue;
@@ -332,23 +339,25 @@
       async equipo() {
         try {
           const [m, i] = await Promise.all([
-            sb.from("miembros").select("user_id, rol, permisos, nombre, email, creado").eq("negocio_id", negId).order("creado", { ascending: true }),
-            sb.from("invitaciones").select("id, email, nombre, permisos, token, creado, vence, usada").eq("negocio_id", negId).order("creado", { ascending: false }),
+            // con * (y no la lista de columnas): si la base todavía no tiene "recurso", sigue andando
+            sb.from("miembros").select("*").eq("negocio_id", negId).order("creado", { ascending: true }),
+            sb.from("invitaciones").select("*").eq("negocio_id", negId).order("creado", { ascending: false }),
           ]);
           if (m.error) return fallo(m.error);
           if (i.error) return fallo(i.error);
           const ahora = Date.now();
           return {
             ok: true,
-            miembros: m.data.map((x) => ({ id: x.user_id, rol: x.rol, permisos: x.permisos || [], nombre: x.nombre || "", email: x.email || "", yo: x.user_id === cuenta.id })),
+            miembros: m.data.map((x) => ({ id: x.user_id, rol: x.rol, permisos: x.permisos || [], nombre: x.nombre || "", email: x.email || "", recurso: x.recurso || "", yo: x.user_id === cuenta.id })),
             invitaciones: i.data.filter((x) => !x.usada && new Date(x.vence).getTime() > ahora)
-              .map((x) => ({ id: x.id, email: x.email, nombre: x.nombre, permisos: x.permisos || [], token: x.token, vence: x.vence })),
+              .map((x) => ({ id: x.id, email: x.email, nombre: x.nombre, permisos: x.permisos || [], recurso: x.recurso || "", token: x.token, vence: x.vence })),
           };
         } catch (e) { return fallo(e); }
       },
-      async invitar({ email, nombre, permisos }) {
+      // recurso: su agenda propia (un profesional); sin ella, se manda como antes (anda también con la base de antes)
+      async invitar({ email, nombre, permisos, recurso }) {
         try {
-          const { data, error } = await sb.rpc("crear_invitacion", { n: negId, correo: email, quien: nombre, puede: permisos });
+          const { data, error } = await sb.rpc("crear_invitacion", Object.assign({ n: negId, correo: email, quien: nombre, puede: permisos }, recurso ? { rec: recurso } : {}));
           if (error) return fallo(error);
           return { ok: true, token: data };
         } catch (e) { return fallo(e); }
@@ -365,6 +374,14 @@
           const { data, error } = await sb.rpc("cambiar_permisos", { n: negId, u: id, puede: permisos });
           if (error) return fallo(error);
           return { ok: true, permisos: data };
+        } catch (e) { return fallo(e); }
+      },
+      async cambiarAgenda(id, recurso) {
+        try {
+          const { data, error } = await sb.rpc("cambiar_agenda", { n: negId, u: id, rec: recurso || "" });
+          if (error) return fallo(error);
+          if (cuenta && id === cuenta.id) cuenta.recurso = data || "";
+          return { ok: true, recurso: data || "" };
         } catch (e) { return fallo(e); }
       },
       async quitarMiembro(id) {

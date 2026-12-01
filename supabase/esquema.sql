@@ -93,6 +93,11 @@ do $$ begin
       check (permisos <@ array['agenda', 'turnos', 'finanzas', 'clientes', 'negocio']::text[]);
   end if;
 end $$;
+-- Agenda propia (pedido del dueño, 1/12: "a un peluquero no le interesa ver si el que está al lado tiene turno"):
+-- en un negocio de servicios, cada profesional es una columna de la agenda (un recurso de Mi negocio). "recurso" ata
+-- la cuenta a la suya: ve y toca solo sus turnos (reservas: ver ve_recurso). Vacío = ve todas las agendas (el
+-- dueño siempre ve todas; en el suyo, "recurso" solo dice cuál es su propia columna).
+alter table public.miembros add column if not exists recurso text not null default '' check (char_length(recurso) <= 40);
 -- Cuentas de antes: se completa el nombre y el email de cada miembro
 update public.miembros m
    set email  = left(lower(coalesce(u.email, '')), 200),
@@ -116,6 +121,8 @@ create table if not exists public.invitaciones (
   usada_por  uuid references auth.users (id) on delete set null
 );
 create index if not exists invitaciones_por_negocio on public.invitaciones (negocio_id);
+-- La agenda (profesional) que va a tener quien se suma con el link (vacío: ve todas)
+alter table public.invitaciones add column if not exists recurso text not null default '' check (char_length(recurso) <= 40);
 
 -- ---------- Reservas ----------
 create table if not exists public.reservas (
@@ -136,6 +143,10 @@ create table if not exists public.reservas (
   actualizado timestamptz not null default now()
 );
 create index if not exists reservas_por_fecha on public.reservas (negocio_id, fecha);
+-- Servicios (1/12): cada turno dura lo que su servicio ("Corte", 30 min; "Corte y barba", 45 min). "minutos" es lo
+-- que dura este turno (si llega vacío, la duración del negocio: ver reserva_sin_pisar) y "servicio", su nombre.
+alter table public.reservas add column if not exists minutos smallint check (minutos between 5 and 720);
+alter table public.reservas add column if not exists servicio text not null default '' check (char_length(servicio) <= 60);
 -- Un horario de una cancha no puede tener dos reservas activas (las canceladas no cuentan).
 -- Si dos personas reservan el mismo turno a la vez, la base acepta una y rechaza la otra.
 create unique index if not exists reservas_un_turno_por_horario
@@ -150,6 +161,46 @@ end $$;
 drop trigger if exists reservas_actualizado on public.reservas;
 create trigger reservas_actualizado before update on public.reservas
   for each row execute function public.marcar_actualizado();
+
+-- Con servicios de distinta duración (1/12), dos turnos de la misma columna (cancha o profesional) no se pueden pisar:
+-- uno de 10:00 a 10:45 no deja cargar otro a las 10:30. Un turno sin "minutos" dura lo que dice Mi negocio.
+-- Se revisa solo cuando un turno ocupa un horario nuevo (al cargarlo, al moverlo o al estirarlo); marcar si pagó o
+-- si no vino no revisa nada, así los turnos de antes (de cuando el negocio tenía otra duración) se siguen pudiendo marcar.
+-- El candado (pg_advisory_xact_lock) hace que dos turnos de la misma columna y día se revisen de a uno.
+create or replace function public.reserva_sin_pisar() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  aj    jsonb;
+  viejo public.reservas%rowtype;
+begin
+  if new.minutos is null then
+    select x.ajustes into aj from public.negocios x where x.id = new.negocio_id;
+    new.minutos := case when coalesce(aj ->> 'duracion', '') ~ '^[0-9]{1,3}$' then greatest(5, least((aj ->> 'duracion')::integer, 720)) else 60 end;
+  end if;
+  if new.estado = 'cancelada' then return new; end if;
+  -- un turno que ya existe (el panel guarda con upsert): lo revisa el paso de "cambio", que sabe cómo estaba antes
+  if tg_op = 'INSERT' then
+    if exists (select 1 from public.reservas r where r.id = new.id) then return new; end if;
+  else
+    viejo := old;
+  end if;
+  -- un cambio que no ocupa más que antes (marcar si pagó, una nota): listo
+  if viejo.id is not null and viejo.estado <> 'cancelada' and viejo.recurso = new.recurso and viejo.fecha = new.fecha
+     and viejo.hora = new.hora and new.minutos <= coalesce(viejo.minutos, new.minutos) then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(new.negocio_id::text || '|' || new.recurso || '|' || new.fecha::text, 0));
+  if exists (select 1 from public.reservas r
+              where r.negocio_id = new.negocio_id and r.recurso = new.recurso and r.fecha = new.fecha and r.id <> new.id
+                and r.estado <> 'cancelada' and r.hora < new.hora + new.minutos and new.hora < r.hora + coalesce(r.minutos, new.minutos)) then
+    raise exception 'Ese horario se pisa con otro turno' using errcode = '23505';
+  end if;
+  return new;
+end $$;
+-- (se llama "reservas_…" para correr después de reserva_web_antes, que deja cancelado un turno que el cliente ya canceló)
+drop trigger if exists reservas_sin_pisar on public.reservas;
+create trigger reservas_sin_pisar before insert or update on public.reservas
+  for each row execute function public.reserva_sin_pisar();
 
 -- ---------- ¿Esta cuenta administra este negocio? ----------
 create or replace function public.es_miembro(n uuid) returns boolean
@@ -203,6 +254,16 @@ language sql stable security definer set search_path = '' as $$
   );
 $$;
 
+-- ¿Esta cuenta ve los turnos de esa columna de la agenda (cancha o profesional)? El dueño, todas; alguien del equipo
+-- sin agenda propia, todas; un profesional con su agenda (miembros.recurso), solo la suya (pedido del dueño, 1/12).
+create or replace function public.ve_recurso(n uuid, rec text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.miembros m
+    where m.negocio_id = n and m.user_id = auth.uid() and (m.rol = 'dueno' or m.recurso = '' or m.recurso = rec)
+  );
+$$;
+
 -- Deja solo permisos que existen, sin repetir. Cargar turnos incluye ver la agenda.
 create or replace function public.limpiar_permisos(p text[]) returns text[]
 language sql immutable set search_path = '' as $$
@@ -214,7 +275,10 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- El dueño invita a alguien: devuelve el token del link. Si ya había una invitación sin usar para ese email, la reemplaza.
-create or replace function public.crear_invitacion(n uuid, correo text, quien text, puede text[]) returns text
+-- "rec": la agenda propia que va a tener (un profesional de un negocio de servicios); vacío = ve todas.
+-- (la de antes, sin "rec", se borra: con las dos, la base no sabría a cuál llamar)
+drop function if exists public.crear_invitacion(uuid, text, text, text[]);
+create or replace function public.crear_invitacion(n uuid, correo text, quien text, puede text[], rec text default '') returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   e text := lower(btrim(coalesce(correo, '')));
@@ -231,8 +295,8 @@ begin
   end if;
   delete from public.invitaciones i where i.negocio_id = n and i.email = e and i.usada is null;
   t := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
-  insert into public.invitaciones (negocio_id, token, email, nombre, permisos)
-    values (n, t, e, left(btrim(coalesce(quien, '')), 80), public.limpiar_permisos(puede));
+  insert into public.invitaciones (negocio_id, token, email, nombre, permisos, recurso)
+    values (n, t, e, left(btrim(coalesce(quien, '')), 80), public.limpiar_permisos(puede), left(btrim(coalesce(rec, '')), 40));
   return t;
 end $$;
 
@@ -264,8 +328,8 @@ begin
     raise exception 'Esa cuenta ya está en un negocio' using errcode = '23505';
   end if;
   select left(btrim(coalesce(raw_user_meta_data ->> 'nombre', '')), 80) into nom from auth.users where id = uid;
-  insert into public.miembros (negocio_id, user_id, rol, permisos, nombre, email)
-    values (i.negocio_id, uid, 'encargado', i.permisos, coalesce(nullif(nom, ''), i.nombre), i.email);
+  insert into public.miembros (negocio_id, user_id, rol, permisos, nombre, email, recurso)
+    values (i.negocio_id, uid, 'encargado', i.permisos, coalesce(nullif(nom, ''), i.nombre), i.email, i.recurso);
   update public.invitaciones set usada = now(), usada_por = uid where id = i.id;
   return i.negocio_id;
 end $$;
@@ -310,6 +374,20 @@ begin
   update public.miembros set permisos = nuevos where negocio_id = n and user_id = u and rol = 'encargado';
   if not found then raise exception 'Esa persona no está en el equipo' using errcode = 'P0002'; end if;
   return nuevos;
+end $$;
+
+-- El dueño elige la agenda propia de alguien de su equipo (o la suya: en el dueño solo dice cuál es su columna).
+-- Vacío = ve todas las agendas.
+create or replace function public.cambiar_agenda(n uuid, u uuid, rec text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare r text := left(btrim(coalesce(rec, '')), 40);
+begin
+  if not public.es_dueno(n) then
+    raise exception 'Solo el dueño del negocio puede cambiar la agenda de alguien' using errcode = '42501';
+  end if;
+  update public.miembros set recurso = r where negocio_id = n and user_id = u;
+  if not found then raise exception 'Esa persona no está en el equipo' using errcode = 'P0002'; end if;
+  return r;
 end $$;
 
 -- El dueño saca a alguien del equipo (la cuenta sigue existiendo, pero ya no entra a este negocio)
@@ -432,13 +510,18 @@ revoke all on function public.revisar_negocio(uuid, boolean) from public, anon;
 grant execute on function public.revisar_negocio(uuid, boolean) to authenticated;
 revoke all on function public.alta_de_cuenta() from public, anon, authenticated;
 revoke all on function public.sincronizar_nombre() from public, anon, authenticated;
+revoke all on function public.reserva_sin_pisar() from public, anon, authenticated;
 revoke all on function public.unir_por_invitacion(uuid, text, text) from public, anon, authenticated;
 revoke all on function public.es_dueno(uuid) from public, anon;
 grant execute on function public.es_dueno(uuid) to authenticated;
 revoke all on function public.tiene_permiso(uuid, text) from public, anon;
 grant execute on function public.tiene_permiso(uuid, text) to authenticated;
-revoke all on function public.crear_invitacion(uuid, text, text, text[]) from public, anon;
-grant execute on function public.crear_invitacion(uuid, text, text, text[]) to authenticated;
+revoke all on function public.crear_invitacion(uuid, text, text, text[], text) from public, anon;
+grant execute on function public.crear_invitacion(uuid, text, text, text[], text) to authenticated;
+revoke all on function public.ve_recurso(uuid, text) from public, anon;
+grant execute on function public.ve_recurso(uuid, text) to authenticated;
+revoke all on function public.cambiar_agenda(uuid, uuid, text) from public, anon;
+grant execute on function public.cambiar_agenda(uuid, uuid, text) to authenticated;
 revoke all on function public.ver_invitacion(text) from public;
 grant execute on function public.ver_invitacion(text) to anon, authenticated;  -- quien abre el link todavía no tiene cuenta
 revoke all on function public.aceptar_invitacion(text) from public, anon;
@@ -466,19 +549,22 @@ drop policy if exists "invitaciones: el dueño ve las suyas" on public.invitacio
 create policy "invitaciones: el dueño ve las suyas" on public.invitaciones
   for select to authenticated using (public.es_dueno(negocio_id));
 
+-- Ver los turnos: cualquiera del equipo. Cargarlos, cambiarlos o borrarlos: el dueño o quien tenga el permiso "turnos".
+-- Un profesional con agenda propia (miembros.recurso), solo los de su columna: no ve ni toca los de los demás, ni
+-- puede pasar un turno a otro (1/12).
 drop policy if exists "reservas: ver las de mis negocios" on public.reservas;
 create policy "reservas: ver las de mis negocios" on public.reservas
-  for select to authenticated using (public.es_miembro_activo(negocio_id));
--- Ver los turnos: cualquiera del equipo. Cargarlos, cambiarlos o borrarlos: el dueño o quien tenga el permiso "turnos".
+  for select to authenticated using (public.es_miembro_activo(negocio_id) and public.ve_recurso(negocio_id, recurso));
 drop policy if exists "reservas: cargar en mis negocios" on public.reservas;
 create policy "reservas: cargar en mis negocios" on public.reservas
-  for insert to authenticated with check (public.tiene_permiso(negocio_id, 'turnos'));
+  for insert to authenticated with check (public.tiene_permiso(negocio_id, 'turnos') and public.ve_recurso(negocio_id, recurso));
 drop policy if exists "reservas: cambiar las de mis negocios" on public.reservas;
 create policy "reservas: cambiar las de mis negocios" on public.reservas
-  for update to authenticated using (public.tiene_permiso(negocio_id, 'turnos')) with check (public.tiene_permiso(negocio_id, 'turnos'));
+  for update to authenticated using (public.tiene_permiso(negocio_id, 'turnos') and public.ve_recurso(negocio_id, recurso))
+  with check (public.tiene_permiso(negocio_id, 'turnos') and public.ve_recurso(negocio_id, recurso));
 drop policy if exists "reservas: borrar las de mis negocios" on public.reservas;
 create policy "reservas: borrar las de mis negocios" on public.reservas
-  for delete to authenticated using (public.tiene_permiso(negocio_id, 'turnos'));
+  for delete to authenticated using (public.tiene_permiso(negocio_id, 'turnos') and public.ve_recurso(negocio_id, recurso));
 
 drop policy if exists "admins: verse a sí mismo" on public.admins_bookea;
 create policy "admins: verse a sí mismo" on public.admins_bookea
@@ -652,6 +738,7 @@ declare
   neg      public.negocios%rowtype;
   aj       jsonb;
   rec      jsonb;
+  sv       jsonb;
   dia      jsonb;
   fa       date;
   m        integer;
@@ -682,22 +769,36 @@ begin
     abre := public.minutos(dia ->> 'abre');
     cierra := public.minutos(dia ->> 'cierra');
     if cierra <= abre then cierra := cierra + 1440; end if;
-    -- la cancha existe, ese día abre, y el turno empieza en uno de sus horarios y termina antes de cerrar
-    if rec is null or m is null or coalesce(dur, 0) < 5 or dia is null or dia ->> 'cerrado' = 'true'
-       or abre is null or cierra is null or m < abre or m + dur > cierra or (m - abre) % dur <> 0 then
+    -- Un negocio de servicios (1/12) tiene su lista: cada servicio con su duración y su precio, y cada profesional
+    -- hace los que tiene tildados (si no tiene ninguno tildado, todos). El turno dura lo que su servicio y puede empezar
+    -- en cualquier momento (de a 5 minutos) mientras no se pise con otro: eso lo revisa reserva_sin_pisar.
+    if jsonb_typeof(aj -> 'servicios') = 'array' and jsonb_array_length(aj -> 'servicios') > 0 then
+      sv := (select s from jsonb_array_elements(aj -> 'servicios') s where s ->> 'id' = t ->> 'servicio_id' limit 1);
+      if sv is null or rec is null
+         or (jsonb_typeof(rec -> 'servicios') = 'array' and jsonb_array_length(rec -> 'servicios') > 0 and not (rec -> 'servicios') ? (sv ->> 'id')) then
+        raise exception 'Ese servicio no está disponible' using errcode = 'P0002';
+      end if;
+      dur := case when coalesce(sv ->> 'min', '') ~ '^[0-9]{1,3}$' then (sv ->> 'min')::integer end;
+    end if;
+    -- la cancha (o el profesional) existe, ese día abre, y el turno empieza en uno de sus horarios y termina antes de cerrar
+    if rec is null or m is null or coalesce(dur, 0) < 5 or dur > 720 or dia is null or dia ->> 'cerrado' = 'true'
+       or abre is null or cierra is null or m < abre or m + dur > cierra
+       or (sv is null and (m - abre) % dur <> 0) or (sv is not null and m % 5 <> 0) then
       raise exception 'Ese horario no está disponible' using errcode = 'P0002';
     end if;
     f        := fa + m / 1440;
     h        := make_time((m % 1440) / 60, m % 60, 0);
     fin      := make_time(((m + dur) % 1440) / 60, (m + dur) % 60, 0);
-    precio   := public.precio_en(aj -> 'franjas', m);
+    precio   := case when sv is null then public.precio_en(aj -> 'franjas', m)
+                     when coalesce(sv ->> 'precio', '') ~ '^[0-9]{1,8}(\.[0-9]+)?$' then round((sv ->> 'precio')::numeric)::integer else 0 end;
     pct      := case when coalesce(aj ->> 'senaPct', '') ~ '^[0-9]{1,3}(\.[0-9]+)?$' then least((aj ->> 'senaPct')::numeric, 100) else 0 end;
     sena     := (round(precio * pct / 10000) * 100)::integer;  -- como el panel: redondeada a $ 100
     horas    := case when coalesce(aj ->> 'cancelarHoras', '') ~ '^[0-9]{1,3}$' then least((aj ->> 'cancelarHoras')::integer, 168) else 0 end;
     devuelve := coalesce(aj ->> 'devolverSena', '') <> 'false';
     cancha   := left(btrim(coalesce(rec ->> 'nombre', '')), 40)
                 || case when btrim(coalesce(rec ->> 'detalle', '')) <> '' then ' · ' || lower(left(btrim(rec ->> 'detalle'), 17)) else '' end;
-    servicio := 'Turno de ' || dur || ' min';
+    servicio := case when sv is null then 'Turno de ' || dur || ' min' else left(btrim(coalesce(sv ->> 'nombre', '')), 60) end;
+    if servicio = '' then servicio := 'Turno de ' || dur || ' min'; end if;
     cobra    := sena > 0 and public.tiene_mercado_pago(neg.id);
     if not cobra then sena := 0; end if;  -- sin Mercado Pago no hay cómo cobrarla: el turno va sin seña
   end if;
@@ -712,8 +813,8 @@ begin
   -- a mano o un bloqueo), la base no deja reservarlo. La seña va en 0 hasta que se acredita el pago (mp_resultado la
   -- pone); si no se cobra (sin seña o sin Mercado Pago), va sin seña y sin nota.
   if neg.id is not null then
-    insert into public.reservas (negocio_id, recurso, fecha, hora, cliente, wa, precio, sena, estado, origen, nota)
-      values (neg.id, rec ->> 'id', fa, m, left(yo.nombre, 80), left(yo.celular, 40), precio, 0, 'confirmada', 'link',
+    insert into public.reservas (negocio_id, recurso, fecha, hora, minutos, servicio, cliente, wa, precio, sena, estado, origen, nota)
+      values (neg.id, rec ->> 'id', fa, m, dur, case when sv is null then '' else servicio end, left(yo.nombre, 80), left(yo.celular, 40), precio, 0, 'confirmada', 'link',
               'Reservó en bookea.ar · código ' || cod
               || case when cobra then ' · Esperando que pague la seña de $ ' || sena || ' con Mercado Pago (hasta las '
                                       || to_char(limite at time zone 'America/Argentina/Mendoza', 'HH24:MI') || '; si no paga, el horario se libera solo).'
@@ -724,7 +825,7 @@ begin
                              fecha, hora, fin, precio, sena, cancelar_horas, devuelve_sena, estado, pago, vence, comision)
     values (auth.uid(), neg.id, rid, cod, coalesce(neg.slug, t ->> 'lugar_id'), coalesce(neg.nombre, btrim(t ->> 'lugar')),
             coalesce(nullif(neg.ciudad, ''), t ->> 'zona', ''), left(coalesce(case when neg.id is not null then neg.rubro end, t ->> 'rubro', ''), 40),
-            case when neg.id is not null then 'turno' else coalesce(t ->> 'servicio_id', '') end, servicio, cancha, f, h, fin,
+            case when sv is not null then left(sv ->> 'id', 40) when neg.id is not null then 'turno' else coalesce(t ->> 'servicio_id', '') end, servicio, cancha, f, h, fin,
             precio, sena, horas, devuelve,
             case when cobra then 'pendiente' else 'confirmado' end, case when cobra then 'pendiente' else '' end,
             case when cobra then limite end, case when cobra then public.comision_de(sena) else 0 end)
@@ -1334,11 +1435,13 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- Los horarios ocupados de su agenda (turnos, también los cargados a mano, y bloqueos), de ayer a 8 días:
--- [cancha, fecha de la agenda, minuto]. Sin nombres.
+-- [cancha, fecha de la agenda, minuto, cuántos minutos dura]. Sin nombres.
 create or replace function public.ocupados_de(n uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_array(r.recurso, r.fecha, r.hora) order by r.fecha, r.hora, r.recurso), '[]'::jsonb)
-  from public.reservas r
+  select coalesce(jsonb_agg(jsonb_build_array(r.recurso, r.fecha, r.hora,
+           coalesce(r.minutos, case when coalesce(x.ajustes ->> 'duracion', '') ~ '^[0-9]{1,3}$' then (x.ajustes ->> 'duracion')::integer else 60 end))
+         order by r.fecha, r.hora, r.recurso), '[]'::jsonb)
+  from public.reservas r join public.negocios x on x.id = r.negocio_id
   where r.negocio_id = n and r.estado <> 'cancelada'
     and not exists (select 1 from public.turnos t where t.reserva_id = r.id and t.estado = 'pendiente' and t.vence < now())
     and r.fecha between public.ahora_mendoza()::date - 1 and public.ahora_mendoza()::date + 8
@@ -1371,9 +1474,19 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'id', x.id, 'slug', x.slug, 'nombre', x.nombre, 'rubro', x.rubro, 'ciudad', x.ciudad, 'direccion', x.direccion,
     'mapa', x.mapa, 'foto', x.foto, 'descripcion', x.descripcion,
+    -- cada cancha o profesional; el profesional, con los servicios que hace (vacío: todos)
     'recursos', (select coalesce(jsonb_agg(jsonb_build_object('id', r ->> 'id', 'nombre', coalesce(r ->> 'nombre', ''),
-                                                              'detalle', coalesce(r ->> 'detalle', '')) order by i), '[]'::jsonb)
+                                                              'detalle', coalesce(r ->> 'detalle', ''),
+                                                              'servicios', (select coalesce(jsonb_agg(s), '[]'::jsonb)
+                                                                              from jsonb_array_elements_text(case when jsonb_typeof(r -> 'servicios') = 'array' then r -> 'servicios' else '[]'::jsonb end) s
+                                                                             where s ~ '^[a-z0-9_-]{1,40}$')) order by i), '[]'::jsonb)
                    from jsonb_array_elements(x.ajustes -> 'recursos') with ordinality as e(r, i)),
+    -- los servicios de un negocio de servicios (1/12): nombre, duración y precio de cada uno (vacío en las canchas)
+    'servicios', (select coalesce(jsonb_agg(jsonb_build_object('id', v ->> 'id', 'nombre', left(btrim(coalesce(v ->> 'nombre', '')), 60),
+                                                               'min', (v ->> 'min')::integer,
+                                                               'precio', case when coalesce(v ->> 'precio', '') ~ '^[0-9]{1,8}(\.[0-9]+)?$' then round((v ->> 'precio')::numeric)::integer else 0 end) order by i), '[]'::jsonb)
+                    from jsonb_array_elements(case when jsonb_typeof(x.ajustes -> 'servicios') = 'array' then x.ajustes -> 'servicios' else '[]'::jsonb end) with ordinality as e(v, i)
+                   where coalesce(v ->> 'id', '') ~ '^[a-z0-9_-]{1,40}$' and coalesce(v ->> 'min', '') ~ '^[0-9]{1,3}$' and (v ->> 'min')::integer between 5 and 720),
     'duracion', (x.ajustes ->> 'duracion')::integer,
     'horario', (select jsonb_agg(jsonb_build_object('abre', coalesce(d ->> 'abre', ''), 'cierra', coalesce(d ->> 'cierra', ''),
                                                     'cerrado', d ->> 'cerrado' = 'true') order by i)

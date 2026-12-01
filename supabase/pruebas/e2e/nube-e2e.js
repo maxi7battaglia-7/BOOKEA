@@ -581,6 +581,82 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     const filaHoy = dowHoy === 0 ? 2 : dowHoy === 6 ? 1 : 0;
     ok(JSON.stringify(hor.map(([d, t]) => [d, t])) === JSON.stringify([['Lunes a viernes', '08:00 a 23:00'], ['Sábado', '09:00 a 20:00'], ['Domingo', 'Cerrado']])
       && hor.filter((x) => x[2]).length === 1 && hor[filaHoy][2], 'la página del negocio: horarios juntos ("Lunes a viernes", "Sábado", "Domingo") con la fila de hoy marcada ' + JSON.stringify(hor));
+    // ---------- Servicios y agenda propia de cada profesional (pedido del dueño, 1/12) ----------
+    const sv = await nueva();
+    await sv.goto(URL_); await sv.waitForSelector('#f-ingresar:not([hidden])');
+    await registrar(sv, { nombre: 'Fran Díaz', negocio: 'Barbería Fran', rubro: 'Barbería', email: 'fran@prueba.com', clave: 'tijeras2026' });
+    await sv.waitForSelector('#f-espera:not([hidden])');
+    await sql(`with x as (update negocios set estado = 'aprobado', ciudad = 'Tunuyán', whatsapp = '2622 55 0000', ajustes = jsonb_build_object(
+        'recursos', jsonb_build_array(jsonb_build_object('id', 'r1', 'nombre', 'Gabi', 'detalle', '', 'servicios', '[]'::jsonb)),
+        'servicios', jsonb_build_array(jsonb_build_object('id', 's1', 'nombre', 'Corte', 'min', 30, 'precio', 12000),
+                                       jsonb_build_object('id', 's2', 'nombre', 'Corte y barba', 'min', 45, 'precio', 16000),
+                                       jsonb_build_object('id', 's3', 'nombre', 'Barba', 'min', 20, 'precio', 8000)),
+        'duracion', 20, 'franjas', '[]'::jsonb, 'senaPct', 0, 'cancelarHoras', 6, 'devolverSena', true,
+        'horario', (select jsonb_agg(jsonb_build_object('abre', '10:00', 'cierra', '20:00', 'cerrado', false)) from generate_series(0, 6)))
+      where email_dueno = 'fran@prueba.com' returning 1) select count(*) from x`);
+    await sv.click('#es-volver'); await sv.waitForSelector('#panel:not([hidden])'); await listo(sv);
+    await sv.click('.menu__i[data-vista="negocio"]'); await sv.waitForSelector('#g-svs');
+    ok(await sv.isVisible('#g-svs') && await sv.isVisible('#g-recs .fila--pro') && !(await sv.isVisible('#g-frs')) && !(await sv.isVisible('#g-dur')),
+      'servicios: Mi negocio de una barbería muestra Servicios y Profesionales (sin precios por horario ni una sola duración)');
+    await sv.click('#g-rec-mas'); await sv.fill('#g-recs .fila--pro:last-child .fila--pro__top input', 'Lucho');
+    await sv.click('#g-recs .fila--pro:last-child .sv-chip input[value="s3"]'); // Lucho no hace barba
+    // se guarda solo (un segundo después del último cambio)
+    let ajF = null;
+    for (let i = 0; i < 20; i++) {
+      await espera(400);
+      ajF = await sql("select to_json(ajustes) from negocios where email_dueno = 'fran@prueba.com'");
+      if ((ajF.recursos || []).some((r) => r.nombre === 'Lucho' && (r.servicios || []).length === 2)) break;
+    }
+    const lucho = (ajF.recursos || []).find((r) => r.nombre === 'Lucho');
+    ok(ajF.servicios.length === 3 && lucho && JSON.stringify(lucho.servicios) === '["s1","s2"]' && JSON.stringify(ajF.recursos[0].servicios) === '[]',
+      `servicios: se guarda el profesional nuevo con los servicios que hace (Lucho: corte y corte y barba) ${lucho ? '' : JSON.stringify(ajF.recursos) + ' ' + (await sv.textContent('#g-msg')) + ' ' + (await sv.textContent('#g-recs-err'))}`);
+    // el dueño suma a Lucho con su propia agenda
+    await sv.click('.menu__i[data-vista="equipo"]'); await sv.waitForSelector('[data-invitar]');
+    await sv.click('[data-invitar]'); await sv.waitForSelector('#f-invitar');
+    await sv.fill('#iv-nombre', 'Lucho Paz'); await sv.fill('#iv-email', 'lucho@prueba.com');
+    ok((await sv.inputValue('#ag-rec')) === lucho.id && await sv.isChecked('input[name="ag"][value="si"]'), 'servicios: al invitar, "Atiende clientes" con la agenda de Lucho (elegida sola por el nombre)');
+    await sv.click('#f-invitar button[type=submit]'); await sv.waitForSelector('#iv-link');
+    const linkL = await sv.inputValue('#iv-link');
+    ok((await sql("select to_json(recurso) from invitaciones where email = 'lucho@prueba.com'")) === lucho.id, 'servicios: la invitación guarda la agenda de Lucho');
+    const manF = await sql("select to_json(((now() at time zone 'America/Argentina/Mendoza')::date + 1)::text)");
+    await sql(`with x as (insert into reservas (negocio_id, recurso, fecha, hora, minutos, servicio, cliente, estado, origen)
+      select id, 'r1', '${manF}', 600, 45, 'Corte y barba', 'Cliente de Gabi', 'confirmada', 'telefono' from negocios where email_dueno = 'fran@prueba.com' returning 1) select count(*) from x`);
+    const lu = await nueva();
+    await lu.goto(linkL); await lu.waitForSelector('#f-unirse:not([hidden]) #u-crear:not([hidden])');
+    await lu.fill('#u-clave', 'navaja2026'); await lu.fill('#u-clave2', 'navaja2026');
+    await lu.click('#u-crear'); await lu.waitForSelector('#panel:not([hidden])'); await listo(lu);
+    ok(/Tu agenda/.test(await lu.textContent('#vista h1')) && (await sql("select to_json(m.recurso) from miembros m join auth.users u on u.id = m.user_id where u.email = 'lucho@prueba.com'")) === lucho.id,
+      'servicios: Lucho entra con su link y ve "Tu agenda" (en la base, atado a su columna)');
+    const verLucho = await lu.evaluate(async () => { const c = window.__clientes[window.__clientes.length - 1]; const { data } = await c.from('reservas').select('*'); return data.map((r) => r.recurso); });
+    await lu.click('[data-mover="1"]'); await lu.waitForSelector('.tl');
+    const colsL = await lu.$$eval('.tl .dia__rec', (l) => l.map((x) => x.textContent));
+    ok(verLucho.every((r) => r === lucho.id) && JSON.stringify(colsL) === '["Lucho"]' && !/Cliente de Gabi/.test(await lu.textContent('#vista')),
+      `servicios: Lucho ve solo su agenda; el turno de Gabi no le llega ni desde la base (${colsL.join()})`);
+    await lu.click('[data-nuevo]'); await lu.waitForSelector('#n-sv');
+    const svsL = await lu.$$eval('#n-sv option', (l) => l.map((o) => o.value));
+    await lu.selectOption('#n-sv', 's1'); await lu.fill('#n-cli', 'Pepe Corte');
+    await lu.click('#f-nuevo button[type=submit]'); await lu.waitForTimeout(1500);
+    const pepe = await sql("select row_to_json(r) from reservas r where cliente = 'Pepe Corte'");
+    ok(JSON.stringify(svsL) === '["s1","s2"]' && pepe && pepe.recurso === lucho.id && pepe.minutos === 30 && pepe.servicio === 'Corte' && pepe.precio === 12000,
+      'servicios: Lucho carga un turno: elige entre sus servicios y queda con su duración y su precio');
+    await entera(lu, `${out}/nb-servicios-lucho.png`);
+    // un cliente reserva por la página: elige el servicio y el horario sale de lo que dura
+    await f4.goto(F + '?lugar=barberiafran'); await frenteListo(f4);
+    await f4.waitForFunction(() => document.querySelector('.page:not([hidden])').dataset.page === 'ficha', null, { timeout: 8000 });
+    ok(/Servicios y precios/.test(await f4.textContent('#ficha-root')) && /Corte y barba/.test(await f4.textContent('#ficha-root')), 'servicios: la ficha muestra los servicios con su precio');
+    await f4.click('.cupo[data-i="1"]'); await f4.waitForSelector('#f-svc'); await f4.selectOption('#f-svc', 's3'); await f4.waitForTimeout(300);
+    ok(await f4.isDisabled('.slot[data-t="10:00"]') && await f4.isEnabled('.slot[data-t="10:45"]'), 'servicios: con Gabi ocupada hasta las 10:45, la barba se ofrece justo a las 10:45');
+    await f4.click('.slot[data-t="10:45"]'); await f4.waitForTimeout(300);
+    ok(/Gabi/.test(await f4.textContent('#ir-pagar')) && /\$\s8\.000/.test(await f4.textContent('#ir-pagar')) && /hasta las 11:05/.test(await f4.textContent('#ir-pagar')),
+      'servicios: solo Gabi hace barba; precio y fin salen del servicio (8.000, hasta las 11:05)');
+    await f4.click('#ir-pagar [data-act="reservar"]'); await f4.waitForSelector('#pago-root .chk__turno');
+    await f4.click('.chk__side [data-act="pay"]'); await f4.waitForSelector('.tcard', { timeout: 10000 });
+    const tB = await sql(`select row_to_json(x) from (select t.servicio, t.cancha, t.hora, t.fin, t.precio, r.minutos, r.servicio as r_servicio from turnos t join reservas r on r.id = t.reserva_id
+      where t.negocio_id = (select id from negocios where email_dueno = 'fran@prueba.com')) x`);
+    ok(tB && tB.servicio === 'Barba' && tB.cancha === 'Gabi' && tB.hora === '10:45:00' && tB.fin === '11:05:00' && tB.precio === 8000 && tB.minutos === 20 && tB.r_servicio === 'Barba',
+      `servicios: el turno queda en la base con su servicio, su duración y su profesional (${JSON.stringify(tB)})`);
+    ok(!sv.errs.filter((x) => !/Failed to load resource/.test(x)).length && !lu.errs.filter((x) => !/Failed to load resource/.test(x)).length,
+      `servicios: sin errores en la consola del panel ${sv.errs.concat(lu.errs).join(' | ')}`);
     for (const [n, p] of [['f1', f1], ['f2', f2], ['f3', f3], ['f4', f4], ['an', an]]) ok(!p.errs.filter((x) => !/Failed to load resource/.test(x)).length, `frente: sin errores en la consola (${n}) ${p.errs.join(' | ')}`);
   } catch (e) {
     console.log('FALLA (excepción)', e.message); process.exitCode = 1;

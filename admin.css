@@ -1349,3 +1349,92 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .cu-yo .chip-p { background: var(--noche-2); color: #fff; box-shadow: none; }
 @media (max-width: 1100px) { .cu { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cu-yo { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .cu { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Servicios (1/12, pedido del dueño): agenda de corrido por profesional, servicios y profesionales ---------- */
+/* Quién: el dueño elige qué agenda mirar (Todos o un profesional) */
+.ag-quien { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-quien button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 6px; border: 1px solid var(--borde); border-radius: 999px;
+  background: var(--caja); color: var(--tx-2); font-size: 14px; font-weight: 600; transition: background-color var(--t-ui) ease, color var(--t-ui) ease, transform var(--t-rapido) var(--ease-out);
+}
+.ag-quien button:first-child { padding-left: 14px; }
+.ag-quien button:active { transform: scale(0.96); }
+.ag-quien button[aria-pressed="true"] { background: var(--tx); border-color: var(--tx); color: #fff; }
+.ag-quien__av { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--v100); color: var(--v-tinta); font-size: 12px; font-weight: 700; }
+.ag-quien button[aria-pressed="true"] .ag-quien__av { background: var(--v); color: var(--tx); }
+@media (hover: hover) and (pointer: fine) { .ag-quien button:not([aria-pressed="true"]):hover { background: var(--v50); color: var(--tx); } }
+.h1-quien { display: inline-block; vertical-align: middle; margin-left: 6px; font-size: 15px; font-weight: 700; letter-spacing: 0; padding: 3px 12px; border-radius: 999px; background: var(--v100); color: var(--v-tinta); }
+
+/* El día de corrido: cada 5 minutos es una fila; cada turno ocupa las filas que dura */
+.tl {
+  --h5: 8px; display: grid; grid-template-columns: 56px repeat(var(--n), minmax(150px, 1fr)); grid-template-rows: auto repeat(var(--filas), var(--h5));
+  column-gap: 6px; overflow-x: auto; padding: 0 2px 6px 0;
+}
+.tl .dia__esq { grid-row: 1; grid-column: 1; }
+.tl .dia__h { grid-row: 1; }
+.tl__hora { grid-column: 1; margin: 0; font-size: 13px; font-weight: 700; color: var(--tx-2); font-variant-numeric: tabular-nums; line-height: 1; translate: 0 -0.5em; }
+.tl__linea { grid-column: 2 / -1; align-self: start; border-top: 1px solid var(--regla); pointer-events: none; }
+.tl__cerrado { border-radius: var(--r-ctl); background: repeating-linear-gradient(135deg, transparent 0 6px, var(--fondo) 6px 12px); margin: 1px 0; } /* taste-skill-ignore: fuera de horario */
+.tl .slot { min-height: 0; margin: 1px 0; padding: 6px 10px; overflow: hidden; z-index: 1; align-content: start; gap: 0; }
+.tl .slot b { font-size: 14px; }
+.tl .slot .slot__t { margin-top: 2px; }
+.tl__h { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--tx-2); margin-right: 6px; }
+.slot--bloqueo .tl__h { color: #c9ced6; }
+.tl .tl__t--1 { padding: 2px 8px; align-content: center; }
+.tl .tl__t--1 .slot__e, .tl .tl__t--1 .slot__t, .tl .tl__t--mini > * { display: none; }
+.tl .tl__t--2 { padding: 4px 9px; align-content: center; }
+.tl .tl__t--2 .slot__e { display: none; }
+.slot--bloqueo.tl__t .slot__e::before { display: none; }
+.tl .tl__t--mini { padding: 0; }
+.tl .tl__l { background: var(--v50); box-shadow: inset 0 0 0 1px var(--v100); } /* taste-skill-ignore: rato libre */
+.tl .tl__l--corto { padding: 2px 8px; align-content: center; }
+.tl .tl__l--corto .slot__t { display: none; }
+.tl__ahora { grid-column: 2 / -1; align-self: start; height: 0; border-top: 2px solid var(--v); z-index: 2; pointer-events: none; position: relative; }
+.tl__ahora em {
+  position: absolute; left: -58px; top: -11px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--tx); background: var(--v);
+  border-radius: 999px; padding: 2px 7px; font-variant-numeric: tabular-nums;
+}
+
+/* La semana por profesional: turnos y tiempo libre */
+.sem--serv th[scope="row"] { font-weight: 700; color: var(--tx); }
+.sem--serv button { display: grid; gap: 0; min-height: 52px; padding: 4px 2px; }
+.sem--serv button b { font-size: 16px; }
+.sem--serv button small { font-size: 11px; font-weight: 600; color: inherit; opacity: 0.8; white-space: nowrap; }
+
+/* Cargar turno con un solo profesional: "Con Nahuel" */
+.nuevo__quien { display: grid; gap: 2px; margin: 0; }
+.nuevo__quien span { font-size: 14px; font-weight: 600; color: var(--tx-2); }
+.nuevo__quien b { min-height: 44px; display: flex; align-items: center; font-size: 16px; }
+
+/* Mi negocio: servicios (nombre, cuánto dura, precio) y profesionales con los servicios que hace */
+.fila--sv { grid-template-columns: minmax(0, 1.5fr) minmax(86px, 0.8fr) minmax(96px, 1fr) 42px; }
+.fila--pro { gap: 8px; padding: 10px; border-radius: var(--r-ctl); background: var(--fondo); }
+.fila--pro__top { display: grid; grid-template-columns: 32px minmax(0, 1fr) 42px; gap: 8px; align-items: center; }
+.fila--pro .quitar { background: var(--caja); }
+.pro-av { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--tx); color: #fff; font-size: 12px; font-weight: 700; }
+.pro-sv { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border-radius: 999px; background: var(--caja); color: var(--tx-3);
+  font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--borde); transition: background-color var(--t-ui) ease, color var(--t-ui) ease; /* taste-skill-ignore: servicio que hace */
+}
+.sv-chip:has(input:checked) { background: var(--v100); color: var(--v-tinta); box-shadow: none; }
+.pa .sv-chip input { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; border: 0; box-shadow: none; accent-color: var(--v-tinta); }
+.sv-chip:has(input:focus-visible) { outline: 3px solid var(--v); outline-offset: 2px; }
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  .ng .fila--sv { grid-template-columns: minmax(0, 1fr) minmax(80px, auto) 38px; }
+  .ng .fila--sv .pre { grid-column: 1 / 3; grid-row: 2; }
+  .ng .fila--pro__top { grid-template-columns: 32px minmax(0, 1fr) 38px; }
+  .tl { --h5: 7px; grid-template-columns: 48px repeat(var(--n), minmax(132px, 1fr)); column-gap: 5px; }
+  .tl__ahora em { left: -50px; }
+}
+/* Así te ven: los servicios con lo que duran y salen */
+.prev__svs { list-style: none; display: grid; gap: 4px; }
+.prev__svs li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--v50); font-size: 14px; font-weight: 600; } /* taste-skill-ignore: servicio, como en el sitio */
+.prev__svs small { color: var(--v-tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prev__svs .prev__mas { background: none; color: var(--tx-2); font-weight: 500; padding-top: 2px; }
+
+/* Equipo: su agenda */
+.chip-p--ag { display: inline-flex; align-items: center; gap: 5px; background: var(--tx); color: #fff; box-shadow: none; }
+.chip-p--ag .ico { width: 13px; height: 13px; }
+.ag-elige .ag-cual { margin: 0 0 4px 46px; }
+.ag-elige .ag-cual[hidden] { display: none; }

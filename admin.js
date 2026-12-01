@@ -91,6 +91,26 @@
   const unidad = (neg) => (/p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha"
     : /barber|peluq|est[eé]tic|u[ñn]as|belleza|spa\b|masaj|consultorio|m[eé]dic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|pod[oó]log|veterin/i.test(neg.rubro) ? "Profesional" : "Lugar");
   const cadaUno = (U) => (U === "Cancha" ? "cada una" : "cada uno");
+  // Negocio de servicios (barbería, peluquería, estética…; pedido del dueño, 1/12): tiene su lista de servicios, cada uno
+  // con su duración y su precio, cada profesional hace los que tiene tildados y cada turno dura lo que su servicio.
+  // Las canchas siguen igual: todos los turnos duran lo mismo y el precio va por horario.
+  const esServicio = (neg) => unidad(neg) === "Profesional";
+  const SERVICIOS_DE = (rubro) => (/barber/i.test(rubro) ? [["Corte", 30, 12000], ["Corte y barba", 45, 16000], ["Barba", 20, 8000]]
+    : /peluq/i.test(rubro) ? [["Corte", 45, 15000], ["Color", 90, 30000], ["Peinado", 30, 10000]]
+    : /u[ñn]as/i.test(rubro) ? [["Esmaltado semipermanente", 60, 12000], ["Kapping", 90, 18000]]
+    : [["Turno", 30, 10000]]).map(([nombre, min, precio], i) => ({ id: `s${i + 1}`, nombre, min, precio }));
+  // ¿Ese profesional hace ese servicio? Sin ninguno tildado, todos (igual que la base)
+  const hace = (rec, sid) => !(rec && Array.isArray(rec.servicios) && rec.servicios.length) || rec.servicios.includes(sid);
+  const servDe = (neg, sid) => (neg.servicios || []).find((x) => x.id === sid);
+  // De qué hora a qué hora abre ese día (en minutos; si cierra pasada la medianoche, más de 1440), o null si cierra
+  const abiertoDe = (neg, iso) => {
+    const h = horarioDe(neg, iso);
+    if (!h || h.cerrado) return null;
+    const a = aMin(h.abre); let c = aMin(h.cierra); if (c <= a) c += 1440;
+    return [a, c];
+  };
+  // "2 h 30 min", "45 min"
+  const tiempo = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 
   // ---------- Datos de ejemplo ----------
   const azar = (semilla) => () => { semilla |= 0; semilla = (semilla + 0x6d2b79f5) | 0; let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -148,6 +168,64 @@
     return out;
   };
 
+  // Una barbería de ejemplo (modo de prueba, 1/12): tres profesionales, cada uno con los servicios que hace, y turnos de
+  // distinta duración. Ruiz es el dueño (barberia@example.com) y Nahuel tiene su propia agenda (nahuel@example.com).
+  const negocioDemoServ = () => ({
+    id: "n2", nombre: "Barbería Don Ruiz", rubro: "Barbería", ciudad: "Tunuyán", direccion: "Belgrano 820",
+    whatsapp: "2622 41 7788", slug: "donruiz", foto: "", mapa: "",
+    descripcion: "Barbería clásica con tres sillones. Corte, barba y color, con turno y sin esperar.",
+    servicios: [{ id: "s1", nombre: "Corte", min: 30, precio: 12000 }, { id: "s2", nombre: "Corte y barba", min: 45, precio: 16000 },
+      { id: "s3", nombre: "Barba", min: 20, precio: 8000 }, { id: "s4", nombre: "Color", min: 60, precio: 22000 }],
+    recursos: [{ id: "p1", nombre: "Ruiz", detalle: "", servicios: [] }, { id: "p2", nombre: "Nahuel", detalle: "", servicios: ["s1", "s2", "s3"] },
+      { id: "p3", nombre: "Fede", detalle: "", servicios: ["s1", "s4"] }],
+    duracion: 20,
+    horario: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ abre: d === 6 ? "09:00" : "10:00", cierra: d === 6 ? "14:00" : "20:00", cerrado: d === 0 })),
+    franjas: [{ desde: "09:00", hasta: "20:00", precio: 12000 }],
+    senaPct: 20, cancelarHoras: 4, devolverSena: true,
+  });
+  const reservasDemoServ = (neg) => {
+    const r = azar(20261201), hoy = ahora(), out = [];
+    let n = 1;
+    for (let d = -35; d <= 12; d++) {
+      const f = sumar(hoy.fecha, d), h = neg.horario[dow(f)];
+      if (h.cerrado) continue;
+      const a = aMin(h.abre), c = aMin(h.cierra);
+      for (const rec of neg.recursos) {
+        const svs = neg.servicios.filter((x) => hace(rec, x.id));
+        let p = 0.62 + (dow(f) >= 5 ? 0.15 : 0);
+        if (d > 2) p *= Math.max(0.25, 0.85 - (d - 2) * 0.06);
+        for (let t = a; t < c;) {
+          const x = svs[Math.floor(r() * svs.length)];
+          if (t + x.min > c) break;
+          if (r() > p) { t += r() < 0.5 ? 15 : 30; continue; }
+          const cli = CLIENTES[Math.floor(r() * CLIENTES.length)], origen = r() < 0.7 ? "link" : "telefono";
+          const sena = origen === "telefono" && r() < 0.6 ? 0 : senaDe(neg, x.precio);
+          const pasado = f < hoy.fecha || (f === hoy.fecha && t + x.min <= hoy.min);
+          let estado = "confirmada";
+          if (pasado && f !== hoy.fecha) { const y = r(); estado = y < 0.88 ? "jugada" : y < 0.95 ? "ausente" : "cancelada"; }
+          if (estado === "ausente" && !sena) estado = "jugada";
+          out.push({ id: "c" + n++, recurso: rec.id, fecha: f, hora: t, minutos: x.min, servicio: x.nombre, cliente: cli.nombre, wa: cli.wa, precio: x.precio, sena, estado, retenida: false, origen, nota: "" });
+          t += x.min;
+        }
+      }
+      // el almuerzo de Fede, bloqueado
+      if (dow(f) >= 1 && dow(f) <= 5) {
+        for (let k = out.length - 1; k >= 0; k--) if (out[k].fecha === f && out[k].recurso === "p3" && out[k].hora < 840 && out[k].hora + out[k].minutos > 780) out.splice(k, 1);
+        out.push({ id: "c" + n++, recurso: "p3", fecha: f, hora: 780, minutos: 60, servicio: "", cliente: "", wa: "", precio: 0, sena: 0, estado: "bloqueo", retenida: false, origen: "", nota: "Almuerzo" });
+      }
+    }
+    return out;
+  };
+  // La barbería y sus dos cuentas, si este navegador todavía no las tiene
+  const sumarBarberia = async () => {
+    if (DB.negocios.n2) return false;
+    const neg = negocioDemoServ(), sal = nuevaSal(), hash = await hashear("bookea2026", sal);
+    DB.negocios.n2 = neg; DB.reservas.n2 = reservasDemoServ(neg);
+    if (!DB.cuentas.some((c) => c.email === "barberia@example.com")) DB.cuentas.push({ email: "barberia@example.com", nombre: "Ruiz", negocio: "n2", rol: "dueno", permisos: [], recurso: "p1", sal, hash });
+    if (!DB.cuentas.some((c) => c.email === "nahuel@example.com")) DB.cuentas.push({ email: "nahuel@example.com", nombre: "Nahuel", negocio: "n2", rol: "encargado", permisos: ["agenda", "clientes", "turnos"], recurso: "p2", sal, hash });
+    return true;
+  };
+
   // ---------- Contraseñas ----------
   const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const nuevaSal = () => hex(crypto.getRandomValues(new Uint8Array(12)));
@@ -172,10 +250,13 @@
         negocios: { n1: neg }, reservas: { n1: reservasDemo(neg) }, sig: 100000,
       };
       guardar();
-    } else if (!DB.demoTocado && DB.negocios.n1 && diasEntre(DB.semilla, hoy) > 1) {
+    } else if (diasEntre(DB.semilla, hoy) > 1) {
       // los datos de ejemplo se corren solos al día de hoy mientras nadie los toque
-      DB.reservas.n1 = reservasDemo(DB.negocios.n1); DB.semilla = hoy; guardar();
+      if (!DB.demoTocado && DB.negocios.n1) DB.reservas.n1 = reservasDemo(DB.negocios.n1);
+      if (!DB.demoTocado2 && DB.negocios.n2 && DB.negocios.n2.slug === "donruiz") DB.reservas.n2 = reservasDemoServ(DB.negocios.n2);
+      DB.semilla = hoy; guardar();
     }
+    if (await sumarBarberia()) guardar();
     // cuentas de antes, creadas con usuario: entran con el usuario o con el email de ejemplo
     for (const c of DB.cuentas) if (!c.email) c.email = c.usuario === "losalamos" ? "demo@example.com" : c.usuario;
     if (completarCuentas(DB)) guardar();
@@ -227,10 +308,13 @@
 
   const almacenLocal = () => {
     let yo = null, sinNegocio = null;
+    // Un profesional con agenda propia recibe solo sus turnos (una copia; al guardar se juntan con los de los demás)
+    const propia = (c) => !!(c && c.recurso && c.rol !== "dueno");
     const datosDe = (c) => {
       if (!c.rol) c.rol = "dueno";
       if (!Array.isArray(c.permisos)) c.permisos = [];
-      return { cuenta: c, negocio: DB.negocios[c.negocio], reservas: DB.reservas[c.negocio] || (DB.reservas[c.negocio] = []) };
+      const todas = DB.reservas[c.negocio] || (DB.reservas[c.negocio] = []);
+      return { cuenta: c, negocio: DB.negocios[c.negocio], reservas: propia(c) ? todas.filter((r) => r.recurso === c.recurso) : todas };
     };
     const invs = () => (DB.invitaciones = DB.invitaciones || []);
     const vigente = (i) => i && !i.usada && i.vence > Date.now() && DB.negocios[i.negocio];
@@ -241,7 +325,7 @@
       if (!vigente(i)) return { ok: false, error: "invitacion-vencida" };
       if (correo(c.email) !== i.email) return { ok: false, error: "invitacion-otro-email" };
       if (c.negocio && DB.negocios[c.negocio]) return { ok: false, error: "ya-en-negocio" };
-      Object.assign(c, { negocio: i.negocio, rol: "encargado", permisos: limpiarPermisos(i.permisos) });
+      Object.assign(c, { negocio: i.negocio, rol: "encargado", permisos: limpiarPermisos(i.permisos), recurso: i.recurso || "" });
       if (!c.nombre) c.nombre = i.nombre;
       i.usada = Date.now();
       guardar();
@@ -267,9 +351,11 @@
         return { ok: true, datos: datosDe(c) };
       },
       async salir() { yo = null; sinNegocio = null; },
-      async guardar(neg) {
+      async guardar(neg, reservas) {
         if (Object.values(DB.negocios).some((o) => o.id !== neg.id && o.slug === neg.slug)) return { ok: false, error: "slug" };
         if (neg.id === "n1") DB.demoTocado = true;
+        if (neg.id === "n2") DB.demoTocado2 = true;
+        if (propia(yo) && reservas) DB.reservas[neg.id] = (DB.reservas[neg.id] || []).filter((r) => r.recurso !== yo.recurso).concat(reservas.filter((r) => r.recurso === yo.recurso));
         guardar();
         return { ok: true };
       },
@@ -296,19 +382,19 @@
           ok: true,
           miembros: DB.cuentas.filter((c) => c.negocio === yo.negocio)
             .sort((a, b) => (a.rol === "dueno" ? -1 : b.rol === "dueno" ? 1 : 0))
-            .map((c) => ({ id: c.email, rol: c.rol || "dueno", permisos: c.permisos || [], nombre: c.nombre || "", email: c.email, yo: c === yo })),
+            .map((c) => ({ id: c.email, rol: c.rol || "dueno", permisos: c.permisos || [], nombre: c.nombre || "", email: c.email, recurso: c.recurso || "", yo: c === yo })),
           invitaciones: invs().filter((i) => i.negocio === yo.negocio && !i.usada && i.vence > ahora_)
-            .map((i) => ({ id: i.id, email: i.email, nombre: i.nombre, permisos: i.permisos, token: i.token, vence: new Date(i.vence).toISOString() })),
+            .map((i) => ({ id: i.id, email: i.email, nombre: i.nombre, permisos: i.permisos, recurso: i.recurso || "", token: i.token, vence: new Date(i.vence).toISOString() })),
         };
       },
-      async invitar({ email, nombre, permisos }) {
+      async invitar({ email, nombre, permisos, recurso }) {
         if (!esDueno()) return { ok: false, error: "permiso" };
         const e = correo(email);
         if (!EMAIL_OK.test(e)) return { ok: false, error: "email-invalido" };
         if (DB.cuentas.some((c) => c.negocio === yo.negocio && c.email === e)) return { ok: false, error: "ya-en-equipo" };
         DB.invitaciones = invs().filter((i) => !(i.negocio === yo.negocio && i.email === e && !i.usada));
         const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-        DB.invitaciones.push({ id: nuevoId(), negocio: yo.negocio, email: e, nombre: String(nombre || "").trim().slice(0, 80), permisos: limpiarPermisos(permisos), token, creado: Date.now(), vence: Date.now() + VENCE_INVITACION, usada: null });
+        DB.invitaciones.push({ id: nuevoId(), negocio: yo.negocio, email: e, nombre: String(nombre || "").trim().slice(0, 80), permisos: limpiarPermisos(permisos), recurso: String(recurso || "").slice(0, 40), token, creado: Date.now(), vence: Date.now() + VENCE_INVITACION, usada: null });
         guardar();
         return { ok: true, token };
       },
@@ -323,6 +409,12 @@
         if (!c) return { ok: false, error: "permiso" };
         c.permisos = limpiarPermisos(permisos); guardar();
         return { ok: true, permisos: c.permisos };
+      },
+      async cambiarAgenda(id, recurso) {
+        const c = esDueno() && DB.cuentas.find((x) => x.email === id && x.negocio === yo.negocio);
+        if (!c) return { ok: false, error: "permiso" };
+        c.recurso = String(recurso || "").slice(0, 40); guardar();
+        return { ok: true, recurso: c.recurso };
       },
       async quitarMiembro(id) {
         const c = esDueno() && DB.cuentas.find((x) => x.email === id && x.negocio === yo.negocio && x.rol === "encargado");
@@ -405,6 +497,12 @@
   // Un negocio recién creado en la base llega sin ajustes: se completan con los de un negocio nuevo
   const completarNegocio = (n) => {
     const base = negocioNuevo(n.id, n.nombre || "Mi negocio", n.rubro || "", n.slug);
+    // un negocio de servicios de antes (sin lista de servicios): un solo servicio con lo que ya tenía, así no cambia nada
+    // de lo que reservan sus clientes hasta que cargue los suyos
+    if (esServicio(n) && Array.isArray(n.recursos) && n.recursos.length && !(Array.isArray(n.servicios) && n.servicios.length)) {
+      const precio = Array.isArray(n.franjas) && n.franjas[0] ? +n.franjas[0].precio || 0 : 0;
+      n.servicios = [{ id: "s1", nombre: "Turno", min: +n.duracion || 30, precio }];
+    }
     for (const k of Object.keys(base)) if (n[k] === undefined || n[k] === null) n[k] = base[k];
     if (!Array.isArray(n.recursos) || !n.recursos.length) n.recursos = base.recursos;
     if (!Array.isArray(n.horario) || n.horario.length !== 7) n.horario = base.horario;
@@ -451,9 +549,9 @@
     for (const k of Object.keys(NEG)) delete NEG[k];
     Object.assign(NEG, completarNegocio(r.datos.negocio));
     RES.splice(0, RES.length, ...r.datos.reservas);
-    const antes = JSON.stringify([YO.rol, YO.permisos]);
-    YO.rol = r.datos.cuenta.rol; YO.permisos = r.datos.cuenta.permisos || [];
-    const cambiaron = antes !== JSON.stringify([YO.rol, YO.permisos]);
+    const antes = JSON.stringify([YO.rol, YO.permisos, YO.recurso || ""]);
+    YO.rol = r.datos.cuenta.rol; YO.permisos = r.datos.cuenta.permisos || []; YO.recurso = r.datos.cuenta.recurso || "";
+    const cambiaron = antes !== JSON.stringify([YO.rol, YO.permisos, YO.recurso]);
     pintarLado(); pintarMenu();
     if (!puedeVer(vistaActual)) { cerrarDlg(); ir(primeraVista()); aviso("Cambiaron tus permisos en este negocio."); return; }
     if (cambiaron && !hayEdicion()) { cerrarDlg(); refrescar(); aviso("Cambiaron tus permisos en este negocio."); return; }
@@ -467,9 +565,10 @@
     if (!YO) return;
     const c = DB.cuentas.find((x) => x.email === YO.email);
     if (!c || !c.negocio || !DB.negocios[c.negocio]) { await salir({ vencida: true }); aviso("Ya no estás en el equipo de este negocio."); return; }
-    const antes = JSON.stringify([YO.rol, YO.permisos]);
-    YO.rol = c.rol; YO.permisos = c.permisos || [];
-    if (antes === JSON.stringify([YO.rol, YO.permisos])) return;
+    const antes = JSON.stringify([YO.rol, YO.permisos, YO.recurso || ""]);
+    YO.rol = c.rol; YO.permisos = c.permisos || []; YO.recurso = c.recurso || "";
+    if (antes === JSON.stringify([YO.rol, YO.permisos, YO.recurso])) return;
+    if (agendaPropia()) { RES.splice(0, RES.length, ...(DB.reservas[c.negocio] || []).filter((r) => r.recurso === YO.recurso)); }
     pintarMenu();
     if (!puedeVer(vistaActual)) ir(primeraVista()); else if (!hayEdicion()) refrescar();
     aviso("Cambiaron tus permisos en este negocio.");
@@ -705,6 +804,8 @@
       senaPct: 30, cancelarHoras: 12, devolverSena: true,
     };
     neg.recursos = [{ id: "r1", nombre: `${unidad(neg)} 1`, detalle: "" }];
+    // servicios: arranca con los de su rubro (los cambia en Mi negocio); el turno más corto es la duración del negocio
+    if (esServicio(neg)) { neg.servicios = SERVICIOS_DE(rubro); neg.duracion = Math.min(...neg.servicios.map((x) => x.min)); neg.recursos[0].servicios = []; }
     return neg;
   };
   $("#f-registro").addEventListener("submit", async (e) => {
@@ -798,18 +899,24 @@
   const cabezaDlg = (k, t) => `<div class="dlg__top"><div><p class="dlg__k">${esc(k)}</p><h2 class="dlg__t" id="dlg-t">${esc(t)}</h2></div><button type="button" class="dlg__x" data-cerrar aria-label="Cerrar">${ico("x")}</button></div>`;
 
   // ---------- Resúmenes ----------
+  // Canchas: cuántos turnos entran. Servicios: cuántos minutos atiende (entre todos los profesionales que se ven).
   const capacidad = (desde, hasta) => {
     let total = 0;
-    for (let f = desde; f <= hasta; f = sumar(f, 1)) total += slotsDe(NEG, f).length * NEG.recursos.length;
+    for (let f = desde; f <= hasta; f = sumar(f, 1)) {
+      if (esServicio(NEG)) { const ab = abiertoDe(NEG, f); total += ab ? (ab[1] - ab[0]) * recsVista().length : 0; }
+      else total += slotsDe(NEG, f).length * recsVista().length;
+    }
     return total;
   };
   const resumen = (desde, hasta) => {
     const lista = RES.filter((r) => r.fecha >= desde && r.fecha <= hasta);
     const turnos = lista.filter((r) => ocupa(r) && esTurno(r));
-    const bloq = lista.filter((r) => r.estado === "bloqueo").length;
+    const serv = esServicio(NEG), cuenta = (l) => (serv ? l.reduce((s, r) => s + durDe(r), 0) : l.length);
+    const bloq = cuenta(lista.filter((r) => r.estado === "bloqueo")), usado = cuenta(turnos);
     const capR = Math.max(0, capacidad(desde, hasta) - bloq), cap = Math.max(1, capR);
     return {
-      lista, turnos: turnos.length, cap: capR, ocupacion: Math.min(1, turnos.length / cap),
+      // cap: lo que queda para atender (turnos en canchas; minutos en servicios), libre: lo que sigue sin ocupar
+      lista, turnos: turnos.length, cap: capR, libre: Math.max(0, capR - usado), ocupacion: Math.min(1, usado / cap),
       cobrado: lista.reduce((s, r) => s + ingreso(r), 0),
       senas: lista.filter((r) => r.sena && (r.estado !== "cancelada" || r.retenida)).reduce((s, r) => s + r.sena, 0),
       porCobrar: lista.filter((r) => r.estado === "confirmada").reduce((s, r) => s + (r.precio - r.sena), 0),
@@ -835,7 +942,7 @@
   let RECIEN = null; // el turno que se acaba de cambiar hace "pop" en la grilla
 
   // ---------- Agenda ----------
-  const AG = { fecha: ahora().fecha, modo: "dia" };
+  const AG = { fecha: ahora().fecha, modo: "dia", rec: "" }; // rec: el profesional que se está mirando ("" = todos)
   let cerrarCalFuera = null; // escucha "tocar afuera" del calendario abierto
   const horasDelDia = (f) => {
     const s = new Set(slotsDe(NEG, f));
@@ -843,13 +950,46 @@
     return [...s].sort((a, b) => a - b);
   };
   const nombreRec = (id) => (NEG.recursos.find((r) => r.id === id) || { nombre: "Sin lugar" }).nombre;
+  // Lo que dura un turno: el suyo (cada servicio dura distinto) o, si no lo tiene (los de antes), lo de Mi negocio
+  const durDe = (r) => +r.minutos || NEG.duracion;
+  const finDe = (r) => r.hora + durDe(r);
+  // Las columnas que ve esta cuenta: un profesional con agenda propia, solo la suya (la base le manda solo esos turnos)
+  const agendaPropia = () => !!(YO && YO.recurso && !esDueno() && NEG.recursos.some((r) => r.id === YO.recurso));
+  const recsVista = () => (agendaPropia() ? NEG.recursos.filter((r) => r.id === YO.recurso) : NEG.recursos);
+  // …y de esas, las que se están mirando en la agenda (el dueño puede elegir un profesional)
+  const recsAgenda = () => { const l = recsVista(); return AG.rec && l.some((r) => r.id === AG.rec) ? l.filter((r) => r.id === AG.rec) : l; };
+  // Con quién es (servicios) o en qué cancha: "Corte · con Lucho"; en la agenda propia, solo el servicio
+  const dondeTxt = (r) => (esServicio(NEG) ? [r.servicio, recsVista().length > 1 ? `con ${nombreRec(r.recurso)}` : ""].filter(Boolean).join(" · ") || nombreRec(r.recurso) : nombreRec(r.recurso));
+  // Los ratos libres de un profesional ese día: [desde, hasta] dentro del horario, sin turnos ni bloqueos
+  const huecosDe = (f, rec, desde = 0) => {
+    const ab = abiertoDe(NEG, f); if (!ab) return [];
+    const ocup = RES.filter((r) => r.fecha === f && r.recurso === rec && ocupa(r)).map((r) => [r.hora, finDe(r)]).sort((x, y) => x[0] - y[0]);
+    const out = []; let t = Math.max(ab[0], desde);
+    for (const [i, fi] of ocup) { if (i > t) out.push([t, Math.min(i, ab[1])]); t = Math.max(t, fi); if (t >= ab[1]) break; }
+    if (t < ab[1]) out.push([t, ab[1]]);
+    return out.filter(([i, fi]) => fi - i >= 5);
+  };
+  const minutosLibres = (f, recs, desde = 0) => recs.reduce((s, rec) => s + huecosDe(f, rec.id, desde).reduce((a, [i, fi]) => a + fi - i, 0), 0);
+  // Cuándo puede empezar un turno de "dur" minutos con ese profesional ese día: cada 15 minutos, y también justo cuando
+  // termina otro turno o justo para terminar cuando empieza el siguiente (así no quedan huecos); sin pisar a nadie.
+  const iniciosLibres = (f, rec, dur, desde = 0) => {
+    const ab = abiertoDe(NEG, f); if (!ab) return [];
+    const [a, c] = ab, ocup = RES.filter((r) => r.fecha === f && r.recurso === rec && ocupa(r)).map((r) => [r.hora, finDe(r)]);
+    const cand = new Set();
+    for (let t = a; t + dur <= c; t += 15) cand.add(t);
+    for (let t = a; t + dur <= c; t += dur) cand.add(t);
+    ocup.forEach(([i, fi]) => { cand.add(fi); cand.add(i - dur); });
+    return [...cand].filter((t) => t >= a && t + dur <= c && t >= desde && t % 5 === 0 && !ocup.some(([i, fi]) => t < fi && i < t + dur)).sort((x, y) => x - y);
+  };
 
   // Un turno con seña o sin seña que ya terminó y todavía no se marcó si pagaron el resto o si faltaron.
-  const terminado = (r, hoy) => r.fecha < hoy.fecha || (r.fecha === hoy.fecha && r.hora + NEG.duracion <= hoy.min);
-  const pendientes = () => { const hoy = ahora(); return RES.filter((r) => r.estado === "confirmada" && terminado(r, hoy)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora); };
+  const terminado = (r, hoy) => r.fecha < hoy.fecha || (r.fecha === hoy.fecha && finDe(r) <= hoy.min);
+  // (con un profesional elegido en la agenda, solo los suyos)
+  const delQueSeMira = (r) => !AG.rec || r.recurso === AG.rec;
+  const pendientes = () => { const hoy = ahora(); return RES.filter((r) => r.estado === "confirmada" && delQueSeMira(r) && terminado(r, hoy)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora); };
   const proximos = () => {
     const hoy = ahora();
-    return RES.filter((r) => r.estado === "confirmada" && (r.fecha > hoy.fecha || (r.fecha === hoy.fecha && r.hora >= hoy.min)))
+    return RES.filter((r) => r.estado === "confirmada" && delQueSeMira(r) && (r.fecha > hoy.fecha || (r.fecha === hoy.fecha && r.hora >= hoy.min)))
       .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora).slice(0, 5);
   };
   const cuandoCorto = (f, hoy) => (f === hoy ? "Hoy" : f === sumar(hoy, 1) ? "Mañana" : f === sumar(hoy, -1) ? "Ayer" : `${DIAS_C[dow(f)]} ${corto(f)}`);
@@ -857,11 +997,12 @@
 
   // La frase debajo del título: lo que más importa de ese día, armada con los datos.
   const fraseAgenda = (f, hoy, R, esDia) => {
+    if (esServicio(NEG)) return fraseServicio(f, hoy, esDia);
     if (!esDia) return `Esta semana tenés <b>${plural(R.turnos, "turno", "turnos")}</b> y <b>${plural(Math.max(0, R.cap - R.turnos), "horario libre", "horarios libres")}</b>.`;
     if (!slotsDe(NEG, f).length) return "Ese día el negocio está cerrado. Podés cambiar el horario en Mi negocio.";
     const del = RES.filter((r) => r.fecha === f && ocupa(r) && esTurno(r)).sort((a, b) => a.hora - b.hora);
     const tomadas = new Set(RES.filter((r) => r.fecha === f && ocupa(r)).map((r) => `${r.recurso}|${r.hora}`));
-    const libresDesde = (m) => slotsDe(NEG, f).filter((t) => t >= m).reduce((n, t) => n + NEG.recursos.filter((rec) => !tomadas.has(`${rec.id}|${t}`)).length, 0);
+    const libresDesde = (m) => slotsDe(NEG, f).filter((t) => t >= m).reduce((n, t) => n + recsVista().filter((rec) => !tomadas.has(`${rec.id}|${t}`)).length, 0);
     if (f === hoy.fecha) {
       const prox = del.find((r) => r.hora >= hoy.min), libres = libresDesde(hoy.min);
       const p1 = prox ? `El próximo turno es a las <b>${aHora(prox.hora)}</b>: ${esc(prox.cliente)} en ${esc(nombreRec(prox.recurso))}.` : "No quedan turnos por hoy.";
@@ -870,19 +1011,38 @@
     if (f < hoy.fecha) return `Ese día hubo <b>${plural(del.length, "turno", "turnos")}</b>.`;
     return `Ese día tenés <b>${plural(del.length, "turno", "turnos")}</b> y <b>${plural(libresDesde(0), "horario libre", "horarios libres")}</b>.`;
   };
+  // Servicios: el tiempo libre en horas y minutos (cada turno dura distinto, no se cuentan "horarios")
+  const fraseServicio = (f, hoy, esDia) => {
+    const recs = recsAgenda(), varios = recs.length > 1;
+    const delDia = (d) => RES.filter((r) => r.fecha === d && ocupa(r) && esTurno(r) && recs.some((x) => x.id === r.recurso));
+    if (!esDia) {
+      const L = lunesDe(f); let turnos = 0, libre = 0;
+      for (let i = 0; i < 7; i++) { const d = sumar(L, i); turnos += delDia(d).length; libre += minutosLibres(d, recs); }
+      return `Esta semana ${varios ? "hay" : "tenés"} <b>${plural(turnos, "turno", "turnos")}</b> y <b>${tiempo(libre)} libres</b>${varios ? " entre todos" : ""}.`;
+    }
+    if (!abiertoDe(NEG, f)) return "Ese día el negocio está cerrado. Podés cambiar el horario en Mi negocio.";
+    const del = delDia(f).sort((a, b) => a.hora - b.hora);
+    if (f === hoy.fecha) {
+      const prox = del.find((r) => r.hora >= hoy.min), libre = minutosLibres(f, recs, hoy.min);
+      const p1 = prox ? `El próximo turno es a las <b>${aHora(prox.hora)}</b>: ${esc(prox.cliente)}${prox.servicio ? `, ${esc(prox.servicio.toLowerCase())}` : ""}${varios ? ` con ${esc(nombreRec(prox.recurso))}` : ""}.` : "No quedan turnos por hoy.";
+      return `${p1} ${libre ? `${varios ? "Quedan" : "Te quedan"} <b>${tiempo(libre)} libres</b> hoy${varios ? " entre todos" : ""}.` : "El resto del día ya está completo."}`;
+    }
+    if (f < hoy.fecha) return `Ese día hubo <b>${plural(del.length, "turno", "turnos")}</b>.`;
+    return `Ese día ${varios ? "hay" : "tenés"} <b>${plural(del.length, "turno", "turnos")}</b> y <b>${tiempo(minutosLibres(f, recs))} libres</b>${varios ? " entre todos" : ""}.`;
+  };
 
   // El riel: lo que hay que hacer (para cerrar) y lo que viene (próximos turnos)
   const htmlRiel = () => {
     const hoy = ahora(), pend = pendientes(), prox = proximos(), edita = puede("turnos");
     const filaPend = (r) => {
       if (!edita) return `<div class="lista__f"><p class="lista__h">${aHora(r.hora)}<small>${cuandoCorto(r.fecha, hoy.fecha)}</small></p>
-        <div class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(nombreRec(r.recurso))} · terminó a las ${aHora(r.hora + NEG.duracion)}</small></div></div>`;
+        <div class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(dondeTxt(r))} · terminó a las ${aHora(finDe(r))}</small></div></div>`;
       return `<div class="lista__f lista__f--acc"><p class="lista__h">${aHora(r.hora)}<small>${cuandoCorto(r.fecha, hoy.fecha)}</small></p>
-        <div class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(nombreRec(r.recurso))} · terminó a las ${aHora(r.hora + NEG.duracion)}</small></div>
+        <div class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(dondeTxt(r))} · terminó a las ${aHora(finDe(r))}</small></div>
         <div class="lista__acc"><button type="button" class="btn btn--ghost btn--sm" data-rapido="jugada" data-id="${r.id}" aria-label="${esc(`${r.cliente} pagó`)}">${ico("check")}Pagó</button><button type="button" class="btn btn--line btn--sm" data-rapido="ausente" data-id="${r.id}" aria-label="${esc(`${r.cliente} no vino`)}">No vino</button></div></div>`;
     };
     const filaProx = (r) => `<button type="button" class="lista__f lista__f--boton" data-res="${r.id}"><span class="lista__h">${aHora(r.hora)}<small>${cuandoCorto(r.fecha, hoy.fecha)}</small></span>
-        <span class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(nombreRec(r.recurso))}</small></span>
+        <span class="lista__q"><b>${esc(r.cliente)}</b><small>${esc(dondeTxt(r))}</small></span>
         <span class="punto ${r.sena ? "punto--v" : "punto--g"}">${r.sena ? "Con seña" : "Sin seña"}</span></button>`;
     // el próximo turno, grande y en noche: cuánto falta, a qué hora, quién y en qué cancha
     const enCuanto = (r) => {
@@ -893,7 +1053,7 @@
     const prox1 = (r) => `<button type="button" class="prox1" data-res="${r.id}">
         <span class="prox1__top"><span>Próximo turno</span><span class="prox1__en">${enCuanto(r)}</span></span>
         <span class="prox1__h">${aHora(r.hora)}</span>
-        <span class="prox1__q"><b>${esc(r.cliente)}</b><small>${esc(nombreRec(r.recurso))} · ${aHora(r.hora)} a ${aHora(r.hora + NEG.duracion)}</small></span>
+        <span class="prox1__q"><b>${esc(r.cliente)}</b><small>${esc(dondeTxt(r))} · ${aHora(r.hora)} a ${aHora(finDe(r))}</small></span>
         <span class="punto ${r.sena ? "punto--v" : "punto--g"}">${r.sena ? "Con seña" : "Sin seña"}</span></button>`;
     const resto = prox.slice(1);
     return `<aside class="riel" aria-label="Para hacer y lo que viene">
@@ -917,9 +1077,14 @@
     const desde = esDia ? f : lunesDe(f), hasta = esDia ? f : sumar(lunesDe(f), 6);
     const R = resumen(desde, hasta);
     const titulo = esDia ? largo(f) + (f === hoy.fecha ? " · hoy" : "") : `Semana del ${corto(desde)} al ${corto(hasta)}`;
+    const serv = esServicio(NEG), propia = agendaPropia();
+    if (AG.rec && !recsVista().some((r) => r.id === AG.rec)) AG.rec = "";
+    // Servicios: el dueño (o quien ve todas) elige a quién mirar; un profesional con agenda propia ve solo la suya
+    const filtro = serv && recsVista().length > 1 ? `<div class="ag-quien" role="group" aria-label="Qué agenda ver">
+        <button type="button" data-ver-rec="" aria-pressed="${!AG.rec}">Todos</button>${recsVista().map((r) => `<button type="button" data-ver-rec="${esc(r.id)}" aria-pressed="${AG.rec === r.id}"><span class="ag-quien__av" aria-hidden="true">${esc(iniciales(r.nombre))}</span>${esc(r.nombre)}</button>`).join("")}</div>` : "";
     $("#vista").innerHTML = `
       <header class="vhead">
-        <div><h1>Agenda</h1><p class="vhead__frase">${fraseAgenda(f, hoy, R, esDia)}</p></div>
+        <div><h1>${propia ? `Tu agenda <span class="h1-quien">${esc(nombreRec(YO.recurso))}</span>` : "Agenda"}</h1><p class="vhead__frase">${fraseAgenda(f, hoy, R, esDia)}</p></div>
         <div class="vhead__acc">${puede("turnos") ? `<button type="button" class="btn btn--naranja" data-nuevo>${ico("mas", "ico-mas")}Cargar turno</button>` : `<p class="solo-ver">${ico("candado")}Podés ver la agenda. Para cargar turnos, pedile permiso al dueño.</p>`}</div>
       </header>
       <div class="barra-f">
@@ -942,8 +1107,9 @@
           <button type="button" data-modo="semana" aria-pressed="${!esDia}">Semana</button>
         </div>
       </div>
+      ${filtro}
       <div class="ag">
-        <section class="card ag__main" aria-labelledby="ag-t"><h2 id="ag-t" class="sr-only">${esDia ? "Turnos por horario" : "Turnos de la semana"}</h2>${esDia ? htmlDia(f, hoy) : htmlSemana(f, hoy)}</section>
+        <section class="card ag__main" aria-labelledby="ag-t"><h2 id="ag-t" class="sr-only">${esDia ? "Turnos por horario" : "Turnos de la semana"}</h2>${esDia ? (serv ? htmlDiaServ(f, hoy) : htmlDia(f, hoy)) : (serv ? htmlSemanaServ(f, hoy) : htmlSemana(f, hoy))}</section>
         ${htmlRiel()}
       </div>`;
     const v = $("#vista");
@@ -955,7 +1121,8 @@
     nuevo && nuevo.addEventListener("click", () => dlgNuevo({ fecha: AG.fecha }));
     $$("[data-res]", v).forEach((b) => b.addEventListener("click", () => dlgTurno(b.dataset.res)));
     $$("[data-libre]", v).forEach((b) => b.addEventListener("click", () => dlgNuevo({ fecha: f, recurso: b.dataset.rec, hora: +b.dataset.hora })));
-    $$("[data-ir-dia]", v).forEach((b) => b.addEventListener("click", () => { AG.fecha = b.dataset.irDia; AG.modo = "dia"; VISTAS.agenda(); }));
+    $$("[data-ir-dia]", v).forEach((b) => b.addEventListener("click", () => { AG.fecha = b.dataset.irDia; AG.modo = "dia"; if (b.dataset.irRec !== undefined) AG.rec = b.dataset.irRec; VISTAS.agenda(); }));
+    $$("[data-ver-rec]", v).forEach((b) => b.addEventListener("click", () => { AG.rec = b.dataset.verRec; VISTAS.agenda(); $(`[data-ver-rec="${AG.rec}"]`).focus(); }));
     $$("[data-rapido]", v).forEach((b) => b.addEventListener("click", () => {
       const r = RES.find((x) => x.id === b.dataset.id); if (!r) return;
       r.estado = b.dataset.rapido; RECIEN = r.id; tocar(); VISTAS.agenda();
@@ -970,7 +1137,12 @@
   // ---------- Calendario desplegable: un mes, cada día con una barrita de qué tan lleno está ----------
   const CAL = { mes: "" };
   const llenoDe = (f) => {
-    const cap = slotsDe(NEG, f).length * NEG.recursos.length;
+    if (esServicio(NEG)) {
+      const ab = abiertoDe(NEG, f), recs = recsAgenda(), cap = ab ? (ab[1] - ab[0]) * recs.length : 0;
+      if (!cap) return -1;
+      return Math.min(1, 1 - minutosLibres(f, recs) / cap);
+    }
+    const cap = slotsDe(NEG, f).length * recsVista().length;
     if (!cap) return -1;
     return Math.min(1, RES.filter((r) => r.fecha === f && ocupa(r)).length / cap);
   };
@@ -1035,13 +1207,14 @@
     const horas = horasDelDia(f);
     if (!horas.length) return `<p class="vacio-p">Este día el negocio está cerrado. Podés cambiar el horario en Mi negocio.</p>`;
     const del = RES.filter((r) => r.fecha === f && ocupa(r));
-    let h = `<div class="dia" style="--n:${NEG.recursos.length}" role="grid" aria-label="Turnos del ${esc(largo(f))}">`;
-    h += `<span class="dia__esq">Horario</span>` + NEG.recursos.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    const recs = recsVista();
+    let h = `<div class="dia" style="--n:${recs.length}" role="grid" aria-label="Turnos del ${esc(largo(f))}">`;
+    h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
     for (const t of horas) {
       const fin = t + NEG.duracion, rangoT = `${aHora(t)} a ${aHora(fin)}`;
       const ahoraAca = f === hoy.fecha && hoy.min >= t && hoy.min < fin;
       h += `<p class="dia__hora${ahoraAca ? " es-ahora" : ""}"><b>${aHora(t)}</b><small>a ${aHora(fin)}</small>${ahoraAca ? `<em>Ahora</em>` : ""}</p>`;
-      for (const rec of NEG.recursos) {
+      for (const rec of recs) {
         const r = del.find((x) => x.recurso === rec.id && x.hora === t);
         const donde = `<span class="slot__c">${esc(rec.nombre)} · </span>${rangoT}`;
         const pop = r && r.id === RECIEN ? " recien" : "";
@@ -1067,11 +1240,88 @@
     return h;
   };
 
+  // Servicios (1/12): una columna por profesional y el día de corrido, cada turno tan alto como dura (cada 5 minutos,
+  // una fila de la grilla). Los ratos libres se tocan para cargar un turno; antes de abrir y después de cerrar, gris.
+  const htmlDiaServ = (f, hoy) => {
+    const recs = recsAgenda(), ab = abiertoDe(NEG, f), edita = puede("turnos");
+    const del = RES.filter((r) => r.fecha === f && ocupa(r) && recs.some((x) => x.id === r.recurso));
+    if (!ab && !del.length) return `<p class="vacio-p">Este día el negocio está cerrado. Podés cambiar el horario en Mi negocio.</p>`;
+    const ini = Math.min(ab ? ab[0] : 1440, ...del.map((r) => r.hora)), fin = Math.max(ab ? ab[1] : 0, ...del.map(finDe));
+    const a = Math.floor(ini / 60) * 60, c = Math.ceil(fin / 60) * 60, fila = (t) => Math.round((Math.min(Math.max(t, a), c) - a) / 5) + 2;
+    const enGrilla = (desde, hasta, col) => `grid-row:${fila(desde)} / ${Math.max(fila(desde) + 1, fila(hasta))};grid-column:${col}`;
+    let h = `<div class="tl" style="--n:${recs.length};--filas:${(c - a) / 5}" role="group" aria-label="Turnos del ${esc(largo(f))}">`;
+    h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small>${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    for (let t = a; t < c; t += 60) h += `<p class="tl__hora" style="grid-row:${fila(t)} / span 12">${aHora(t)}</p><span class="tl__linea" style="grid-row:${fila(t)}" aria-hidden="true"></span>`;
+    recs.forEach((rec, i) => {
+      const col = i + 2;
+      if (!ab) h += `<span class="tl__cerrado" style="${enGrilla(a, c, col)}" aria-hidden="true"></span>`;
+      else {
+        if (ab[0] > a) h += `<span class="tl__cerrado" style="${enGrilla(a, ab[0], col)}" aria-hidden="true"></span>`;
+        if (ab[1] < c) h += `<span class="tl__cerrado" style="${enGrilla(ab[1], c, col)}" aria-hidden="true"></span>`;
+      }
+      for (const r of del.filter((x) => x.recurso === rec.id)) {
+        const dur = durDe(r), rango = `${aHora(r.hora)} a ${aHora(finDe(r))}`, pop = r.id === RECIEN ? " recien" : "";
+        // cuánto texto entra: los muy cortos, solo el color; hasta 25 min, una línea; hasta 35, dos; más, todo
+        const tam = dur <= 10 ? " tl__t--mini" : dur <= 25 ? " tl__t--1" : dur <= 35 ? " tl__t--2" : "";
+        if (r.estado === "bloqueo") {
+          h += `<button type="button" class="slot slot--bloqueo tl__t${tam}${pop}" style="${enGrilla(r.hora, finDe(r), col)}" data-res="${r.id}" aria-label="${esc(`${rec.nombre}, bloqueado de ${rango}`)}"><b>Bloqueado</b><small class="slot__e">${esc(r.nota || "Sin turnos")}</small><small class="slot__t">${rango}</small></button>`;
+          continue;
+        }
+        const cerrar = r.estado === "confirmada" && terminado(r, hoy);
+        const est = cerrar ? "Terminó: marcá si pagó" : etiqueta(r);
+        h += `<button type="button" class="slot slot--${r.estado}${r.estado === "confirmada" && !r.sena ? " sin-sena" : ""}${cerrar ? " slot--cerrar" : ""} tl__t${tam}${pop}" style="${enGrilla(r.hora, finDe(r), col)}" data-res="${r.id}" aria-label="${esc(`${r.cliente}, ${r.servicio ? r.servicio + ", " : ""}con ${rec.nombre} de ${rango}: ${est}`)}">
+          <b><span class="tl__h">${aHora(r.hora)}</span>${esc(r.cliente)}</b><small class="slot__e">${est}</small><small class="slot__t">${rango}${r.servicio ? ` · ${esc(r.servicio)}` : ""}</small></button>`;
+      }
+      // lo libre: desde ahora (hoy) o nada (días que ya pasaron)
+      if (f < hoy.fecha) return;
+      for (let [i0, f0] of huecosDe(f, rec.id, f === hoy.fecha ? Math.ceil(hoy.min / 5) * 5 : 0)) {
+        if (f0 - i0 < 15) continue; // un rato de menos de 15 minutos no se ofrece
+        const rango = `${aHora(i0)} a ${aHora(f0)}`, corto = f0 - i0 < 30 ? " tl__l--corto" : "";
+        h += edita
+          ? `<button type="button" class="slot slot--libre tl__l${corto}" style="${enGrilla(i0, f0, col)}" data-libre data-rec="${esc(rec.id)}" data-hora="${i0}" aria-label="${esc(`Cargar turno con ${rec.nombre}: libre de ${rango}`)}"><b>${ico("mas")}Libre</b><small class="slot__t">${rango} · ${tiempo(f0 - i0)}</small></button>`
+          : `<span class="slot slot--libre slot--ver tl__l${corto}" style="${enGrilla(i0, f0, col)}" aria-label="${esc(`${rec.nombre}: libre de ${rango}`)}"><b>Libre</b><small class="slot__t">${rango}</small></span>`;
+      }
+    });
+    if (f === hoy.fecha && hoy.min >= a && hoy.min < c) h += `<span class="tl__ahora" style="grid-row:${fila(Math.floor(hoy.min / 5) * 5)}" aria-hidden="true"><em>${aHora(hoy.min)}</em></span>`;
+    h += `</div><div class="leyenda" style="margin-top:16px">
+      <span><i style="background:var(--v100)"></i>Con seña</span>
+      <span><i style="background:#fff;box-shadow:inset 0 0 0 1px var(--control)"></i>Sin seña</span>
+      <span><i style="background:#eceeee"></i>Pagado</span>
+      <span><i style="background:var(--n100)"></i>No vino</span>
+      <span><i style="background:var(--tx)"></i>Bloqueado</span>
+      <span><i style="background:var(--v50);box-shadow:inset 0 0 0 1px var(--v100)"></i>${edita ? "Libre: tocalo para cargar un turno" : "Libre"}</span>
+      <span>Cada turno es tan alto como lo que dura.</span></div>`;
+    return h;
+  };
+  // Servicios: la semana, una fila por profesional; cada día, cuántos turnos tiene y cuánto le queda libre
+  const htmlSemanaServ = (f, hoy) => {
+    const L = lunesDe(f), dias = [0, 1, 2, 3, 4, 5, 6].map((i) => sumar(L, i)), recs = recsAgenda(), varios = recsVista().length > 1;
+    if (!dias.some((d) => abiertoDe(NEG, d))) return `<p class="vacio-p">Esta semana el negocio está cerrado.</p>`;
+    let h = `<div class="sem-wrap"><table class="sem sem--serv"><caption class="sr-only">Turnos y tiempo libre de cada uno en la semana</caption><thead><tr><th scope="col"><span class="sr-only">Quién</span></th>`;
+    h += dias.map((d) => `<th scope="col" class="${d === hoy.fecha ? "es-hoy" : ""}">${DIAS_C[dow(d)]}<small>${corto(d)}</small></th>`).join("") + `</tr></thead><tbody>`;
+    for (const rec of recs) {
+      h += `<tr><th scope="row">${esc(rec.nombre)}</th>`;
+      for (const d of dias) {
+        const ab = abiertoDe(NEG, d);
+        if (!ab) { h += `<td><span class="sem-c cerr" aria-label="Cerrado">·</span></td>`; continue; }
+        const n = RES.filter((r) => r.fecha === d && r.recurso === rec.id && ocupa(r) && esTurno(r)).length, libre = minutosLibres(d, [rec]);
+        const lleno = 1 - libre / (ab[1] - ab[0]), cls = lleno < 0.01 ? "" : lleno > 0.99 ? "o3" : lleno >= 0.5 ? "o2" : "o1";
+        h += `<td><button type="button" class="${cls}" data-ir-dia="${d}"${varios ? ` data-ir-rec="${esc(rec.id)}"` : ""} aria-label="${esc(`${rec.nombre}, ${DIAS[dow(d)]} ${corto(d)}: ${plural(n, "turno", "turnos")}, ${libre ? tiempo(libre) + " libres" : "completo"}`)}"><b>${n}</b><small>${libre ? tiempo(libre) : "Completo"}</small></button></td>`;
+      }
+      h += `</tr>`;
+    }
+    h += `</tbody></table></div><div class="leyenda" style="margin-top:12px">
+      <span><i style="background:var(--fondo);box-shadow:inset 0 0 0 1px var(--borde)"></i>Todo libre</span><span><i style="background:var(--v100)"></i>Menos de la mitad</span>
+      <span><i style="background:var(--v200)"></i>La mitad o más</span><span><i style="background:var(--v)"></i>Completo</span>
+      <span>Cada cuadro dice cuántos turnos hay y cuánto tiempo queda libre. Tocalo para ver ese día.</span></div>`;
+    return h;
+  };
+
   const htmlSemana = (f, hoy) => {
     const L = lunesDe(f), dias = [0, 1, 2, 3, 4, 5, 6].map((i) => sumar(L, i));
     const horas = [...new Set(dias.flatMap(horasDelDia))].sort((a, b) => a - b);
     if (!horas.length) return `<p class="vacio-p">Esta semana el negocio está cerrado.</p>`;
-    const total = NEG.recursos.length;
+    const total = recsVista().length;
     let h = `<div class="sem-wrap"><table class="sem"><caption class="sr-only">Lugares ocupados por horario en la semana</caption><thead><tr><th scope="col"><span class="sr-only">Hora</span></th>`;
     h += dias.map((d) => `<th scope="col" class="${d === hoy.fecha ? "es-hoy" : ""}">${DIAS_C[dow(d)]}<small>${corto(d)}</small></th>`).join("") + `</tr></thead><tbody>`;
     for (const t of horas) {
@@ -1102,7 +1352,7 @@
   const horasHasta = (r) => { const a = ahora(); return (diasEntre(a.fecha, r.fecha) * 1440 + r.hora - a.min) / 60; };
   const dlgTurno = (id, paso = "") => {
     const r = RES.find((x) => x.id === id); if (!r) return;
-    const rec = nombreRec(r.recurso), cuando = `${largo(r.fecha)} · ${aHora(r.hora)}`;
+    const rec = nombreRec(r.recurso), cuando = `${largo(r.fecha)} · ${aHora(r.hora)} a ${aHora(finDe(r))}`;
     const edita = puede("turnos");
     if (r.estado === "bloqueo") {
       abrirDlg(`${cabezaDlg(`${rec} · ${cuando}`, "Horario bloqueado")}
@@ -1121,7 +1371,7 @@
       return bindAcc(r);
     }
     const resto = r.precio - r.sena;
-    const msj = `Hola ${r.cliente.split(" ")[0]}, te escribimos de ${NEG.nombre} por tu turno del ${largo(r.fecha).toLowerCase()} a las ${aHora(r.hora)} en ${rec}.`;
+    const msj = `Hola ${r.cliente.split(" ")[0]}, te escribimos de ${NEG.nombre} por tu turno del ${largo(r.fecha).toLowerCase()} a las ${aHora(r.hora)} ${esServicio(NEG) ? "con" : "en"} ${rec}.`;
     const wa = waLink(r, msj);
     let acc = "";
     if (!edita) acc = "";
@@ -1136,12 +1386,12 @@
       <p class="estado estado--${r.estado}"><i aria-hidden="true"></i>${etiqueta(r)}${r.estado === "cancelada" ? (r.retenida ? " · seña retenida" : " · seña devuelta") : ""}</p>
       <dl class="datos">
         <div><dt>WhatsApp</dt><dd>${esc(r.wa || "—")}</dd></div>
-        <div><dt>Turno</dt><dd>${NEG.duracion} min · ${plata(r.precio)}</dd></div>
+        <div><dt>${r.servicio ? "Servicio" : "Turno"}</dt><dd>${r.servicio ? `${esc(r.servicio)} · ` : ""}${tiempo(durDe(r))} · ${plata(r.precio)}</dd></div>
         <div><dt>Seña</dt><dd>${r.sena ? plata(r.sena) : "Sin seña"}</dd></div>
         ${r.estado === "confirmada" ? `<div class="falta"><dt>Falta cobrar</dt><dd>${plata(resto)}</dd></div>` : ""}
         <div><dt>Cómo reservó</dt><dd>${mayus(ORIGEN[r.origen] || "—")}</dd></div>
       </dl>
-      ${edita ? `<div class="field"><label for="d-nota">Nota</label><textarea id="d-nota" rows="2" placeholder="Por ejemplo, traen paletas prestadas">${esc(r.nota)}</textarea></div>`
+      ${edita ? `<div class="field"><label for="d-nota">Nota</label><textarea id="d-nota" rows="2" placeholder="${esServicio(NEG) ? "Por ejemplo, es la primera vez que viene" : "Por ejemplo, traen paletas prestadas"}">${esc(r.nota)}</textarea></div>`
         : r.nota ? `<p class="nota-ver"><b>Nota:</b> ${esc(r.nota)}</p>` : ""}
       <div class="acciones">${acc}${wa ? `<a class="btn btn--ghost" href="${wa}" target="_blank" rel="noopener">${ico("chat")}Escribirle por WhatsApp</a>` : ""}</div>`);
     const nota = $("#d-nota");
@@ -1168,6 +1418,7 @@
   // ---------- Cargar turno o bloqueo ----------
   const dlgNuevo = (pre = {}) => {
     if (!puede("turnos")) return aviso(MENSAJES.permiso);
+    if (esServicio(NEG)) return dlgNuevoServ(pre);
     const hoy = ahora();
     abrirDlg(`${cabezaDlg(NEG.nombre, "Cargar turno")}
       <form class="nuevo" id="f-nuevo" novalidate>
@@ -1176,7 +1427,7 @@
           <button type="button" role="radio" data-tipo="bloqueo" aria-checked="false" aria-pressed="false">Bloquear horario</button>
         </div>
         <div class="field-row">
-          <div class="field"><label for="n-rec">${esc(unidad(NEG))}</label><select id="n-rec">${NEG.recursos.map((r) => `<option value="${r.id}" ${r.id === pre.recurso ? "selected" : ""}>${esc(r.nombre)}</option>`).join("")}</select></div>
+          <div class="field"><label for="n-rec">${esc(unidad(NEG))}</label><select id="n-rec">${recsVista().map((r) => `<option value="${r.id}" ${r.id === pre.recurso ? "selected" : ""}>${esc(r.nombre)}</option>`).join("")}</select></div>
           <div class="field"><label for="n-fecha">Día</label><input id="n-fecha" type="date" min="${hoy.fecha}" value="${pre.fecha && pre.fecha >= hoy.fecha ? pre.fecha : hoy.fecha}" required /></div>
         </div>
         <div class="field"><label for="n-hora">Hora</label><select id="n-hora" required aria-describedby="n-hora-err"></select><p class="field__err" id="n-hora-err" hidden>Elegí un horario libre.</p></div>
@@ -1232,7 +1483,7 @@
       if (!okH || !okC) return;
       const t = +selH.value, rec = selR.value, fecha = inF.value, precio = tipo === "turno" ? precioDe(NEG, t) : 0;
       const base = {
-        recurso: rec, hora: t, cliente: tipo === "turno" ? cli : "", wa: tipo === "turno" ? $("#n-wa").value.trim() : "",
+        recurso: rec, hora: t, minutos: NEG.duracion, servicio: "", cliente: tipo === "turno" ? cli : "", wa: tipo === "turno" ? $("#n-wa").value.trim() : "",
         precio, sena: tipo === "turno" && $("#n-sena").checked ? senaDe(NEG, precio) : 0,
         estado: tipo === "turno" ? "confirmada" : "bloqueo", retenida: false,
         origen: tipo === "turno" ? ($("#n-fijo").checked ? "fijo" : "telefono") : "", nota: $("#n-nota").value.trim(),
@@ -1243,6 +1494,120 @@
         const fi = sumar(fecha, i * 7);
         const choca = RES.some((r) => r.fecha === fi && r.recurso === rec && r.hora === t && ocupa(r));
         if (choca || !slotsDe(NEG, fi).includes(t)) { salteados++; continue; }
+        const id = nuevoId(); RES.push({ id, fecha: fi, ...base }); cargados++;
+        if (fi === fecha) RECIEN = id;
+      }
+      tocar(); cerrarDlg();
+      AG.fecha = fecha; AG.modo = "dia"; if (vistaActual === "agenda") refrescar();
+      aviso(tipo === "bloqueo" ? "Horario bloqueado." : semanas > 1 ? `Turno fijo cargado en ${cargados} semanas${salteados ? ` (${salteados} ya estaban ocupadas)` : ""}.` : `Turno de ${cli} cargado.`);
+    });
+  };
+
+  // Servicios: con quién, qué servicio (que pone la duración y el precio), el día y la hora. Las horas que se ofrecen son
+  // las que entran sin pisar a nadie (iniciosLibres). Un bloqueo va de una hora a otra dentro de un rato libre.
+  const dlgNuevoServ = (pre = {}) => {
+    const hoy = ahora(), recs = recsVista(), svs = NEG.servicios || [];
+    const rec0 = recs.find((r) => r.id === pre.recurso) || recs.find((r) => r.id === AG.rec) || recs[0];
+    if (!rec0) return aviso("Primero cargá a los profesionales en Mi negocio.");
+    abrirDlg(`${cabezaDlg(NEG.nombre, "Cargar turno")}
+      <form class="nuevo" id="f-nuevo" novalidate>
+        <div class="seg" data-seg="tipo" role="radiogroup" aria-label="Qué querés cargar">
+          <button type="button" role="radio" data-tipo="turno" aria-checked="true" aria-pressed="true">Turno</button>
+          <button type="button" role="radio" data-tipo="bloqueo" aria-checked="false" aria-pressed="false">Bloquear horario</button>
+        </div>
+        <div class="field-row">
+          ${recs.length > 1 ? `<div class="field"><label for="n-rec">Con quién</label><select id="n-rec">${recs.map((r) => `<option value="${esc(r.id)}" ${r.id === rec0.id ? "selected" : ""}>${esc(r.nombre)}</option>`).join("")}</select></div>`
+            : `<div class="field"><p class="nuevo__quien"><span>Con</span><b>${esc(rec0.nombre)}</b></p><input type="hidden" id="n-rec" value="${esc(rec0.id)}" /></div>`}
+          <div class="field"><label for="n-fecha">Día</label><input id="n-fecha" type="date" min="${hoy.fecha}" value="${pre.fecha && pre.fecha >= hoy.fecha ? pre.fecha : hoy.fecha}" required /></div>
+        </div>
+        <div class="field solo-turno"><label for="n-sv">Servicio</label><select id="n-sv" aria-describedby="n-sv-err"></select><p class="field__err" id="n-sv-err" hidden>Este profesional todavía no tiene servicios. Tildáselos en Mi negocio.</p></div>
+        <div class="field-row">
+          <div class="field"><label for="n-hora" id="n-hora-l">Hora</label><select id="n-hora" required aria-describedby="n-hora-err"></select><p class="field__err" id="n-hora-err" hidden>Elegí un horario libre.</p></div>
+          <div class="field solo-bloqueo" hidden><label for="n-hasta">Hasta</label><select id="n-hasta"></select></div>
+        </div>
+        <div class="solo-turno">
+          <div class="field-row">
+            <div class="field"><label for="n-cli">Cliente</label><input id="n-cli" autocomplete="off" list="n-clientes" aria-describedby="n-cli-err" /><p class="field__err" id="n-cli-err" hidden>Escribí el nombre.</p></div>
+            <div class="field"><label for="n-wa">WhatsApp</label><input id="n-wa" type="tel" inputmode="tel" autocomplete="off" /></div>
+          </div>
+          <datalist id="n-clientes">${[...new Map(RES.filter((r) => r.cliente).map((r) => [r.cliente, r.wa])).entries()].map(([n]) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
+          <p class="nuevo__precio" id="n-precio"></p>
+          <label class="chk"><input type="checkbox" id="n-sena" /> <span>Ya cobré la seña</span></label>
+          <label class="chk"><input type="checkbox" id="n-fijo" /> <span>Turno fijo: repetir todas las semanas (8 semanas)</span></label>
+        </div>
+        <div class="field"><label for="n-nota" id="n-nota-l">Nota (opcional)</label><input id="n-nota" autocomplete="off" /></div>
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}Guardar</button><button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
+      </form>`);
+    let tipo = "turno";
+    const f = $("#f-nuevo"), selH = $("#n-hora"), selR = $("#n-rec"), inF = $("#n-fecha"), selS = $("#n-sv"), selHasta = $("#n-hasta");
+    const recAhora = () => NEG.recursos.find((r) => r.id === selR.value) || rec0;
+    const svAhora = () => servDe(NEG, selS.value);
+    const desdeHoy = () => (inF.value === hoy.fecha ? Math.ceil(ahora().min / 5) * 5 : 0);
+    const pintarServicios = () => {
+      const antes = selS.value, ls = svs.filter((x) => hace(recAhora(), x.id));
+      selS.innerHTML = ls.map((x) => `<option value="${esc(x.id)}" ${x.id === antes ? "selected" : ""}>${esc(x.nombre)} · ${tiempo(x.min)} · ${plata(x.precio)}</option>`).join("");
+      $("#n-sv-err").hidden = !!ls.length; selS.disabled = !ls.length;
+    };
+    // un bloqueo empieza en un rato libre (cada 15 minutos) y termina a más tardar cuando empieza lo siguiente
+    const ratos = () => huecosDe(inF.value, recAhora().id, desdeHoy());
+    const pintarHoras = () => {
+      const antes = +selH.value || pre.hora;
+      let ls;
+      if (tipo === "turno") { const x = svAhora(); ls = x ? iniciosLibres(inF.value, recAhora().id, x.min, desdeHoy()) : []; }
+      else ls = [...new Set(ratos().flatMap(([i, fi]) => { const o = [i]; for (let t = Math.ceil((i + 1) / 15) * 15; t + 5 <= fi; t += 15) o.push(t); return o; }))];
+      const elegido = ls.includes(antes) ? antes : ls.find((t) => t >= antes);
+      selH.innerHTML = ls.length ? ls.map((t) => `<option value="${t}" ${t === elegido ? "selected" : ""}>${aHora(t)}</option>`).join("") : `<option value="">No hay horarios libres ese día</option>`;
+      pintarHasta(); pintarPrecio();
+    };
+    const pintarHasta = () => {
+      if (tipo !== "bloqueo" || !selH.value) { selHasta.innerHTML = ""; return; }
+      const t = +selH.value, r = ratos().find(([i, fi]) => t >= i && t < fi), tope = r ? r[1] : t + 60, o = [];
+      for (let x = Math.ceil((t + 5) / 15) * 15; x < tope; x += 15) o.push(x);
+      if (!o.includes(tope)) o.push(tope);
+      selHasta.innerHTML = o.map((x) => `<option value="${x}" ${x === tope ? "selected" : ""}>${aHora(x)}</option>`).join("");
+    };
+    const pintarPrecio = () => {
+      const x = svAhora();
+      if (tipo !== "turno" || !selH.value || !x) { $("#n-precio").textContent = ""; return; }
+      $("#n-precio").textContent = `${x.nombre}, ${tiempo(x.min)} (de ${aHora(+selH.value)} a ${aHora(+selH.value + x.min)}): ${plata(x.precio)} · seña ${plata(senaDe(NEG, x.precio))}`;
+      $("#n-sena").nextElementSibling.textContent = `Ya cobré la seña (${plata(senaDe(NEG, x.precio))})`;
+    };
+    selR.addEventListener("change", () => { pintarServicios(); pintarHoras(); });
+    inF.addEventListener("change", pintarHoras); selS.addEventListener("change", pintarHoras); selH.addEventListener("change", () => { pintarHasta(); pintarPrecio(); });
+    $("#n-cli").addEventListener("change", (e) => { const c = RES.find((r) => r.cliente === e.target.value && r.wa); if (c && !$("#n-wa").value) $("#n-wa").value = c.wa; });
+    $$("[data-tipo]", f).forEach((b) => b.addEventListener("click", () => {
+      tipo = b.dataset.tipo;
+      $$("[data-tipo]", f).forEach((x) => { const on = x === b; x.setAttribute("aria-checked", String(on)); x.setAttribute("aria-pressed", String(on)); });
+      $$(".solo-turno", f).forEach((el) => (el.hidden = tipo !== "turno"));
+      $(".solo-bloqueo", f).hidden = tipo !== "bloqueo";
+      $("#n-hora-l").textContent = tipo === "turno" ? "Hora" : "Desde";
+      $("#n-nota-l").textContent = tipo === "turno" ? "Nota (opcional)" : "Motivo (por ejemplo, almuerzo o capacitación)";
+      $("#dlg-t").textContent = tipo === "turno" ? "Cargar turno" : "Bloquear horario";
+      pintarHoras(); animarSegs();
+    }));
+    pintarServicios(); pintarHoras();
+    SEG.tipo = null; animarSegs();
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const x = svAhora(), cli = $("#n-cli").value.trim();
+      const okH = marcar(selH, "n-hora-err", !selH.value);
+      const okS = tipo === "bloqueo" || !!x;
+      const okC = tipo === "bloqueo" || marcar($("#n-cli"), "n-cli-err", !cli);
+      if (!okH || !okS || !okC) return;
+      const t = +selH.value, rec = recAhora().id, fecha = inF.value;
+      const dur = tipo === "turno" ? x.min : Math.max(5, (+selHasta.value || t + 60) - t), precio = tipo === "turno" ? +x.precio || 0 : 0;
+      const base = {
+        recurso: rec, hora: t, minutos: dur, servicio: tipo === "turno" ? x.nombre : "", cliente: tipo === "turno" ? cli : "", wa: tipo === "turno" ? $("#n-wa").value.trim() : "",
+        precio, sena: tipo === "turno" && $("#n-sena").checked ? senaDe(NEG, precio) : 0,
+        estado: tipo === "turno" ? "confirmada" : "bloqueo", retenida: false,
+        origen: tipo === "turno" ? ($("#n-fijo").checked ? "fijo" : "telefono") : "", nota: $("#n-nota").value.trim(),
+      };
+      const semanas = tipo === "turno" && $("#n-fijo").checked ? 8 : 1;
+      let cargados = 0, salteados = 0;
+      for (let i = 0; i < semanas; i++) {
+        const fi = sumar(fecha, i * 7), ab = abiertoDe(NEG, fi);
+        const choca = RES.some((r) => r.fecha === fi && r.recurso === rec && ocupa(r) && r.hora < t + dur && t < finDe(r));
+        if (choca || !ab || t < ab[0] || t + dur > ab[1]) { salteados++; continue; }
         const id = nuevoId(); RES.push({ id, fecha: fi, ...base }); cargados++;
         if (fi === fecha) RECIEN = id;
       }
@@ -1292,8 +1657,16 @@
     const prom = conCobro.length ? conCobro.reduce((s, d) => s + d.v, 0) / conCobro.length : 0;
     const mejor = cerrados.reduce((a, d) => (d.v > (a ? a.v : 0) ? d : a), null);
     const conHoy = porDia.some((d) => d.hoy);
-    const porRec = NEG.recursos.map((rec) => ({ n: rec.nombre, v: R.lista.filter((r) => r.recurso === rec.id).reduce((s, r) => s + ingreso(r), 0) }));
-    const porFranja = NEG.franjas.map((fr) => {
+    const porRec = recsVista().map((rec) => ({ n: rec.nombre, v: R.lista.filter((r) => r.recurso === rec.id).reduce((s, r) => s + ingreso(r), 0) }));
+    // Servicios: cuánto dejó cada servicio (los turnos de antes, sin servicio, van juntos); canchas: cada franja de horario
+    const serv = esServicio(NEG);
+    const porServicio = () => {
+      const m = new Map();
+      R.lista.filter((r) => esTurno(r)).forEach((r) => { const k = r.servicio || "Sin servicio"; m.set(k, (m.get(k) || 0) + ingreso(r)); });
+      (NEG.servicios || []).forEach((x) => { if (!m.has(x.nombre)) m.set(x.nombre, 0); });
+      return [...m.entries()].map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v);
+    };
+    const porFranja = serv ? porServicio() : NEG.franjas.map((fr) => {
       const d = aMin(fr.desde); let h = aMin(fr.hasta); if (h <= d) h += 1440;
       return { n: `${fr.desde} a ${fr.hasta}`, v: R.lista.filter((r) => { const m = r.hora % 1440, mm = m < d ? m + 1440 : m; return mm >= d && mm < h; }).reduce((s, r) => s + ingreso(r), 0) };
     });
@@ -1338,12 +1711,12 @@
         </section>
         <div class="fz-minis">
           ${mini("fz-senas", "Señas cobradas", plata(R.senas), "Ya están sumadas en lo cobrado")}
-          ${mini("fz-jug", "Turnos pagados", R.jugados, `Ocupaste el ${pct(R.ocupacion)} de los horarios`, { barra: R.ocupacion })}
+          ${mini("fz-jug", "Turnos pagados", R.jugados, `Ocupaste el ${pct(R.ocupacion)} ${serv ? "del tiempo de atención" : "de los horarios"}`, { barra: R.ocupacion })}
           ${mini("fz-aus", "No vinieron", R.ausentes.length, R.ausentes.length ? `Te quedaste con ${plata(R.ausentes.reduce((s, r) => s + r.sena, 0))} de seña` : "Nadie faltó en el período", { alerta: R.ausentes.length > 0 })}
           ${mini("fz-falta", "Falta cobrar", plata(futPlata), `${plural(futuros.length, "turno", "turnos")} de hoy en adelante, se cobran en el lugar`)}
         </div>
         <section class="card fz-rep" aria-labelledby="r-t"><h2 id="r-t" class="fz-t">Por ${esc(U.toLowerCase())}</h2><p class="card__sub">Cuánto dejó ${cadaUno(U)} en el período</p>${reparto(porRec, R.cobrado)}</section>
-        <section class="card fz-rep" aria-labelledby="f-t"><h2 id="f-t" class="fz-t">Por horario</h2><p class="card__sub">Según la hora en que empezó cada turno</p>${reparto(porFranja, R.cobrado)}</section>
+        <section class="card fz-rep" aria-labelledby="f-t"><h2 id="f-t" class="fz-t">${serv ? "Por servicio" : "Por horario"}</h2><p class="card__sub">${serv ? "Cuánto dejó cada servicio en el período" : "Según la hora en que empezó cada turno"}</p>${reparto(porFranja, R.cobrado)}</section>
         <section class="card fz-movs" aria-labelledby="m-t">
           <div class="fz-movs__head"><div><h2 id="m-t" class="fz-t">${FIN.todos ? "Todos los cobros" : "Últimos cobros"}</h2><p class="card__sub">${plural(movs.length, "cobro", "cobros")} en el período</p></div>
             <button type="button" class="btn btn--line btn--sm" id="planilla" ${movs.length ? "" : "disabled"}>${ico("bajar")}Planilla de Excel</button></div>
@@ -1541,7 +1914,7 @@
       <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta. Se arma solo con cada reserva.</p></div></header>
       ${kpis([
         kpi("Clientes", todos.length, "Reservaron al menos una vez"),
-        kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más` : "Todavía no hay datos"),
+        kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? (esServicio(NEG) ? `${plural(vuelven, "cliente vino", "clientes vinieron")} 2 veces o más` : `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más`) : "Todavía no hay datos"),
         kpi("Con turno fijo", todos.filter((c) => c.fijo).length, "Reservan todas las semanas"),
         kpi("Faltaron alguna vez", faltaron, faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
       ])}
@@ -1551,7 +1924,7 @@
           <div class="buscar-w">${ico("buscar")}<label class="sr-only" for="c-q">Buscar cliente</label><input class="buscar" id="c-q" type="search" placeholder="Buscar por nombre o WhatsApp…" value="${esc(CLI.q)}" autocomplete="off" /></div>
           <label class="sr-only" for="c-orden">Ordenar</label>
           <select class="buscar" id="c-orden">
-            <option value="turnos" ${CLI.orden === "turnos" ? "selected" : ""}>Los que más juegan</option>
+            <option value="turnos" ${CLI.orden === "turnos" ? "selected" : ""}>${esServicio(NEG) ? "Los que más vienen" : "Los que más juegan"}</option>
             <option value="gastado" ${CLI.orden === "gastado" ? "selected" : ""}>Los que más dejaron</option>
             <option value="ultimo" ${CLI.orden === "ultimo" ? "selected" : ""}>Los que vinieron hace poco</option>
             <option value="ausencias" ${CLI.orden === "ausencias" ? "selected" : ""}>Los que más faltan</option>
@@ -1718,8 +2091,18 @@
   if (mpCanal) mpCanal.onmessage = (e) => alVolverMP(e.data);
   else window.addEventListener("storage", (e) => { if (e.key === MP_RESULTADO && e.newValue) alVolverMP(e.newValue.split("|")[0]); });
 
+  // Servicios: cuánto puede durar uno (de a 5 minutos hasta la hora, después de a 15)
+  const DURACIONES_SV = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240];
   VISTAS.negocio = () => {
-    const n = NEG, U = unidad(n), u = U.toLowerCase();
+    const n = NEG, U = unidad(n), u = U.toLowerCase(), serv = esServicio(n);
+    if (serv && !(n.servicios || []).length) n.servicios = SERVICIOS_DE(n.rubro);
+    // Servicios (1/12): cada servicio con su duración y su precio; cada profesional, con los que hace tildados
+    const opcDurSv = (v) => (DURACIONES_SV.includes(v) ? DURACIONES_SV : [...DURACIONES_SV, v].sort((a, b) => a - b)).map((d) => `<option value="${d}"${d === v ? " selected" : ""}>${durCorto(d)}</option>`).join("");
+    const filaSv = (x) => `<div class="fila fila--sv" data-id="${esc(x.id)}"><input aria-label="Servicio" value="${esc(x.nombre)}" placeholder="Por ejemplo, corte" autocomplete="off" /><select aria-label="Cuánto dura">${opcDurSv(x.min)}</select><div class="pre"><span aria-hidden="true">$</span><input type="number" inputmode="numeric" min="0" step="500" aria-label="Precio" value="${x.precio}" placeholder="Precio" autocomplete="off" /></div><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(x.nombre || "servicio")}">${ico("x")}</button></div>`;
+    const chipSv = (x, on) => `<label class="sv-chip"><input type="checkbox" value="${esc(x.id)}" ${on ? "checked" : ""} /><span>${esc(x.nombre || "Sin nombre")}</span></label>`;
+    const filaPro = (r) => `<div class="fila fila--pro" data-id="${esc(r.id)}" data-detalle="${esc(r.detalle || "")}" data-vistos="${esc((n.servicios || []).map((x) => x.id).join(","))}">
+        <div class="fila--pro__top"><span class="pro-av" aria-hidden="true">${esc(iniciales(r.nombre))}</span><input aria-label="Nombre del profesional" value="${esc(r.nombre)}" placeholder="Nombre" autocomplete="off" /><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(r.nombre)}">${ico("x")}</button></div>
+        <div class="pro-sv" role="group" aria-label="Servicios que hace ${esc(r.nombre)}">${(n.servicios || []).map((x) => chipSv(x, hace(r, x.id))).join("")}</div></div>`;
     const filaRec = (r) => `<div class="fila fila--rec" data-id="${r.id}"><input aria-label="Nombre" value="${esc(r.nombre)}" placeholder="${U} 1" autocomplete="off" /><input aria-label="Detalle" value="${esc(r.detalle)}" placeholder="Detalle (opcional)" autocomplete="off" /><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(r.nombre)}">${ico("x")}</button></div>`;
     const filaFr = (f) => `<div class="fila fila--fr"><select aria-label="Desde">${opcHoras(f.desde)}</select><span class="fila__a" aria-hidden="true">a</span><select aria-label="Hasta">${opcHoras(f.hasta)}</select><div class="pre"><span aria-hidden="true">$</span><input type="number" inputmode="numeric" min="0" step="500" aria-label="Precio" value="${f.precio}" placeholder="Precio" autocomplete="off" /></div><button type="button" class="quitar" data-quitar aria-label="Quitar franja">${ico("x")}</button></div>`;
     const filaDia = (d) => { const h = n.horario[d], dis = h.cerrado ? " disabled" : ""; return `<div class="fila fila--hr${h.cerrado ? " is-cerrado" : ""}" data-dia="${d}"><label class="dia-chip"><input type="checkbox" data-abierto aria-label="${mayus(DIAS[d])}: abierto" ${h.cerrado ? "" : "checked"} /><span aria-hidden="true">${DIAS_C[d]}</span></label><select aria-label="${mayus(DIAS[d])}: abre"${dis}>${opcHoras(h.abre)}</select><span class="fila__a" aria-hidden="true">a</span><select aria-label="${mayus(DIAS[d])}: cierra"${dis}>${opcHoras(h.cierra)}</select><span class="fila__cerrado">Cerrado</span></div>`; };
@@ -1753,12 +2136,21 @@
             <p class="field__help">¿Cerrás después de medianoche? Elegí la hora igual (00:30).</p>`)}
           ${tarjeta("ng-7", "clientes", "Así te ven", `<span class="prev__lista" id="g-lista">Tu ficha en Bookea, con lo que vas cargando.</span>`, `<div class="prev" id="g-prev" aria-live="off"></div>
             <a class="prev__link" id="g-prev-link" href="${linkPagina(n.slug)}" target="_blank" rel="noopener"></a>`, "ng-card--prev")}
-          ${tarjeta("ng-2", "cancha", "Qué se reserva", `Cada ${esc(u)} es una columna en tu agenda.`, `
+          ${serv ? tarjeta("ng-2", "agenda", "Servicios", "Lo que dura y lo que sale cada uno. Cada turno dura lo que su servicio.", `
+            <div class="filas" id="g-svs">${n.servicios.map(filaSv).join("")}</div>
+            <p class="field__err" id="g-svs-err" hidden></p>
+            <button type="button" class="btn btn--ghost btn--sm agregar" id="g-sv-mas">${ico("mas")}Agregar servicio</button>`)
+          + tarjeta("ng-4", "equipo", "Profesionales", "Cada uno tiene su propia agenda. Tildá los servicios que hace.", `
+            <div class="filas" id="g-recs">${n.recursos.map(filaPro).join("")}</div>
+            <p class="field__err" id="g-recs-err" hidden></p>
+            <button type="button" class="btn btn--ghost btn--sm agregar" id="g-rec-mas">${ico("mas")}Agregar profesional</button>
+            <p class="field__help">Para que alguien vea solo su agenda desde su celular, sumalo en <b>Equipo</b>.</p>`) : ""}
+          ${serv ? "" : tarjeta("ng-2", "cancha", "Qué se reserva", `Cada ${esc(u)} es una columna en tu agenda.`, `
             <div class="field campo"><label for="g-dur">Cada turno dura</label><select id="g-dur">${durs.map((d) => `<option value="${d}"${d === n.duracion ? " selected" : ""}>${durTexto(d)}</option>`).join("")}</select></div>
             <div class="filas" id="g-recs">${n.recursos.map(filaRec).join("")}</div>
             <p class="field__err" id="g-recs-err" hidden></p>
             <button type="button" class="btn btn--ghost btn--sm agregar" id="g-rec-mas">${ico("mas")}Agregar ${esc(u)}</button>`)}
-          ${tarjeta("ng-4", "plata", "Precios por horario", "El precio depende de la hora en que empieza el turno.", `
+          ${serv ? "" : tarjeta("ng-4", "plata", "Precios por horario", "El precio depende de la hora en que empieza el turno.", `
             <div class="filas" id="g-frs">${n.franjas.map(filaFr).join("")}</div>
             <p class="field__err" id="g-frs-err" hidden></p>
             <button type="button" class="btn btn--ghost btn--sm agregar" id="g-fr-mas">${ico("mas")}Agregar franja</button>`)}
@@ -1819,19 +2211,44 @@
     pintarMapa(); ["#g-dir", "#g-ciudad", "#g-mapa", "#g-nombre"].forEach((id) => $(id).addEventListener("input", pintarMapa));
     $("#g-mapa").addEventListener("blur", (e) => { const v = e.target.value.trim(); marcar(e.target, "g-mapa-err", !!v && !MAPS_OK.test(v)); });
     const ayudaSena = () => {
-      const p = n.franjas[0] ? +n.franjas[0].precio : 0, pc = +$("#g-sena").value || 0;
+      const p = serv ? +(($("#g-svs .pre input") || {}).value || 0) : n.franjas[0] ? +n.franjas[0].precio : 0, pc = +$("#g-sena").value || 0;
       $("#g-sena-ayuda").textContent = pc <= 0 ? "En 0 %, sin seña: los turnos se confirman al reservar, sin pasar por Mercado Pago."
-        : (p ? `Con un turno de ${plata(p)}, la seña es de ${plata(Math.round((p * pc) / 100 / 100) * 100)}.` : "")
+        : (p ? `Con un ${serv ? "servicio" : "turno"} de ${plata(p)}, la seña es de ${plata(Math.round((p * pc) / 100 / 100) * 100)}.` : "")
           + (cobraSena() ? "" : `${p ? " " : ""}Se cobra cuando conectes Mercado Pago (abajo); mientras tanto, los turnos van sin seña.`);
       $("#g-sena-ayuda").hidden = !$("#g-sena-ayuda").textContent;
     };
     ayudaSena(); $("#g-sena").addEventListener("input", () => { ayudaSena(); pintarMP(); });
     f.addEventListener("click", (e) => {
-      const q = e.target.closest("[data-quitar]"); if (q) { const fila = q.closest(".fila"), cont = fila.parentElement; fila.remove(); const sig = $("input, select", cont); sig && sig.focus(); programar(0); }
+      const q = e.target.closest("[data-quitar]"); if (q) { const fila = q.closest(".fila"), cont = fila.parentElement; fila.remove(); const sig = $("input, select", cont); sig && sig.focus(); if (serv) sincroChips(); programar(0); }
     });
-    $("#g-rec-mas").addEventListener("click", () => { const c = $("#g-recs"); c.insertAdjacentHTML("beforeend", filaRec({ id: "", nombre: `${U} ${c.children.length + 1}`, detalle: "" })); $("input", c.lastElementChild).select(); programar(0); });
+    $("#g-rec-mas").addEventListener("click", () => {
+      const c = $("#g-recs");
+      c.insertAdjacentHTML("beforeend", serv ? filaPro({ id: "", nombre: `${U} ${c.children.length + 1}`, detalle: "", servicios: [] }) : filaRec({ id: "", nombre: `${U} ${c.children.length + 1}`, detalle: "" }));
+      if (serv) sincroChips();
+      $("input", c.lastElementChild).select(); programar(0);
+    });
+    // Servicios: los chips de cada profesional siguen a la lista de servicios (un servicio nuevo viene tildado para todos)
+    const svsForm = () => $$("#g-svs .fila").map((fila) => { const [a, b, c] = $$("input, select", fila); return { id: fila.dataset.id, nombre: a.value.trim(), min: +b.value, precio: Math.max(0, Math.round(+c.value || 0)) }; });
+    const sincroChips = () => {
+      const lista = svsForm();
+      $$("#g-recs .fila--pro").forEach((fila) => {
+        const cont = $(".pro-sv", fila), vistos = new Set((fila.dataset.vistos || "").split(",").filter(Boolean)), marcados = new Set($$("input:checked", cont).map((i) => i.value));
+        cont.innerHTML = lista.map((x) => chipSv(x, marcados.has(x.id) || !vistos.has(x.id))).join("");
+        fila.dataset.vistos = lista.map((x) => x.id).join(",");
+      });
+    };
+    if (serv) {
+      $("#g-sv-mas").addEventListener("click", () => {
+        const c = $("#g-svs");
+        c.insertAdjacentHTML("beforeend", filaSv({ id: `s${Date.now().toString(36)}`, nombre: "", min: 30, precio: "" }));
+        sincroChips(); $("input", c.lastElementChild).focus();
+      });
+      $("#g-svs").addEventListener("input", sincroChips);
+      $("#g-recs").addEventListener("input", (e) => { const fila = e.target.closest(".fila--pro"); if (fila && e.target.matches(".fila--pro__top input")) $(".pro-av", fila).textContent = iniciales(e.target.value); });
+    }
     // la franja nueva arranca donde termina la anterior, por 3 horas; falta el precio
-    $("#g-fr-mas").addEventListener("click", () => {
+    const frMas = $("#g-fr-mas");
+    frMas && frMas.addEventListener("click", () => {
       const c = $("#g-frs"), ult = c.lastElementChild, desde = ult ? $$("select", ult)[1].value : "09:00";
       c.insertAdjacentHTML("beforeend", filaFr({ desde, hasta: aHora(aMin(desde) + 180), precio: "" }));
       $(".pre input", c.lastElementChild).focus();
@@ -1844,10 +2261,10 @@
     let espera = null;
     const pintarPrev = () => {
       const nombre = $("#g-nombre").value.trim() || n.nombre, lugar = [$("#g-rubro").value.trim(), $("#g-ciudad").value.trim()].filter(Boolean).join(" · ");
-      const precios = $$("#g-frs .pre input").map((i) => +i.value || 0).filter(Boolean), desde = precios.length ? Math.min(...precios) : 0;
+      const precios = $$(serv ? "#g-svs .pre input" : "#g-frs .pre input").map((i) => +i.value || 0).filter(Boolean), desde = precios.length ? Math.min(...precios) : 0;
       const pc = Math.min(100, Math.max(0, +$("#g-sena").value || 0)), desc = $("#g-desc").value.trim();
-      const dur = +$("#g-dur").value || n.duracion, hoyD = dow(ahora().fecha), filaHoy = $(`#g-hor .fila[data-dia="${hoyD}"]`), horas = [];
-      if (filaHoy && $("[data-abierto]", filaHoy).checked) {
+      const dur = serv ? 0 : +$("#g-dur").value || n.duracion, hoyD = dow(ahora().fecha), filaHoy = $(`#g-hor .fila[data-dia="${hoyD}"]`), horas = [];
+      if (!serv && filaHoy && $("[data-abierto]", filaHoy).checked) {
         const [a, c] = $$("select", filaHoy).map((x) => aMin(x.value)), hasta = c <= a ? c + 1440 : c; // cierra pasada la medianoche
         for (let t = a; t + dur <= hasta && horas.length < 96; t += dur) horas.push(t % 1440);
       }
@@ -1856,9 +2273,9 @@
         <div class="prev__top"><div class="prev__foto">${foto ? `<img src="${foto}" alt="" />` : `<span aria-hidden="true">${esc(iniciales(nombre))}</span>`}</div>
           <div class="prev__t"><b>${esc(nombre)}</b><small>${esc(lugar || "Completá el rubro y la ciudad")}</small></div></div>
         ${desc ? `<p class="prev__desc">${esc(desc)}</p>` : ""}
-        <div class="prev__hoy"><p>${horas.length ? `Hoy, ${DIAS[hoyD]}: ${plural(horas.length, "turno", "turnos")} de ${durCorto(dur)}` : `Hoy, ${DIAS[hoyD]}, está cerrado`}</p>
-          ${horas.length ? `<ul class="prev__horas">${verHoras.map((t) => `<li>${aHora(t)}</li>`).join("")}${horas.length > verHoras.length ? `<li class="prev__mas">+${horas.length - verHoras.length}</li>` : ""}</ul>` : ""}</div>
-        <dl class="prev__datos"><div><dt>Turnos de</dt><dd>${durCorto(+$("#g-dur").value)}</dd></div><div><dt>Desde</dt><dd>${desde ? plata(desde) : "Sin precio"}</dd></div><div><dt>Seña</dt><dd>${pc <= 0 || !cobraSena() ? "Sin seña" : desde ? plata(senaDe({ senaPct: pc }, desde)) : `${pc} %`}</dd></div></dl>`;
+        ${serv ? prevServicios(filaHoy, hoyD) : `<div class="prev__hoy"><p>${horas.length ? `Hoy, ${DIAS[hoyD]}: ${plural(horas.length, "turno", "turnos")} de ${durCorto(dur)}` : `Hoy, ${DIAS[hoyD]}, está cerrado`}</p>
+          ${horas.length ? `<ul class="prev__horas">${verHoras.map((t) => `<li>${aHora(t)}</li>`).join("")}${horas.length > verHoras.length ? `<li class="prev__mas">+${horas.length - verHoras.length}</li>` : ""}</ul>` : ""}</div>`}
+        <dl class="prev__datos">${serv ? `<div><dt>Servicios</dt><dd>${svsForm().length}</dd></div>` : `<div><dt>Turnos de</dt><dd>${durCorto(+$("#g-dur").value)}</dd></div>`}<div><dt>Desde</dt><dd>${desde ? plata(desde) : "Sin precio"}</dd></div><div><dt>Seña</dt><dd>${pc <= 0 || !cobraSena() ? "Sin seña" : desde ? plata(senaDe({ senaPct: pc }, desde)) : `${pc} %`}</dd></div></dl>`;
       const sl = esc(slugDe($("#g-slug").value) || n.slug);
       $("#g-prev-link").innerHTML = `${ico("afuera")}<span>bookea.ar/<b>${sl}</b>/reservar</span>`;
       // ¿Aparece en la lista de bookea.ar? Pedido del dueño (27/11): con ciudad y teléfono "sí o sí", y no las cuentas
@@ -1874,14 +2291,30 @@
         : `${ico("check")}<span>Aparecés en la lista de bookea.ar.</span>`;
       $("#g-prev-link").href = $("#g-ver").href = linkPagina(n.slug); // el link guardado (el que se está escribiendo todavía no existe)
     };
+    // Servicios: hoy abre de tal a tal hora, y los servicios con lo que duran y lo que salen
+    const prevServicios = (filaHoy, hoyD) => {
+      const abre = filaHoy && $("[data-abierto]", filaHoy).checked, [a, c] = filaHoy ? $$("select", filaHoy).map((x) => x.value) : [];
+      const lista = svsForm().filter((x) => x.nombre), ver = lista.slice(0, 3);
+      return `<div class="prev__hoy"><p>${abre ? `Hoy, ${DIAS[hoyD]}: de ${a} a ${c}` : `Hoy, ${DIAS[hoyD]}, está cerrado`}</p>
+        ${ver.length ? `<ul class="prev__svs">${ver.map((x) => `<li><span>${esc(x.nombre)}</span><small>${durCorto(x.min)}${x.precio ? ` · ${plata(x.precio)}` : ""}</small></li>`).join("")}${lista.length > ver.length ? `<li class="prev__mas">y ${plural(lista.length - ver.length, "servicio más", "servicios más")}</li>` : ""}</ul>` : ""}</div>`;
+    };
     const programar = (ms = 1100) => { pintarPrev(); clearTimeout(espera); espera = setTimeout(() => { espera = null; if (estado() !== inicial) guardar({ auto: true }); }, ms); };
     f.addEventListener("input", () => programar()); f.addEventListener("change", () => programar());
     pintarPrev(); alCambiarMP = () => { pintarPrev(); ayudaSena(); };
     const guardar = async ({ auto = false } = {}) => {
+      // lo que hay en pantalla al guardar: si se sigue escribiendo mientras se guarda, eso se guarda después
+      const foto0 = estado();
       const slugAntes = n.slug;
       const nombre = $("#g-nombre").value.trim(), slug = slugDe($("#g-slug").value);
-      const recs = $$("#g-recs .fila").map((fila, i) => { const [a, b] = $$("input", fila); return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: a.value.trim() || `${U} ${i + 1}`, detalle: b.value.trim() }; });
-      const frs = $$("#g-frs .fila").map((fila) => { const [a, b, c] = $$("select, input", fila); return { desde: a.value, hasta: b.value, precio: Math.max(0, Math.round(+c.value || 0)) }; });
+      const svs = serv ? svsForm() : null;
+      const recs = serv
+        ? $$("#g-recs .fila--pro").map((fila, i) => {
+          const marcados = $$(".pro-sv input:checked", fila).map((x) => x.value);
+          // todos tildados = hace todos (también los que se agreguen después); vacío lo frena la revisión de abajo
+          return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: $(".fila--pro__top input", fila).value.trim() || `${U} ${i + 1}`, detalle: fila.dataset.detalle || "", servicios: marcados.length === svs.length ? [] : marcados, ninguno: !marcados.length };
+        })
+        : $$("#g-recs .fila").map((fila, i) => { const [a, b] = $$("input", fila); return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: a.value.trim() || `${U} ${i + 1}`, detalle: b.value.trim() }; });
+      const frs = serv ? n.franjas : $$("#g-frs .fila").map((fila) => { const [a, b, c] = $$("select, input", fila); return { desde: a.value, hasta: b.value, precio: Math.max(0, Math.round(+c.value || 0)) }; });
       const hoy = ahora().fecha;
       const quitados = n.recursos.filter((r) => !recs.some((x) => x.id === r.id));
       const conTurnos = quitados.filter((r) => RES.some((x) => x.recurso === r.id && x.fecha >= hoy && ocupa(x) && esTurno(x)));
@@ -1890,16 +2323,23 @@
         marcar($("#g-slug"), "g-slug-err", LINKS_DE_BOOKEA.includes(slug) && "Ese link es de una página de Bookea. Probá con otro."),
         marcar($("#g-mapa"), "g-mapa-err", !!$("#g-mapa").value.trim() && !MAPS_OK.test($("#g-mapa").value.trim())),
       ];
-      const eR = $("#g-recs-err"), eF = $("#g-frs-err");
+      const eR = $("#g-recs-err"), eF = $(serv ? "#g-svs-err" : "#g-frs-err");
       eR.hidden = eF.hidden = true;
       if (!recs.length) { eR.textContent = "Necesitás al menos uno para tomar reservas."; eR.hidden = false; ok.push(false); }
       else if (conTurnos.length) { eR.textContent = `${conTurnos.map((r) => r.nombre).join(" y ")} tiene turnos de hoy en adelante. Cancelalos antes de quitarlo.`; eR.hidden = false; ok.push(false); }
-      if (!frs.length) { eF.textContent = "Necesitás al menos una franja con su precio."; eF.hidden = false; ok.push(false); }
+      else if (serv && recs.some((r) => r.ninguno)) { eR.textContent = `Tildá al menos un servicio de ${recs.filter((r) => r.ninguno).map((r) => r.nombre).join(" y de ")}.`; eR.hidden = false; ok.push(false); }
+      if (serv) {
+        if (!svs.length) { eF.textContent = "Necesitás al menos un servicio para tomar reservas."; eF.hidden = false; ok.push(false); }
+        else if (svs.some((x) => !x.nombre || !x.precio)) { eF.textContent = "Cada servicio necesita su nombre y su precio."; eF.hidden = false; ok.push(false); }
+      } else if (!frs.length) { eF.textContent = "Necesitás al menos una franja con su precio."; eF.hidden = false; ok.push(false); }
       else if (frs.some((x) => !x.precio)) { eF.textContent = "Cada franja necesita su precio."; eF.hidden = false; ok.push(false); }
+      recs.forEach((r) => delete r.ninguno);
       if (ok.includes(false)) { estadoMsg("err", "Revisá los campos marcados"); const p = $(".is-invalid", f) || $(".field__err:not([hidden])", f); if (!auto && p) p.scrollIntoView({ block: "center" }); return false; }
       Object.assign(n, {
         nombre, rubro: $("#g-rubro").value.trim(), ciudad: $("#g-ciudad").value.trim(), direccion: $("#g-dir").value.trim(),
-        whatsapp: $("#g-wa").value.trim(), slug, recursos: recs, franjas: frs, duracion: +$("#g-dur").value,
+        whatsapp: $("#g-wa").value.trim(), slug, recursos: recs, franjas: frs,
+        // servicios: el turno más corto es la duración del negocio (la usan los turnos de antes, sin servicio)
+        duracion: serv ? Math.min(...svs.map((x) => x.min)) : +$("#g-dur").value, ...(serv ? { servicios: svs } : {}),
         foto, descripcion: $("#g-desc").value.trim().slice(0, 300), mapa: $("#g-mapa").value.trim(),
         senaPct: Math.min(100, Math.max(0, Math.round(+$("#g-sena").value || 0))), cancelarHoras: Math.max(0, Math.round(+$("#g-canc").value || 0)),
         devolverSena: $("#g-dev").checked,
@@ -1915,7 +2355,7 @@
         marcar($("#g-slug"), "g-slug-err", "Ese link ya lo usa otro negocio. Probá con otro.");
         estadoMsg("err", r.ok ? "Guardamos todo menos el link" : "No se pudo guardar. " + esc(MENSAJES[r.error] || MENSAJES.otro));
         if (!auto) $("#g-slug").scrollIntoView({ block: "center" });
-        inicial = estado(); // lo demás quedó guardado: el link se queda como estaba y no traba el salir
+        inicial = foto0; // lo demás quedó guardado: el link se queda como estaba y no traba el salir
         return r.ok;
       }
       if (!r.ok) { estadoMsg("err", "No se pudo guardar. " + esc(MENSAJES[r.error] || MENSAJES.otro)); return false; }
@@ -1923,8 +2363,9 @@
       pintarLado();
       // las filas nuevas quedan con su id: el próximo guardado no las toma como otras
       $$("#g-recs .fila").forEach((fila, i) => { if (recs[i]) fila.dataset.id = recs[i].id; });
-      inicial = estado();
+      inicial = foto0;
       estadoMsg("ok", tilde() + "Guardado");
+      if (estado() !== inicial) programar(); // cambiaron algo mientras se guardaba
       return true;
     };
     f.addEventListener("submit", (e) => { e.preventDefault(); guardar(); });
@@ -2197,6 +2638,34 @@
     : (lista || []).length
       ? PERMISOS.filter((x) => lista.includes(x.k)).map((x) => `<span class="chip-p">${esc(x.c)}</span>`).join("")
       : `<span class="chip-p chip-p--nada">Solo su cuenta</span>`;
+  // Servicios: quien atiende clientes tiene su agenda (un profesional de Mi negocio) y ve solo sus turnos
+  const chipAgenda = (rec, rol) => (!esServicio(NEG) ? "" : rol === "dueno" ? "" : rec ? `<span class="chip-p chip-p--ag">${ico("agenda")}Su agenda: ${esc(nombreRec(rec))}</span>` : `<span class="chip-p">Ve todas las agendas</span>`);
+  // (nueva: al invitar, viene elegido "Atiende clientes"; al cambiar la de alguien, lo que tiene)
+  const campoAgenda = (rec, nueva = false) => {
+    const pro = NEG.recursos.find((r) => r.id === rec);
+    const atiende = nueva || !!pro;
+    return `<fieldset class="permisos ag-elige"><legend>Su agenda</legend>
+      <label class="perm"><input type="radio" name="ag" value="si" ${atiende ? "checked" : ""} /><span><b>Atiende clientes</b><small>Tiene su propia agenda: entra y ve solo sus turnos, no los de los demás.</small></span></label>
+      <div class="field ag-cual"><label for="ag-rec">Su agenda es</label><select id="ag-rec"><option value="">Una nueva, con su nombre</option>${NEG.recursos.map((r) => `<option value="${esc(r.id)}" ${pro && pro.id === r.id ? "selected" : ""}>La de ${esc(r.nombre)}</option>`).join("")}</select></div>
+      <label class="perm"><input type="radio" name="ag" value="no" ${atiende ? "" : "checked"} /><span><b>No atiende clientes</b><small>Ve las agendas de todos. Por ejemplo, quien está en el mostrador.</small></span></label></fieldset>`;
+  };
+  const engancharAgenda = (f) => {
+    const pintar = () => { const c = $(".ag-cual", f); if (c) c.hidden = !$('input[name="ag"][value="si"]', f).checked; };
+    f.addEventListener("change", (e) => { if (e.target.name === "ag") pintar(); });
+    pintar();
+  };
+  // Lo elegido: "" (ve todas) o el id de su agenda; si es una nueva, se suma a Profesionales con su nombre y se guarda
+  const leerAgenda = async (f, nombre) => {
+    if (!esServicio(NEG) || !$('input[name="ag"]', f)) return { ok: true, recurso: undefined };
+    if (!$('input[name="ag"][value="si"]', f).checked) return { ok: true, recurso: "" };
+    const elegido = $("#ag-rec", f).value;
+    if (elegido) return { ok: true, recurso: elegido };
+    const nuevo = { id: `r${Date.now().toString(36)}`, nombre: String(nombre || "Profesional").trim().slice(0, 40), detalle: "", servicios: [] };
+    NEG.recursos.push(nuevo);
+    const r = await sincronizar();
+    if (!r.ok) { NEG.recursos.splice(NEG.recursos.indexOf(nuevo), 1); return r; }
+    return { ok: true, recurso: nuevo.id };
+  };
   const linkInvitacion = (token) => `${location.origin}${location.pathname}?invitacion=${token}`;
   const textoInvitacion = (i) => `Hola${i.nombre ? " " + primerNombre(i.nombre) : ""}, te sumé al equipo de ${NEG.nombre} en Bookea. `
     + `Creá tu cuenta con tu email (${i.email}) desde este link: ${linkInvitacion(i.token)}`;
@@ -2230,7 +2699,7 @@
   VISTAS.equipo = async () => {
     if (!esDueno()) return ir(primeraVista());
     const v = $("#vista");
-    const head = `<header class="vhead"><div><h1>Equipo</h1><p class="vhead__frase">Sumá a las personas que te ayudan con el negocio. Cada una entra con su email y su contraseña, y ve solo lo que vos le habilitás.</p></div>
+    const head = `<header class="vhead"><div><h1>Equipo</h1><p class="vhead__frase">${esServicio(NEG) ? "Sumá a quienes atienden en tu negocio. Cada uno entra con su email y tiene su propia agenda: ve solo sus turnos. Vos ves los de todos." : "Sumá a las personas que te ayudan con el negocio. Cada una entra con su email y su contraseña, y ve solo lo que vos le habilitás."}</p></div>
       <div class="vhead__acc"><button type="button" class="btn btn--naranja" data-invitar>${ico("mas", "ico-mas")}Sumar a alguien</button></div></header>`;
     if (!v.querySelector(".eqs")) {
       v.innerHTML = head + `<section class="card"><p class="card__sub">Cargando tu equipo…</p></section>`;
@@ -2246,14 +2715,14 @@
     const otros = r.miembros.filter((m) => m.rol !== "dueno");
     const fila = (m) => `<li class="eq">
         <span class="eq__av" aria-hidden="true">${esc(iniciales(m.nombre || m.email))}</span>
-        <div class="eq__q"><b>${esc(m.nombre || m.email)}${m.yo ? " (vos)" : ""}</b><span>${esc(m.email)}</span><div class="eq__p">${chipsPermisos(m.permisos, m.rol)}</div></div>
+        <div class="eq__q"><b>${esc(m.nombre || m.email)}${m.yo ? " (vos)" : ""}</b><span>${esc(m.email)}</span><div class="eq__p">${chipAgenda(m.recurso, m.rol)}${chipsPermisos(m.permisos, m.rol)}</div></div>
         ${m.rol === "dueno" ? `<span class="estado estado--confirmada eq__rol"><i aria-hidden="true"></i>Dueño</span>`
-          : `<div class="eq__acc"><button type="button" class="btn btn--line btn--sm" data-permisos="${esc(m.id)}">Cambiar permisos</button>
+          : `<div class="eq__acc"><button type="button" class="btn btn--line btn--sm" data-permisos="${esc(m.id)}">${esServicio(NEG) ? "Cambiar agenda y permisos" : "Cambiar permisos"}</button>
              <button type="button" class="btn btn--warn btn--sm" data-quitar="${esc(m.id)}" data-txt0="Sacar del equipo">Sacar del equipo</button></div>`}
       </li>`;
     const filaInv = (i) => `<li class="eq eq--inv">
         <span class="eq__av eq__av--inv" aria-hidden="true">${ico("chat")}</span>
-        <div class="eq__q"><b>${esc(i.nombre || i.email)}</b><span>${esc(i.email)} · todavía no creó su cuenta · ${venceTxt(i.vence)}</span><div class="eq__p">${chipsPermisos(i.permisos, "encargado")}</div></div>
+        <div class="eq__q"><b>${esc(i.nombre || i.email)}</b><span>${esc(i.email)} · todavía no creó su cuenta · ${venceTxt(i.vence)}</span><div class="eq__p">${chipAgenda(i.recurso, "encargado")}${chipsPermisos(i.permisos, "encargado")}</div></div>
         <div class="eq__acc"><a class="btn btn--ghost btn--sm" href="${waInvitacion(i)}" target="_blank" rel="noopener">${ico("chat")}Mandar por WhatsApp</a>
           <button type="button" class="btn btn--line btn--sm" data-copiar-inv="${esc(i.token)}">${ico("copiar")}Copiar link</button>
           <button type="button" class="btn btn--warn btn--sm" data-anular="${esc(i.id)}" data-txt0="Anular">Anular</button></div>
@@ -2262,7 +2731,7 @@
     const guia = `<aside class="card eq-guia" aria-labelledby="eq-3">
         <h2 id="eq-3">Qué puede hacer cada uno</h2>
         <p class="eq-guia__sub">Al sumar a alguien elegís qué ve y qué hace. Lo podés cambiar cuando quieras.</p>
-        <ul class="eq-guia__l">${PERMISOS.map((x) => `<li><b>${x.t}</b><span>${x.d}</span></li>`).join("")}
+        <ul class="eq-guia__l">${esServicio(NEG) ? `<li><b>Su agenda</b><span>Quien atiende clientes ve y maneja solo sus turnos. Quien no atiende, como el mostrador, ve los de todos.</span></li>` : ""}${PERMISOS.map((x) => `<li><b>${x.t}</b><span>${x.d}</span></li>`).join("")}
           <li><b>Su cuenta</b><span>Su nombre y su contraseña los cambia cada uno. El equipo lo manejás solo vos.</span></li></ul>
       </aside>`;
     v.innerHTML = head + `<div class="eq-grid"><div class="eq-col">
@@ -2309,12 +2778,21 @@
           <div class="field"><label for="iv-email">Su email</label><input id="iv-email" type="email" autocapitalize="none" spellcheck="false" inputmode="email" autocomplete="off" aria-describedby="iv-email-ayuda iv-email-err" />
             <p class="field__help" id="iv-email-ayuda">Con este email va a entrar.</p><p class="field__err" id="iv-email-err" hidden></p></div>
         </div>
+        ${esServicio(NEG) ? campoAgenda("", true) : ""}
         ${casillasPermisos(PERMISOS_NUEVO)}
         <p class="form__msg err" id="iv-msg" role="alert"></p>
         <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">Crear el link</button><button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
       </form>`);
     const f = $("#f-invitar");
     engancharCasillas(f);
+    if (esServicio(NEG)) {
+      engancharAgenda(f);
+      // si ya está en Profesionales con ese nombre, se elige su agenda sola
+      $("#iv-nombre").addEventListener("input", (e) => {
+        const pro = NEG.recursos.find((r) => primerNombre(r.nombre).toLowerCase() === primerNombre(e.target.value).toLowerCase());
+        if (pro) $("#ag-rec").value = pro.id;
+      });
+    }
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const nombre = $("#iv-nombre").value.trim(), email = correo($("#iv-email").value), permisos = leerCasillas(f);
@@ -2326,7 +2804,9 @@
       if (ok.includes(false)) { const p = $(".is-invalid", f); p && p.focus(); return; }
       const btn = $('button[type="submit"]', f);
       ocupado(btn, true, "Creando el link…");
-      const r = await store.invitar({ email, nombre, permisos });
+      const ag = await leerAgenda(f, nombre);
+      if (!ag.ok) { ocupado(btn, false); $("#iv-msg").textContent = MENSAJES[ag.error] || MENSAJES.otro; return; }
+      const r = await store.invitar({ email, nombre, permisos, recurso: ag.recurso || "" });
       ocupado(btn, false);
       if (!r.ok) {
         if (r.error === "ya-en-equipo" || r.error === "email-invalido") { marcar($("#iv-email"), "iv-email-err", MENSAJES[r.error]); $("#iv-email").focus(); return; }
@@ -2349,8 +2829,9 @@
   };
   const dlgPermisos = (m) => {
     if (!m) return;
-    abrirDlg(`${cabezaDlg(m.email, `Qué puede hacer ${m.nombre || m.email}`)}
+    abrirDlg(`${cabezaDlg(m.email, esServicio(NEG) ? `Agenda y permisos de ${m.nombre || m.email}` : `Qué puede hacer ${m.nombre || m.email}`)}
       <form class="nuevo" id="f-perm" novalidate>
+        ${esServicio(NEG) ? campoAgenda(m.recurso || "") : ""}
         ${casillasPermisos(m.permisos)}
         <p class="field__help">Vale enseguida. Si tiene el panel abierto, lo ve al volver a la pantalla.</p>
         <p class="form__msg err" id="pm-msg" role="alert"></p>
@@ -2358,11 +2839,14 @@
       </form>`);
     const f = $("#f-perm");
     engancharCasillas(f);
+    if (esServicio(NEG)) engancharAgenda(f);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = $('button[type="submit"]', f);
       ocupado(btn, true, "Guardando…");
-      const r = await store.cambiarPermisos(m.id, leerCasillas(f));
+      const ag = await leerAgenda(f, m.nombre || m.email);
+      let r = ag.ok ? await store.cambiarPermisos(m.id, leerCasillas(f)) : ag;
+      if (r.ok && ag.recurso !== undefined && ag.recurso !== (m.recurso || "")) r = await store.cambiarAgenda(m.id, ag.recurso);
       ocupado(btn, false);
       if (!r.ok) { $("#pm-msg").textContent = MENSAJES[r.error] || MENSAJES.otro; return; }
       cerrarDlg(); aviso(`Listo: cambiaste lo que puede hacer ${m.nombre || m.email}.`);
@@ -2385,7 +2869,7 @@
           ${esDueno() ? `<div class="cu-yo__eq"><h3 id="cu-5">Tu equipo</h3><p>Sumá a las personas que te ayudan y elegí qué puede ver y hacer cada una.</p>
             <button type="button" class="btn btn--crema" id="cu-equipo">${ico("equipo")}Ver y sumar personas</button></div>`
           : `<div class="cu-yo__eq"><h3 id="cu-5">Tu lugar en el equipo</h3><p>Lo que podés hacer lo elige el dueño del negocio. En este panel podés:</p>
-            <div class="eq__p">${chipsPermisos(YO.permisos, YO.rol)}</div><p>Si necesitás algo más, pedíselo al dueño.</p></div>`}
+            <div class="eq__p">${chipAgenda(YO.recurso || "", YO.rol)}${chipsPermisos(YO.permisos, YO.rol)}</div><p>${agendaPropia() ? "Ves y manejás solo tus turnos. " : ""}Si necesitás algo más, pedíselo al dueño.</p></div>`}
         </section>
         <section class="card cu-c" aria-labelledby="cu-1"><div><h2 id="cu-1">Tus datos</h2><p class="card__sub">Tu nombre aparece en el panel. El email es con el que entrás${local_ ? "" : " y adonde te llega el link si te olvidás la contraseña"}.</p></div>
           <form class="cu-f" id="f-datos" novalidate>

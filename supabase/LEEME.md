@@ -333,6 +333,31 @@ intento con su motivo (`detalle`: por ejemplo `cc_rejected_high_risk`, `cc_rejec
 tomó Mercado Pago. También lo dice **Edge Functions → mp → Logs** (nunca muestra llaves): el cobro armado, sus
 intentos, qué llave dio Mercado Pago al conectar (solo `APP_USR` o `TEST`) y los avisos mal firmados.
 
+## Servicios y agenda propia de cada profesional (1/12)
+
+Pedido del dueño: diferenciar el panel de un negocio de servicios (barbería, peluquería…) del de canchas, que cada
+profesional tenga su propia agenda y el dueño vea todas, y que cada negocio cargue sus servicios con su duración.
+
+- **Servicios:** en `negocios.ajustes.servicios`, cada uno con `id`, `nombre`, `min` (lo que dura) y `precio`. Cada
+  profesional (un elemento de `ajustes.recursos`) tiene `servicios` con los ids que hace (vacío = todos). Con la lista
+  cargada, `reservar_turno` toma la duración, el precio y el nombre del servicio elegido (`servicio_id`), revisa que ese
+  profesional lo haga, y el turno puede empezar a cualquier hora de a 5 minutos dentro del horario.
+- **Cada turno dura lo suyo:** `reservas.minutos` y `reservas.servicio`. El disparador `reserva_sin_pisar` no deja que
+  dos turnos de la misma columna se pisen (aunque duren distinto) y rellena `minutos` con la duración del negocio si
+  llega vacío. Marcar si pagó o una nota no revisa nada (los turnos de antes se siguen pudiendo marcar).
+- **Agenda propia:** `miembros.recurso` (y `invitaciones.recurso`) ata la cuenta a su columna. `ve_recurso` hace que la
+  base le muestre y le deje tocar solo sus turnos; el dueño (y quien no tiene agenda propia) ve todas. La elige el
+  dueño al invitar ("Atiende clientes") o después (`cambiar_agenda`).
+- **La página:** `lugares_publicos` manda los servicios y qué hace cada profesional; `horarios_ocupados` manda además
+  cuánto dura cada turno ocupado.
+
+**Para que funcione en bookea.ar, una vez:** SQL Editor → pegá todo `esquema.sql` → **Run** (se puede correr más de una
+vez; no borra nada). Hasta correrlo, el panel guarda como antes (sin la duración de cada turno), las invitaciones
+con agenda propia avisan "Falta actualizar la base" y la página reserva con la duración única del negocio.
+
+Pruebas: `supabase/pruebas/correr.sh` (esquema y permisos), `node supabase/pruebas/e2e/nube-e2e.js` (la parte
+"Servicios y agenda propia") y `node pruebas/servicios.js` (el panel en modo de prueba).
+
 ## Que Supabase no pause el proyecto (25/11)
 
 En el plan gratis, Supabase pausa un proyecto que pasa 7 días casi sin uso (avisa por mail antes). Pausado, bookea.ar

@@ -562,6 +562,41 @@ Pedido del dueño: "imágenes para arrancar con nuestro Instagram", con `marca-b
 - **Arte (canvas-design):** "La semana" (`arte/semana.html`, filosofía "Hueco Encendido" en `arte/filosofia.md`): una semana de 3 canchas en turnos de 90 minutos, lo reservado en verde agua apagado y lo vacío encendido en naranja, con "Cada turno vacío es plata que no vuelve."
 - **La plantilla creció** (`marca-bookea`): `captura` (la pantalla real en marco de celular o de compu, con `recorte` y un círculo naranja `pin` que señala), el formato `destacada`, la foto en `disposicion` arriba (con `altoFoto`), completa o lado, y el cuadrado con márgenes para la grilla en 3:4.
 
+## Servicios y agenda propia de cada profesional (1/12, pedido del dueño)
+"Hay que diferenciar el panel cuando es de servicio o de deporte… cada uno de los profesionales del servicio posea su
+propio panel para ver su agenda… y el dueño de la peluquería poder ver a todos", "seleccionar entre cada profesional
+qué tipo de servicio ofrece y en relación a eso la duración", "cada negocio debería poder elegir la duración porque
+puede ofrecer más de un servicio". Un negocio es "de servicios" por su rubro (barbería, peluquería, estética, uñas,
+consultorios…: `esServicio` en `admin.js`); las canchas siguen igual que antes.
+- **Mi negocio (servicios):** en la segunda fila, **Servicios** (nombre, cuánto dura de a 5 minutos hasta la hora y
+  después de a 15, y precio con "$"; arranca con los de su rubro, por ejemplo Corte 30 min, Corte y barba 45, Barba 20) y
+  **Profesionales** (cada uno en una cajita gris con sus iniciales en noche, su nombre y chips verde agua con los
+  servicios que hace; un servicio nuevo viene tildado para todos). No hay "Cada turno dura" ni precios por horario.
+  "Así te ven" muestra el horario de hoy y los servicios con duración y precio. Validación: cada servicio con nombre y
+  precio, y cada profesional con al menos un servicio.
+- **Agenda (servicios):** el día de corrido, una columna por profesional y una fila cada 5 minutos (8px; 7px en el
+  celular): **cada turno es tan alto como lo que dura**, con su hora, el cliente, el estado y "10:00 a 10:45 · Corte y
+  barba" (los cortos muestran menos texto). Los ratos libres son botones verde agua pálido con "+ Libre", de qué hora a
+  qué hora y cuánto tiempo (tocarlos carga un turno ahí); antes de abrir y después de cerrar, rayado gris; una línea
+  verde agua marca la hora de ahora. El dueño elige a quién mirar con píldoras ("Todos", y cada profesional con sus
+  iniciales; la elegida en noche), y el riel de la derecha sigue a la elegida. La frase de arriba habla de tiempo libre
+  ("Quedan 9 h 40 min libres hoy entre todos"). La **semana**: una fila por profesional y en cada día cuántos turnos y
+  cuánto le queda libre, con el mismo calor verde agua.
+- **Agenda propia:** un profesional con su agenda entra y ve "Tu agenda" con su nombre en una píldora, solo su columna
+  y solo sus turnos (la base no le manda los de los demás). Cargar turno: "Con Nahuel" (sin elegir), sus servicios y las
+  horas que entran sin pisar a nadie (cada 15 minutos y justo al terminar otro turno). Bloquear: desde y hasta.
+- **Equipo (servicios):** al sumar a alguien, "Su agenda": **Atiende clientes** (viene elegido; su agenda es una nueva
+  con su nombre o la de un profesional que ya está, elegida sola si el nombre coincide) o **No atiende clientes** (ve
+  las de todos, por ejemplo el mostrador). En la lista, un chip noche "Su agenda: Nahuel"; "Cambiar agenda y permisos".
+- **Finanzas (servicios):** "Por profesional" y **"Por servicio"** (en vez de por horario); la ocupación habla "del
+  tiempo de atención". Clientes: "Los que más vienen".
+- **La página (bookea.ar):** el cliente elige el servicio (con su duración y su precio), el día y la hora: los
+  horarios salen de a lo que dura el servicio desde que abre, más los que siguen justo a otro turno; "¿Con quién?" ofrece
+  solo a los que hacen ese servicio y están libres ese rato. En la ficha, "Servicios y precios". Las barberías de
+  ejemplo (modo de prueba) tienen Corte 30, Corte y barba 45 y Barba 20.
+- **Modo de prueba:** una barbería de ejemplo, "Barbería Don Ruiz" (`barberia@example.com`, el dueño, y
+  `nahuel@example.com`, con su agenda propia; contraseña `bookea2026`), con tres profesionales y turnos de distinta duración.
+
 ## bookea.ar sin negocios de ejemplo (1/12)
 
 Pedido del dueño: "elimina todos los negocios de ejemplo, deja el de prueba de Bookea únicamente, que voy a tener clientes", y "dejame un archivo para verlo con ejemplos, uno que no esté subido".
