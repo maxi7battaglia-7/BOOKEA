@@ -4,7 +4,7 @@
 // en modo de prueba (vista previa, copia sin internet y pruebas: ver CON_EJEMPLOS). Los de verdad se abren con su link
 // (bookea.ar/su-link). El pago con Mercado Pago todavía está simulado: no se cobra nada.
 // Links que siguen andando: index.html?rubro=padel&zona=&dia=0&franja= (y reservar.html, que redirige acá)
-// abre los resultados; #sumate, #como-funciona, #funciones y #preguntas abren la parte para negocios.
+// abre los resultados; #sumate, #como-funciona, #atencion, #funciones y #preguntas abren la parte para negocios.
 (() => {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
@@ -17,7 +17,7 @@
 
   // ---------- Movimiento: tarjetas y secciones suben a su lugar al aparecer (clase .rise, en sitio.css) ----------
   // Espera a que suba la pantalla de carga; con "reducir movimiento" no hace nada.
-  const SUBEN = [".sec__head", ".now", ".vcard", ".rcard", ".ex", ".cell", ".join", ".faq h2", ".faq details", ".blk", ".chk__turno", ".pasos li", ".okban", ".tcard", ".panel", ".band", ".foot__top > *", ".empty"].join(", ");
+  const SUBEN = [".sec__head", ".now", ".vcard", ".rcard", ".ex", ".acomp__head", ".acomp__p", ".acomp__cta", ".cell", ".join", ".faq h2", ".faq details", ".blk", ".chk__turno", ".pasos li", ".okban", ".tcard", ".panel", ".band", ".foot__top > *", ".empty"].join(", ");
   let listoMov = false; const pendientes = [];
   const io = !reduce && "IntersectionObserver" in window ? new IntersectionObserver((ents) => ents.forEach((en) => {
     if (!en.isIntersecting) return;
@@ -1631,7 +1631,7 @@
       if (S.rubro === "futbol" && TAMS.includes(q.get("tam"))) S.tam = q.get("tam");
       return { page: "resultados" };
     }
-    if (["sumate", "como-funciona", "funciones", "preguntas"].includes(h)) return { page: "negocios", ir: h };
+    if (["sumate", "como-funciona", "atencion", "funciones", "preguntas"].includes(h)) return { page: "negocios", ir: h };
     if (h === "pick" || h === "reservar") return { page: "home", ir: "pick" };
     if (h === "mis-turnos") return { page: "turnos" }; // el botón de los mails de cada turno
     return { page: "home" };
@@ -1651,7 +1651,7 @@
   // se resuelve acá, reemplazando la entrada del historial para que "atrás" no quede en el mismo lugar
   window.addEventListener("hashchange", () => {
     const h = location.hash.slice(1);
-    const page = ["sumate", "como-funciona", "funciones", "preguntas"].includes(h) ? "negocios" : h === "pick" || h === "reservar" ? "home" : h === "mis-turnos" ? "turnos" : "";
+    const page = ["sumate", "como-funciona", "atencion", "funciones", "preguntas"].includes(h) ? "negocios" : h === "pick" || h === "reservar" ? "home" : h === "mis-turnos" ? "turnos" : "";
     if (!page) return;
     go(page, {}, true);
     if (page !== "turnos") requestAnimationFrame(() => scrollTo(h === "reservar" ? "pick" : h));

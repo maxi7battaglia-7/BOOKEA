@@ -674,6 +674,44 @@ dialog .row { margin-top: 6px; }
 .ph b { display: block; } .ph small { color: var(--ink-500); }
 .ph__s { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; } .ph__s span { text-align: center; padding: 5px 0; border: 1px solid var(--ink-200); border-radius: 7px; font: 500 12px var(--f-mono); } .ph__s .off { color: var(--ink-400); text-decoration: line-through; background: var(--ink-50); } .ph__s .pick { background: var(--accent-50); border-color: var(--accent); }
 
+/* Atención personalizada (1/12, pedido del dueño): un bloque noche (un "bloque vivo") con las tres promesas, cada una con
+   su pantallita blanca flotando, como los ejemplos de "Así funciona". Números 1 verde agua, 2 crema, 3 naranja. */
+.acomp { background: var(--ink-900); color: #fff; border-radius: var(--r-xl); padding: clamp(24px, 5vw, 64px); display: grid; gap: clamp(28px, 3.4vw, 44px); }
+.acomp__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px 40px; flex-wrap: wrap; }
+.acomp__eye { color: rgba(245, 236, 215, .7); }
+.acomp h2 { color: #fff; font-size: clamp(32px, 4.4vw, 56px); letter-spacing: -.045em; line-height: 1.04; margin-top: 10px; text-wrap: balance; }
+.acomp h2 em { display: block; font-style: normal; color: var(--accent); }
+.acomp__lead { color: rgba(245, 236, 215, .78); font-size: clamp(16px, 1.4vw, 18px); max-width: 40ch; }
+.acomp__pasos { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+@media (min-width: 900px) { .acomp__pasos { grid-template-columns: repeat(3, 1fr); } }
+.acomp__p { min-width: 0; background: var(--ink-800); border: 1px solid rgba(245, 236, 215, .1); border-radius: var(--r-l); padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.acomp__n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--f-mono); background: var(--ok); color: #fff; }
+.acomp__p:nth-child(2) .acomp__n { background: var(--crema); color: var(--ink-900); }
+.acomp__p:nth-child(3) .acomp__n { background: var(--accent); }
+.acomp__p h3 { color: #fff; font-size: 22px; letter-spacing: -.025em; }
+.acomp__p > p { color: rgba(245, 236, 215, .74); font-size: 15px; }
+.acomp__frag { margin-top: auto; background: var(--paper); color: var(--ink-900); border-radius: var(--r-m); padding: 14px; font-size: 14px; display: grid; gap: 10px; }
+.acomp__fila { display: flex; align-items: center; gap: 12px; }
+.acomp__fila .icon { width: 22px; height: 22px; color: var(--ok-ink); }
+.acomp__fila b { display: block; font-weight: 600; }
+.acomp__fila small { color: var(--ink-500); font-size: 12.5px; }
+.acomp__o { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-400); }
+.acomp__o::before, .acomp__o::after { content: ""; flex: 1; height: 1px; background: var(--ink-200); }
+.acomp__lista { list-style: none; gap: 9px; }
+.acomp__lista li { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.acomp__lista .icon { width: 14px; height: 14px; padding: 4px; box-sizing: content-box; border-radius: 50%; background: var(--ok-50); color: var(--ok-ink); stroke-width: 2.6; }
+.acomp__web { padding: 0; gap: 0; overflow: hidden; }
+.acomp__portada { position: relative; height: 112px; background: var(--ink-800); }
+.acomp__portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acomp__portada::after { content: ""; position: absolute; inset: 0; background: rgba(17, 21, 28, .42); }
+.acomp__portada span { position: absolute; z-index: 1; left: 14px; bottom: 10px; color: #fff; font-weight: 700; font-size: 20px; letter-spacing: -.03em; }
+.acomp__url { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 12px 14px; }
+.acomp__url span { white-space: nowrap; font: 500 12.5px var(--f-mono); color: var(--ink-600); }
+.acomp__url b { flex: none; background: var(--ink-900); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+.acomp__cta { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; }
+.acomp__cta p { color: rgba(245, 236, 215, .7); font-size: 15px; }
+@media (max-width: 600px) { .acomp { padding: 28px 18px; } .acomp__p { padding: 20px 18px; } }
+
 .join { background: var(--crema); border-radius: var(--r-xl); padding: clamp(24px, 5vw, 64px); display: grid; gap: 36px; }
 @media (min-width: 900px) { .join { grid-template-columns: 1.1fr .9fr; align-items: center; } }
 .join h2 { font-size: clamp(32px, 4.4vw, 56px); letter-spacing: -.045em; margin-bottom: 22px; }

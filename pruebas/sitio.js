@@ -267,6 +267,11 @@ const medir = () => {
       ok(await p.evaluate(() => [...document.querySelectorAll('#preguntas details')].every((d) => !d.open)), `${w} negocios: las preguntas arrancan cerradas`);
       await p.toca('#preguntas details:nth-of-type(2) summary'); await espera(p, 200);
       ok(await p.evaluate(() => document.querySelectorAll('#preguntas details')[1].open), `${w} negocios: las preguntas se abren`);
+      // Atención personalizada (1/12): las tres promesas y su botón, que baja al formulario
+      ok(await p.evaluate(() => document.querySelectorAll('#atencion .acomp__p').length === 3 && /Vamos a tu local/.test(document.querySelector('#atencion h2').textContent)), `${w} negocios: "Atención personalizada" con sus tres pasos`);
+      await p.locator('#atencion .acomp__cta .btn').scrollIntoViewIfNeeded(); await espera(p, 600);
+      await p.toca('#atencion .acomp__cta .btn'); await espera(p, 900);
+      ok(await p.evaluate(() => Math.abs(document.querySelector('#sumate').getBoundingClientRect().top) < 160), `${w} negocios: "Sumá tu negocio" de la atención personalizada baja al formulario`);
       await p.toca('.band [data-scroll="sumate"]'); await espera(p, 900);
 
       // ---------- "Sumá tu negocio" → registro → panel ----------
@@ -332,6 +337,8 @@ const medir = () => {
       // ---------- Links viejos ----------
       await p.ir(B + 'index.html#sumate');
       ok((await p.pagina()) === 'negocios' && await p.evaluate(() => Math.abs(document.querySelector('#sumate').getBoundingClientRect().top) < 160), `${w} link viejo index.html#sumate: abre el formulario`);
+      await p.ir(B + 'index.html#atencion');
+      ok((await p.pagina()) === 'negocios' && await p.evaluate(() => Math.abs(document.querySelector('#atencion').getBoundingClientRect().top) < 160), `${w} link index.html#atencion: abre la atención personalizada`);
       await p.evaluate(() => { window.__sinRecargar = 1; }); await p.toca('.tabbar [data-tab="home"], .top .brand'); await espera(p);
       await p.goto(B + '#preguntas'); await espera(p, 900);
       ok((await p.pagina()) === 'negocios' && await p.evaluate(() => window.__sinRecargar === 1 && (() => { const r = document.querySelector('#preguntas').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight - 100; })()), `${w} link #preguntas con la página ya abierta: va a las preguntas sin recargar`);

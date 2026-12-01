@@ -14,7 +14,7 @@
   <link rel="icon" href="marca/isotipo-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="marca/isotipo-192.png" />
   <link rel="preload" href="assets/fuentes/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="sitio.css?v=46" />
+  <link rel="stylesheet" href="sitio.css?v=47" />
 </head>
 <body>
   <script>document.documentElement.classList.add("js");</script>
@@ -66,6 +66,7 @@
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
       <symbol id="i-ticket" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
       <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="12" height="11" rx="2.5"/><path d="M15.5 10.6l5-2.9v8.6l-5-2.9z"/></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7"/></symbol>
@@ -265,6 +266,57 @@
           </ol>
         </div>
 
+        <!-- Atención personalizada (pedido del dueño, 1/12: "diferenciarnos sobre todo por la atención personalizada").
+             Solo lo que es verdad hoy: vamos al local (por ahora, en Mendoza), lo dejamos andando con el negocio
+             (en persona o por videollamada) y le armamos su página. Sin WhatsApp de Bookea ni promesas de tiempos. -->
+        <div class="wrap" style="padding-bottom:clamp(56px,8vw,104px)" id="atencion">
+          <section class="acomp" aria-labelledby="acomp-t">
+            <div class="acomp__head">
+              <div>
+                <p class="eyebrow acomp__eye">Atención personalizada</p>
+                <h2 id="acomp-t">Vamos a tu local <em>y te lo dejamos andando.</em></h2>
+              </div>
+              <p class="acomp__lead">Bookea no te deja solo con un sistema: del otro lado hay una persona. Cargamos todo con vos y te armamos tu página.</p>
+            </div>
+            <ol class="acomp__pasos">
+              <li class="acomp__p">
+                <span class="acomp__n" aria-hidden="true">1</span>
+                <h3>Vamos a tu local</h3>
+                <p>Vemos cómo trabajás hoy: tus canchas o tus profesionales, tus horarios y cómo cobrás. Si estás lejos, lo hacemos por videollamada.</p>
+                <div class="acomp__frag">
+                  <div class="acomp__fila"><svg class="icon" aria-hidden="true"><use href="#i-shop"/></svg><div><b>En tu local</b><small>Por ahora, en Mendoza</small></div></div>
+                  <span class="acomp__o">o</span>
+                  <div class="acomp__fila"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg><div><b>Por videollamada</b><small>Desde donde estés</small></div></div>
+                </div>
+              </li>
+              <li class="acomp__p">
+                <span class="acomp__n" aria-hidden="true">2</span>
+                <h3>Te lo dejamos andando</h3>
+                <p>Cargamos con vos lo que se reserva, los horarios, los precios y la seña, y te ayudamos a conectar tu Mercado Pago.</p>
+                <ul class="acomp__frag acomp__lista" aria-label="Lo que queda listo">
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Canchas o profesionales</li>
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Horarios y precios</li>
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>La seña con tu Mercado Pago</li>
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Tu link, listo para compartir</li>
+                </ul>
+              </li>
+              <li class="acomp__p">
+                <span class="acomp__n" aria-hidden="true">3</span>
+                <h3>Te armamos tu página</h3>
+                <p>Tu página en bookea.ar, con tus fotos, tu historia, tus horarios y el mapa. Vos nos pasás las fotos y la armamos nosotros.</p>
+                <div class="acomp__frag acomp__web" aria-hidden="true">
+                  <div class="acomp__portada"><img src="assets/m-barbero.webp" alt="" loading="lazy" decoding="async" /><span>Tu negocio</span></div>
+                  <div class="acomp__url"><span>bookea.ar/tu-negocio</span><b>Reservar turno</b></div>
+                </div>
+              </li>
+            </ol>
+            <div class="acomp__cta">
+              <button type="button" class="btn btn--primary btn--lg" data-scroll="sumate">Sumá tu negocio</button>
+              <p>Creás tu cuenta y coordinamos con vos.</p>
+            </div>
+          </section>
+        </div>
+
         <div class="wrap" style="padding-bottom:clamp(56px,8vw,104px)" id="funciones">
           <div class="sec__head">
             <div><p class="eyebrow">Funciones</p><h2>Lo que hace por vos</h2></div>
@@ -297,8 +349,8 @@
               <h2 id="join-t">Sumá tu negocio al proyecto.</h2>
               <ol>
                 <li><b>Creás tu cuenta</b> con tu email. Te mandamos un mail para confirmarlo.</li>
-                <li><b>Revisamos tu negocio.</b> Cuando está aprobado, entrás al panel con tu email y tu contraseña.</li>
-                <li><b>Armás tu agenda:</b> cargás lo que se reserva, los horarios y los precios.</li>
+                <li><b>Revisamos tu negocio y coordinamos con vos.</b> Cuando está aprobado, entrás al panel con tu email y tu contraseña.</li>
+                <li><b>Lo dejamos andando juntos:</b> en tu local o por videollamada, cargamos lo que se reserva, los horarios y los precios, y te armamos tu página.</li>
               </ol>
             </div>
             <!-- Primer paso del registro: sigue en el panel (admin.html) con estos datos ya cargados -->
@@ -318,6 +370,7 @@
         <div class="wrap faq" id="preguntas" style="padding-bottom:clamp(56px,8vw,104px)">
           <p class="eyebrow" style="margin-bottom:10px">FAQ</p>
           <h2>Preguntas frecuentes</h2>
+          <details name="faq"><summary>¿Me ayudan a ponerlo en marcha?</summary><p>Sí. Vamos a tu local (por ahora, en Mendoza) o lo hacemos por videollamada: cargamos con vos tus canchas o profesionales, los horarios, los precios y la seña, y te armamos tu página en bookea.ar. No lo tenés que hacer solo.</p></details>
           <details name="faq"><summary>¿Quién recibe la plata de la seña?</summary><p>Vos. Cada seña se cobra con tu cuenta de Mercado Pago y se acredita ahí, con los plazos de tu cuenta. Si cancelan a tiempo, la devolución sale sola de ese mismo cobro.</p></details>
           <details name="faq"><summary>¿Qué pasa si un cliente cancela?</summary><p>Se aplican tus reglas: hasta cuántas horas antes puede cancelar y si la seña se devuelve. El turno se libera solo y vuelve a estar disponible.</p></details>
           <details name="faq"><summary>¿Puedo seguir tomando turnos por teléfono?</summary><p>Sí. Los cargás en tu agenda en dos toques y conviven con los del link, así nunca se pisan.</p></details>
@@ -347,6 +400,7 @@
         <div class="foot__col">
           <p class="eyebrow">Negocios</p>
           <a href="#" data-go="negocios" data-scroll="sumate">Sumá tu negocio</a>
+          <a href="#" data-go="negocios" data-scroll="atencion">Atención personalizada</a>
           <a href="admin.html">Ingresar al panel</a>
         </div>
         <div class="foot__col">
@@ -399,9 +453,9 @@
   <dialog id="dlg"><h2 id="dlg-t"></h2><p id="dlg-p"></p><div class="row"><button class="btn btn--line" type="button" id="dlg-no">Volver</button><button class="btn btn--primary" type="button" id="dlg-si">Confirmar</button></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=46"></script>
-  <script src="cuenta.js?v=46"></script>
-  <script src="sitio.js?v=46"></script>
-  <script src="toque.js?v=46"></script>
+  <script src="config.js?v=47"></script>
+  <script src="cuenta.js?v=47"></script>
+  <script src="sitio.js?v=47"></script>
+  <script src="toque.js?v=47"></script>
 </body>
 </html>
