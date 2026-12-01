@@ -361,5 +361,72 @@
  {
   "salida": "salida/perfil.png",
   "formato": "perfil"
+ },
+ {
+  "salida": "salida/10a-atencion.png",
+  "formato": "posteo",
+  "estilo": "noche",
+  "foto": "fotos/sillones-barberia.jpg",
+  "disposicion": "arriba",
+  "altoFoto": "54%",
+  "foco": "50% 60%",
+  "rotulo": "Atención personalizada",
+  "titulo": "Del otro lado",
+  "resaltado": "hay una persona.",
+  "texto": "Vamos a tu local, cargamos todo con vos y te armamos tu página.",
+  "esquina": "1 / 4",
+  "credito": "Deslizá →"
+ },
+ {
+  "salida": "salida/10b-vamos-a-tu-local.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "foto": "fotos/padel-techada.jpg",
+  "disposicion": "arriba",
+  "altoFoto": "50%",
+  "rotulo": "En persona",
+  "titulo": "Vamos",
+  "resaltado": "a tu local.",
+  "texto": "Vemos cómo trabajás hoy: tus canchas o tus profesionales, tus horarios y cómo cobrás. Por ahora, en Mendoza; si estás lejos, por videollamada.",
+  "esquina": "2 / 4"
+ },
+ {
+  "salida": "salida/10c-te-lo-dejamos-andando.png",
+  "formato": "posteo",
+  "estilo": "naranja",
+  "captura": "capturas/panel-negocio.jpg",
+  "marco": "compu",
+  "url": "bookea.ar/admin",
+  "recorte": "0.06,0.03,0.67,0.6",
+  "rotulo": "Con vos",
+  "titulo": "Te lo dejamos",
+  "resaltado": "andando.",
+  "texto": "Cargamos lo que se reserva, los horarios, los precios y la seña, y te ayudamos a conectar tu Mercado Pago.",
+  "esquina": "3 / 4",
+  "credito": "Datos de ejemplo"
+ },
+ {
+  "salida": "salida/10d-te-armamos-tu-pagina.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/celu-pagina-taglio.jpg",
+  "recorte": "0,0.62",
+  "rotulo": "Tu página",
+  "titulo": "Te armamos",
+  "resaltado": "tu página.",
+  "boton": "Sumá tu negocio",
+  "esquina": "4 / 4",
+  "credito": "Página de ejemplo"
+ },
+ {
+  "salida": "salida/historia-5-atencion.png",
+  "formato": "historia",
+  "estilo": "noche",
+  "motivo": "ranura",
+  "rotulo": "Atención personalizada",
+  "titulo": "Vamos a tu local",
+  "resaltado": "y te lo dejamos andando.",
+  "texto": "Cargamos todo con vos y te armamos tu página. Por ahora, en Mendoza; si no, por videollamada.",
+  "boton": "Sumá tu negocio"
  }
 ]

@@ -19,6 +19,7 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | 07 | `07a` … `07e` | Carrusel para negocios: agenda, seña, finanzas y tu página |
 | 08 | `08-cobra-la-sena.png` | Cuadrada, solo letra: "Cobrá la seña al reservar." |
 | 09 | `09-sin-llamar.png` | Cuadrada: "Sin llamar ni esperar respuesta." |
+| 10 | `10a` … `10d` | Carrusel "Atención personalizada" (1/12): del otro lado hay una persona, vamos a tu local, te lo dejamos andando, te armamos tu página. Va después del 09 (o antes del Reel) |
 
 ## El perfil
 
@@ -27,7 +28,7 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | Nombre | Bookea · Turnos online (entra en la búsqueda) |
 | Usuario | @bookea (si está tomado: @bookea.ar o @bookeaok) |
 | Categoría | Sitio web (o una parecida: Empresa de internet, Servicio de reservas) |
-| Presentación (bio) | La elegida (1/12, más llamativa, 136 caracteres de 150): ⚡ Reservá turnos en segundos / 🎾 Pádel · ⚽ Fútbol · 💈 Barberías y más / 📅 Ves lo libre, reservás y pagás la seña / 👇 Reservá o sumá tu negocio. Otras dos: "¿Seguís llamando para pedir turno? 📞 / En Bookea ves los horarios libres y reservás en segundos ⚡ / Canchas, barberías y más 👇" y "Reservá turnos en segundos ⚡ / 🙋 Clientes: elegís horario y pagás la seña al toque / 🏪 Negocios: tu agenda online, con la seña cobrada / 👇 Entrá". El link no hace falta escribirlo: va en "Enlaces" y se ve abajo |
+| Presentación (bio) | La elegida (1/12, con la atención personalizada; 146 caracteres de 150): ⚡ Reservá turnos en segundos / 🎾 Pádel · ⚽ Fútbol · 💈 Barberías y más / 📅 Ves lo libre, reservás y pagás la seña / 🤝 Negocios: te lo dejamos andando. Otras: la misma con "👇 Reservá o sumá tu negocio" en el último renglón; "¿Seguís llamando para pedir turno? 📞 / En Bookea ves los horarios libres y reservás en segundos ⚡ / Canchas, barberías y más 👇"; y "Reservá turnos en segundos ⚡ / 🙋 Clientes: elegís horario y pagás la seña al toque / 🏪 Negocios: tu agenda online, con la seña cobrada / 👇 Entrá". El link no hace falta escribirlo: va en "Enlaces" y se ve abajo |
 | Enlace | https://bookea.ar |
 | Mail de contacto | hola@bookea.ar, solo si ya te llega (el reenvío de Cloudflare) |
 | Foto de perfil | `perfil.png` (Instagram la recorta en círculo; la B queda entera) |
@@ -56,7 +57,7 @@ Las historias duran 24 horas; guardadas en una destacada quedan fijas debajo de 
 | Bookea | `destacada-bookea.png` | `historia-1-hola.png` (el saludo del primer día) | https://bookea.ar |
 | Reservar | `destacada-reservar.png` | `historia-2-padel.png`, `historia-3-barberia.png` | https://bookea.ar |
 | Cómo funciona | `destacada-como-funciona.png` | `historia-como-1.png` a `historia-como-4.png`, en orden | https://bookea.ar |
-| Negocios | `destacada-negocios.png` | `historia-4-negocios.png` | https://bookea.ar/#sumate |
+| Negocios | `destacada-negocios.png` | `historia-4-negocios.png` y `historia-5-atencion.png` (vamos a tu local y te lo dejamos andando) | https://bookea.ar/#sumate (la 5: https://bookea.ar/#atencion) |
 | Preguntas | `destacada-preguntas.png` | `historia-pregunta-1.png` a `historia-pregunta-4.png` | https://bookea.ar |
 
 La portada se cambia en "Editar destacada" → "Editar portada". Las capturas de "Cómo funciona" son de un lugar de ejemplo y lo dicen abajo.
@@ -104,6 +105,13 @@ Cobrá la seña al reservar. Con Mercado Pago, directo a tu cuenta. Si te cancel
 **09 · Sin llamar**
 Sin llamar ni esperar respuesta: en bookea.ar ves lo libre y reservás en el momento.
 
+**10 · Atención personalizada (carrusel)**
+Del otro lado hay una persona. Cuando te sumás a Bookea:
+· Vamos a tu local y vemos cómo trabajás hoy (por ahora, en Mendoza; si estás lejos, por videollamada).
+· Te lo dejamos andando: cargamos con vos lo que se reserva, los horarios, los precios y la seña, y te ayudamos a conectar tu Mercado Pago.
+· Te armamos tu página en bookea.ar, con tus fotos y tu historia.
+Sumá tu negocio en bookea.ar. La página y el panel de las capturas son de ejemplo.
+
 Hashtags (opcionales, al final): #turnos #reservas #turnosonline
 
 ## Fotos
@@ -118,6 +126,9 @@ Cada foto se usa una sola vez. Ninguna lleva nombres en la imagen ni pide crédi
 | 09 | `fotos/celu-cafe.jpg` | Wikimedia Commons, "Hands-coffee-smartphone-technology" (CC0) |
 | Historia 2 | `fotos/padel-techada.jpg` | Wikimedia Commons, "Padel court12" (CC0) |
 | Historia 3 | `fotos/barberia-noche.jpg` | Wikimedia Commons, "Fashion stylists - Jorj Barber shop" (CC0) |
+| 10a | `fotos/sillones-barberia.jpg` | Wikimedia Commons, "Phoenix Old Spaghetti Factory restaurant barber chairs" de Tomwsulcer (CC0) |
+| 10b | `fotos/padel-techada.jpg` | La misma de la historia 2 (CC0) |
+| 10d | `capturas/celu-pagina-taglio.jpg` | La página de ejemplo TAGLIO FINO (barbería inventada, con fotos CC0 y dos de Nenad Stojković, CC BY 2.0, que en la captura no se ven) |
 | Reel | `assets/p-espera.webp`, `fotos/futbol-noche.jpg` y `fotos/barbero-sombrero.jpg` | La de pádel es del dueño; la de fútbol, la de arriba; la de barbería, Wikimedia Commons, "Hair fashion - Barbershop In Iran - Mashhad city" de Mostafa Meraji (CC0) |
 
 ## Para rearmarlo
