@@ -1,0 +1,301 @@
+<!doctype html>
+<!-- Reel "Esto es Bookea" (1080×1920, 16,8 s). No se mira en vivo: armar-reel.js llama a render(t) cuadro por cuadro
+     (t en segundos) y saca una foto de cada uno, así el video sale parejo aunque la compu sea lenta.
+     Marca: skill marca-bookea (paleta fija, Inter Tight / JetBrains Mono / Archivo, la B de la pantalla de carga del
+     sitio, la Ranura Viva y una sola diagonal de 10°: la cortina naranja). Capturas reales de bookea.ar (un lugar de
+     ejemplo, y lo dice). Se puede abrir sola para probar: reel.html#7.2 muestra el cuadro del segundo 7,2. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reel · Esto es Bookea</title>
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/inter-tight.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Archivo"; src: url("../../../.claude/skills/marca-bookea/assets/fuentes/Archivo-Variable.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { --noche: #11151c; --naranja: #e4572e; --verde: #1fa08c; --crema: #f5ecd7; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--noche); }
+#v { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--noche); color: var(--crema);
+  font-family: "Inter Tight", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.capa { position: absolute; inset: 0; }
+.abs { position: absolute; }
+.rot { font: 500 30px/1.2 "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.rot::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--verde); flex: none; }
+.tit { font-weight: 700; letter-spacing: -.035em; line-height: 1; white-space: nowrap; }
+.tit em { font-style: normal; color: var(--naranja); }
+/* cada renglón sube desde abajo de su propia ranura, como el título del inicio del sitio */
+.ln { display: block; overflow: hidden; padding: 0 .04em .1em; margin: 0 -.04em -.1em; }
+.ln > span { display: inline-block; }
+
+/* ---------- A: la pregunta ---------- */
+#A .tit { left: 80px; top: 430px; font-size: 166px; }
+#A .rot { left: 84px; top: 330px; color: rgba(245,236,215,.62); }
+.llama { left: 84px; top: 1190px; display: inline-flex; align-items: center; gap: 18px; padding: 22px 34px; border-radius: 999px;
+  border: 2px solid rgba(245,236,215,.22); font: 500 32px/1 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--crema); }
+.llama i { width: 18px; height: 18px; border-radius: 50%; background: var(--verde); }
+.llama.no { border-color: var(--naranja); color: var(--naranja); }
+.llama.no i { background: var(--naranja); }
+
+/* ---------- B: la respuesta (la grilla de turnos dibuja la B) ---------- */
+#grilla { left: 110px; top: 280px; width: 860px; }
+#grilla svg { display: block; width: 100%; height: auto; overflow: visible; }
+#B .tit { left: 80px; top: 1236px; font-size: 128px; }
+
+/* ---------- C: la cortina naranja y el celular con la app de verdad ---------- */
+#C { background: var(--naranja); color: var(--noche); }
+#C .rot { left: 84px; top: 292px; color: rgba(17,21,28,.72); }
+#C .rot::before { background: var(--noche); }
+.paso { left: 80px; top: 346px; font-size: 104px; }
+.paso em { color: var(--crema); }
+.nota { left: 84px; top: 478px; font: 500 22px/1.2 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: rgba(17,21,28,.6); }
+#tel { left: 306px; top: 540px; width: 468px; height: 980px; border-radius: 72px; background: var(--noche); padding: 14px; }
+#pantalla { position: relative; width: 440px; height: 952px; border-radius: 58px; overflow: hidden; background: #fff; }
+#pantalla img { position: absolute; left: 0; top: 0; width: 440px; height: 952px; }
+.pin { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: var(--naranja); box-shadow: 0 0 0 7px #fff; }
+.onda { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; border: 5px solid var(--naranja); }
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 22px 30px; border-radius: 999px; background: var(--noche); color: var(--crema);
+  font: 600 32px/1 "Inter Tight", sans-serif; letter-spacing: -.01em; white-space: nowrap; transform-origin: var(--o, 0 50%); }
+.chip i { width: 16px; height: 16px; border-radius: 50%; background: var(--verde); flex: none; }
+
+/* ---------- D: los rubros, con fotos reales ---------- */
+.foto { overflow: hidden; }
+.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rubro { left: 80px; top: 1210px; padding: 18px 36px 30px; background: var(--noche); color: var(--crema); font-size: 156px; }
+.rubro em { font-style: normal; color: var(--naranja); }
+.cuenta { left: 84px; top: 1150px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .16em; color: var(--crema); padding: 10px 14px; background: var(--noche); }
+#todo { background: var(--crema); color: var(--noche); }
+#todo .tit { left: 80px; top: 560px; font-size: 150px; }
+#todo .rot { left: 84px; top: 460px; color: #6f6656; }
+
+/* ---------- E: el cierre ---------- */
+#E { text-align: center; }
+#E svg { left: 390px; top: 380px; width: 300px; height: 300px; overflow: hidden; }
+.palabra { left: 0; right: 0; top: 724px; font: 700 128px/1 "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -.03em; }
+#E .tit { left: 0; right: 0; top: 960px; font-size: 104px; }
+.boton { left: 50%; top: 1250px; display: inline-flex; align-items: center; gap: 18px; padding: 34px 58px; border-radius: 22px; background: var(--naranja);
+  color: #fff; font-weight: 700; font-size: 56px; letter-spacing: -.02em; white-space: nowrap; }
+.boton b { font-weight: 700; font-size: 1.15em; line-height: 1; transform: translateY(-.04em); }
+.chico { left: 0; right: 0; top: 1442px; font: 500 26px/1.3 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: rgba(245,236,215,.62); }
+</style>
+</head>
+<body>
+<div id="v">
+  <!-- A -->
+  <section class="capa" id="A">
+    <p class="rot abs">Pádel · Fútbol · Tenis · Barberías</p>
+    <h1 class="tit abs"><span class="ln"><span>¿Seguís</span></span><span class="ln"><span>llamando</span></span><span class="ln"><span>para pedir</span></span><span class="ln"><span><em>turno?</em></span></span></h1>
+    <p class="llama abs"><i></i><span>Llamando</span></p>
+  </section>
+  <!-- B -->
+  <section class="capa" id="B">
+    <div class="abs" id="grilla"></div>
+    <h2 class="tit abs"><span class="ln"><span>Reservá turnos</span></span><span class="ln"><span><em>en segundos.</em></span></span></h2>
+  </section>
+  <!-- C -->
+  <section class="capa" id="C">
+    <p class="rot abs"><span id="paso-n">Paso 1 de 4</span></p>
+    <h2 class="tit abs paso"><span class="ln"><span>Elegí <em>el lugar.</em></span></span></h2>
+    <h2 class="tit abs paso"><span class="ln"><span>Tocá <em>el horario.</em></span></span></h2>
+    <h2 class="tit abs paso"><span class="ln"><span>Pagá <em>la seña.</em></span></span></h2>
+    <h2 class="tit abs paso"><span class="ln"><span>Listo. <em>Confirmado.</em></span></span></h2>
+    <p class="nota abs">Capturas reales de bookea.ar · un lugar de ejemplo</p>
+    <div class="abs" id="tel"><div id="pantalla">
+      <img src="../capturas/celu-inicio.jpg" alt=""><img src="../capturas/celu-horario.jpg" alt=""><img src="../capturas/celu-pago.jpg" alt=""><img src="../capturas/celu-turnos.jpg" alt="">
+      <span class="onda"></span><span class="pin"></span>
+    </div></div>
+    <p class="chip abs" style="left:40px;top:812px;--o:100% 50%"><i></i>Pádel · Fútbol · Tenis</p>
+    <p class="chip abs" style="left:640px;top:1000px"><i></i>21:00 · 3 libres</p>
+    <p class="chip abs" style="left:40px;top:1240px;--o:100% 50%"><i></i>Te lo guardamos 10 min</p>
+    <p class="chip abs" style="left:620px;top:1300px"><i></i>Te llega por mail</p>
+  </section>
+  <!-- D -->
+  <section class="capa foto" id="d0"><img src="../../../assets/p-espera.webp" alt="" style="object-position:62% 50%"></section>
+  <section class="capa foto" id="d1"><img src="../fotos/futbol-noche.jpg" alt="" style="object-position:50% 50%"></section>
+  <section class="capa foto" id="d2"><img src="../fotos/barbero-sombrero.jpg" alt="" style="object-position:34% 50%"></section>
+  <section class="capa" id="dlab">
+    <p class="cuenta abs" id="cuenta">01 / 03</p>
+    <p class="tit abs rubro" id="rubro">Pádel.</p>
+  </section>
+  <section class="capa" id="todo">
+    <p class="rot abs">Y no solo eso</p>
+    <h2 class="tit abs"><span class="ln"><span>Todo negocio</span></span><span class="ln"><span>que trabaja</span></span><span class="ln"><span><em>con turnos.</em></span></span></h2>
+  </section>
+  <!-- E -->
+  <section class="capa" id="E">
+    <svg class="abs" viewBox="0 0 1000 1000" aria-hidden="true">
+      <defs><mask id="panzas" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+        <path d="M391,180 H520 A175,175 0 0 1 520,530 H391 Z" fill="#fff"/><path d="M391,426 H545 A197,197 0 0 1 545,820 H391 Z" fill="#fff"/>
+        <path d="M391,284 H520 A71,71 0 0 1 520,426 H391 Z" fill="#000"/><path d="M391,530 H545 A93,93 0 0 1 545,716 H391 Z" fill="#000"/>
+      </mask></defs>
+      <g transform="translate(8,0)">
+        <g mask="url(#panzas)">
+          <polygon id="b-verde" points="0,0 1000,0 1000,553.38 0,377.06" fill="#1fa08c"/>
+          <polygon id="b-naranja" points="0,377.06 1000,553.38 1000,1000 0,1000" fill="#e4572e"/>
+        </g>
+        <rect id="b-asta" x="255" y="180" width="136" height="640" fill="#f5ecd7"/>
+      </g>
+    </svg>
+    <p class="palabra abs">Bookea</p>
+    <h2 class="tit abs"><span class="ln"><span>Reservá turnos</span></span><span class="ln"><span><em>en segundos.</em></span></span></h2>
+    <p class="boton abs">Entrá a bookea.ar <b>›</b></p>
+    <p class="chico abs">¿Tenés un negocio con turnos? Sumalo.</p>
+  </section>
+</div>
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const cl = (x) => (x > 0 ? Math.min(1, x) : 0); // también NaN → 0
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const expo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const suave = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const rebote = (x) => { const c = 1.55; return x <= 0 ? 0 : x >= 1 ? 1 : 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const ver = (el, si) => { el.style.visibility = si ? "visible" : "hidden"; };
+const azar = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+
+// ---------- La grilla de turnos (Ranura Viva, la misma geometría de la skill marca-bookea, en tinta crema) ----------
+const LLENAS = [], VACIAS = [];
+(function ranura() {
+  const C = 21, F = 48, ROT = 9, W = 178, gapC = 1.05, gapDia = 2.6, gapF = .95, hR = 2.75;
+  const anchoUtil = W - ROT - 6 * gapDia - 14 * gapC, wR = anchoUtil / C, top = 7, x0 = ROT, H = top + F * (hR + gapF) + 2;
+  const colX = (c) => x0 + c * (wR + gapC) + Math.floor(c / 3) * (gapDia - gapC), filY = (f) => top + f * (hR + gapF);
+  const d = (x, y, cx, cy) => Math.hypot(x - cx, y - cy);
+  const enB = (x, y) => {
+    if (x >= 263 && x <= 399 && y >= 180 && y <= 820) return "#f5ecd7";
+    const arriba = ((x >= 399 && x <= 528 && y >= 180 && y <= 530) || (x > 528 && d(x, y, 528, 355) <= 175))
+      && !((x >= 399 && x <= 528 && y >= 284 && y <= 426) || (x > 528 && d(x, y, 528, 355) <= 71));
+    const abajo = ((x >= 399 && x <= 553 && y >= 426 && y <= 820) || (x > 553 && d(x, y, 553, 623) <= 197))
+      && !((x >= 399 && x <= 553 && y >= 530 && y <= 716) || (x > 553 && d(x, y, 553, 623) <= 93));
+    if (!arriba && !abajo) return null;
+    return y < 377.06 + (553.38 - 377.06) * (x - 8) / 1000 ? "#1fa08c" : "#e4572e";
+  };
+  const altoB = (F - 4) * (hR + gapF), esc = altoB / 640, anchoB = (750 - 263) * esc;
+  const bx0 = x0 + (W - x0 - anchoB) / 2 + 4, by0 = filY(2);
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H.toFixed(2)}`);
+  const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  const rotulos = [];
+  ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"].forEach((dn, i) => { const cx = (colX(i * 3) + colX(i * 3 + 2) + wR) / 2;
+    const e = el("text", { x: cx.toFixed(2), y: 4, "text-anchor": "middle", "font-family": "JetBrains Mono", "font-weight": 500, "font-size": 2.2, "letter-spacing": .5, fill: "#f5ecd7", "fill-opacity": .5 }); e.textContent = dn; rotulos.push(e); });
+  for (let f = 0; f <= F; f += 8) { const m = 9 * 60 + f * 15;
+    const e = el("text", { x: 0, y: (filY(f) + hR * .8).toFixed(2), "font-family": "JetBrains Mono", "font-weight": 500, "font-size": 2, fill: "#f5ecd7", "fill-opacity": .45 });
+    e.textContent = String(Math.floor(m / 60)).padStart(2, "0") + ":00"; rotulos.push(e); }
+  const lleno = [];
+  for (let f = 0; f < F; f++) { lleno[f] = []; for (let c = 0; c < C; c++) lleno[f][c] = enB(263 + (colX(c) + wR / 2 - bx0) / esc, 180 + (filY(f) + hR / 2 - by0) / esc); }
+  const vecina = (f, c) => [[f - 1, c], [f + 1, c], [f, c - 1], [f, c + 1]].some(([a, b]) => lleno[a] && lleno[a][b]);
+  let n = 0;
+  for (let f = 0; f < F; f++) for (let c = 0; c < C; c++) {
+    const x = colX(c), y = filY(f), col = lleno[f][c] && vecina(f, c) ? lleno[f][c] : null;
+    VACIAS.push(el("rect", { x: (x + .1).toFixed(2), y: (y + .1).toFixed(2), width: (wR - .2).toFixed(2), height: hR - .2, rx: (hR - .2) / 2, fill: "none", stroke: "rgba(245,236,215,.16)", "stroke-width": .18 }));
+    if (col) {
+      const r = el("rect", { x: x.toFixed(2), y: y.toFixed(2), width: wR.toFixed(2), height: hR, rx: hR / 2, fill: col });
+      // los turnos se van ocupando como en una semana de verdad: de arriba abajo, pero salteados
+      LLENAS.push({ r, cx: x + wR / 2, cy: y + hR / 2, ord: .62 * azar(n++) + .38 * f / F });
+    }
+  }
+  LLENAS.rotulos = rotulos;
+  $("#grilla").append(svg);
+})();
+
+// ---------- Tiempos (segundos) ----------
+const DUR = 16.8;
+const T = [5.55, 7.0, 8.45, 9.9];            // cada paso del celular
+const FIN_C = 11.35, D0 = 11.35, DD = .55;        // los rubros: tres fotos de 0,55 s
+const TODO = D0 + 3 * DD, E0 = TODO + 1.3;      // "Todo negocio que trabaja con turnos" y el cierre
+// dónde toca el dedo en cada pantalla (en puntos de la pantalla del celular, 390 de ancho)
+const TOQUES = [[85, 415], [73, 535], [316, 811], null];
+
+function lineas(cont, t, entra, sale = Infinity, paso = .1, dur = .62) {
+  $$(".ln > span", cont).forEach((s, i) => {
+    const p = expo(seg(t, entra + i * paso, entra + i * paso + dur)), q = sale === Infinity ? 0 : suave(seg(t, sale + i * .04, sale + i * .04 + .34));
+    s.style.transform = `translateY(${((1 - p) * 112 - q * 112).toFixed(2)}%)`;
+  });
+}
+
+function render(t) {
+  // A: la pregunta
+  const A = $("#A"); ver(A, t < 2.75);
+  lineas(A, t, .12, 2.25);
+  const rA = $("#A .rot"); rA.style.opacity = (seg(t, .05, .4) * (1 - seg(t, 2.2, 2.45))).toFixed(3);
+  const ll = $(".llama"), no = t >= 1.6;
+  ll.classList.toggle("no", no);
+  $("span", ll).textContent = no ? "Sin respuesta" : "Llamando" + ".".repeat(Math.floor(t * 4) % 4);
+  ll.style.opacity = (seg(t, .7, .95) * (1 - seg(t, 2.2, 2.45))).toFixed(3);
+  ll.style.transform = `translateY(${((1 - expo(seg(t, .7, 1.2))) * 30).toFixed(1)}px) scale(${no ? (1 + .06 * Math.sin(seg(t, 1.6, 1.9) * Math.PI)).toFixed(3) : 1})`;
+
+  // B: la grilla se llena y dibuja la B; abajo, el lema
+  const B = $("#B"); ver(B, t >= 2.3 && t < 5.7);
+  const vac = seg(t, 2.35, 2.75);
+  VACIAS.forEach((r) => r.setAttribute("stroke-opacity", vac.toFixed(3)));
+  LLENAS.rotulos.forEach((r) => r.setAttribute("opacity", vac.toFixed(3)));
+  LLENAS.forEach(({ r, cx, cy, ord }) => {
+    const a = 2.55 + ord * 1.25, p = seg(t, a, a + .24), s = .25 + .75 * rebote(p);
+    r.setAttribute("opacity", cl(p * 3).toFixed(3));
+    r.setAttribute("transform", p >= 1 ? "" : `translate(${cx} ${cy}) scale(${s.toFixed(3)}) translate(${-cx} ${-cy})`);
+  });
+  lineas(B, t, 3.85);
+
+  // C: la cortina naranja (la diagonal de 10°) y el celular
+  const C = $("#C"); ver(C, t >= 5.0 && t < FIN_C);
+  const y = 1920 + 10 - suave(seg(t, 5.0, 5.55)) * (1920 + 200);
+  C.style.clipPath = t < 5.55 ? `polygon(0 ${y.toFixed(1)}px, 1080px ${(y + 190).toFixed(1)}px, 1080px 1920px, 0 1920px)` : "none";
+  const tel = $("#tel"); tel.style.transform = `translateY(${((1 - expo(seg(t, 5.25, 6.05))) * 1100).toFixed(1)}px)`;
+  let pos = 0; for (let k = 1; k < 4; k++) pos += suave(seg(t, T[k] - .34, T[k]));
+  $$("#pantalla img").forEach((im, i) => { im.style.transform = `translateX(${((i - pos) * 440).toFixed(1)}px)`; });
+  const k = T.reduce((a, x, i) => (t >= x - .2 ? i : a), 0);
+  $("#paso-n").textContent = `Paso ${k + 1} de 4`;
+  $("#C .rot").style.opacity = seg(t, 5.45, 5.8).toFixed(3);
+  $(".nota").style.opacity = seg(t, 5.7, 6.1).toFixed(3);
+  $$(".paso").forEach((h, i) => {
+    const p = expo(seg(t, T[i] - .2, T[i] + .4)), q = i < 3 ? suave(seg(t, T[i + 1] - .32, T[i + 1] - .04)) : 0;
+    $(".ln > span", h).style.transform = `translateY(${((1 - p) * 112 - q * 112).toFixed(2)}%)`;
+  });
+  // el toque: aparece, se hunde y deja una onda
+  const pin = $(".pin"), onda = $(".onda"), tq = TOQUES[k], e = 440 / 390;
+  if (tq) {
+    const a = T[k] + .25, p = rebote(seg(t, a, a + .22)), fuera = k < 3 ? seg(t, T[k + 1] - .42, T[k + 1] - .3) : 0;
+    const hunde = 1 - .14 * Math.sin(seg(t, a + .3, a + .5) * Math.PI);
+    pin.style.left = onda.style.left = (tq[0] * e).toFixed(1) + "px"; pin.style.top = onda.style.top = (tq[1] * e).toFixed(1) + "px";
+    pin.style.opacity = (cl(p * 2) * (1 - fuera)).toFixed(3); pin.style.transform = `scale(${(p * hunde).toFixed(3)})`;
+    const o = seg(t, a + .4, a + 1); onda.style.opacity = (o > 0 && o < 1 ? 1 - o : 0).toFixed(3); onda.style.transform = `scale(${(1 + o * 1.8).toFixed(3)})`;
+  } else { pin.style.opacity = onda.style.opacity = 0; }
+  $$(".chip").forEach((c, i) => {
+    const a = T[i] + .45, p = rebote(seg(t, a, a + .34)), fuera = i < 3 ? seg(t, T[i + 1] - .36, T[i + 1] - .2) : seg(t, FIN_C - .3, FIN_C - .1);
+    c.style.opacity = (cl(p * 2) * (1 - fuera)).toFixed(3); c.style.transform = `scale(${(.4 + .6 * p).toFixed(3)})`;
+  });
+
+  // D: los rubros, cortes secos con la foto que se acerca
+  const NOM = ["Pádel.", "Fútbol.", "Barberías."];
+  let cual = -1;
+  ["#d0", "#d1", "#d2"].forEach((id, i) => {
+    const a = D0 + i * DD, en = t >= a && t < a + DD; ver($(id), en); if (en) cual = i;
+    $("img", $(id)).style.transform = `scale(${(1.14 - .14 * expo(seg(t, a, a + DD))).toFixed(4)})`;
+  });
+  const lab = $("#dlab"); ver(lab, cual >= 0);
+  if (cual >= 0) {
+    const a = D0 + cual * DD, p = expo(seg(t, a, a + .28));
+    $("#rubro").textContent = NOM[cual]; $("#cuenta").textContent = `0${cual + 1} / 03`;
+    $("#rubro").style.transform = `translateY(${((1 - p) * 60).toFixed(1)}px)`; $("#rubro").style.opacity = cl(p * 1.6).toFixed(3);
+    $("#cuenta").style.opacity = p.toFixed(3);
+  }
+  const todo = $("#todo"); ver(todo, t >= TODO && t < E0);
+  lineas(todo, t, TODO + .02, Infinity, .09, .5);
+  $("#todo .rot").style.opacity = seg(t, TODO, TODO + .25).toFixed(3);
+
+  // E: la B se arma como en la pantalla de carga del sitio, y el cierre
+  const E = $("#E"); ver(E, t >= E0);
+  const asta = expo(seg(t, E0 + .05, E0 + .57)), verde = expo(seg(t, E0 + .31, E0 + .95)), nar = expo(seg(t, E0 + .41, E0 + 1.05));
+  $("#b-asta").setAttribute("transform", `translate(0 820) scale(1 ${Math.max(.0001, asta).toFixed(4)}) translate(0 -820)`);
+  $("#b-verde").setAttribute("transform", `translate(0 ${(-(1 - verde) * 560).toFixed(1)})`);
+  $("#b-naranja").setAttribute("transform", `translate(0 ${((1 - nar) * 560).toFixed(1)})`);
+  const pal = expo(seg(t, E0 + .75, E0 + 1.35)); const w = $(".palabra"); w.style.opacity = pal.toFixed(3); w.style.transform = `translateY(${((1 - pal) * 18).toFixed(1)}px)`;
+  lineas(E, t, E0 + .9);
+  const b = rebote(seg(t, E0 + 1.3, E0 + 1.7)); const bo = $(".boton");
+  bo.style.opacity = cl(b * 2).toFixed(3); bo.style.transform = `translateX(-50%) scale(${(.6 + .4 * b).toFixed(3)})`;
+  const ch = seg(t, E0 + 1.55, E0 + 1.95); $(".chico").style.opacity = ch.toFixed(3);
+}
+
+window.DUR = DUR;
+window.listo = Promise.all([document.fonts.ready, ...$$("img").map((i) => i.decode().catch(() => {}))]).then(() => { render(parseFloat(location.hash.slice(1)) || 0); return true; });
+</script>
+</body>
+</html>

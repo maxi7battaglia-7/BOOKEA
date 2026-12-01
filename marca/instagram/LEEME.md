@@ -27,10 +27,25 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | Nombre | Bookea · Turnos online (entra en la búsqueda) |
 | Usuario | @bookea (si está tomado: @bookea.ar o @bookeaok) |
 | Categoría | Sitio web (o una parecida: Empresa de internet, Servicio de reservas) |
-| Presentación (bio) | Reservá turnos en segundos. / Ves los horarios libres, reservás y pagás la seña desde el celu. / ¿Tenés un negocio con turnos? Sumalo en bookea.ar (tres renglones, 142 caracteres) |
+| Presentación (bio) | La elegida (1/12, más llamativa, 136 caracteres de 150): ⚡ Reservá turnos en segundos / 🎾 Pádel · ⚽ Fútbol · 💈 Barberías y más / 📅 Ves lo libre, reservás y pagás la seña / 👇 Reservá o sumá tu negocio. Otras dos: "¿Seguís llamando para pedir turno? 📞 / En Bookea ves los horarios libres y reservás en segundos ⚡ / Canchas, barberías y más 👇" y "Reservá turnos en segundos ⚡ / 🙋 Clientes: elegís horario y pagás la seña al toque / 🏪 Negocios: tu agenda online, con la seña cobrada / 👇 Entrá". El link no hace falta escribirlo: va en "Enlaces" y se ve abajo |
 | Enlace | https://bookea.ar |
 | Mail de contacto | hola@bookea.ar, solo si ya te llega (el reenvío de Cloudflare) |
 | Foto de perfil | `perfil.png` (Instagram la recorta en círculo; la B queda entera) |
+
+## Reel de presentación
+
+`salida/reel-presentacion.mp4` (1080×1920, 16,8 s, sin sonido) con su portada `salida/reel-portada.png` (la pregunta; otra con la B: `reel-portada-b.png`). Arranca con la pregunta "¿Seguís llamando para pedir turno?" (y el cartelito "Llamando…" que pasa a "Sin respuesta"), la grilla de turnos dibuja la B con "Reservá turnos en segundos.", la cortina naranja (la única diagonal) trae el celular con las capturas reales en cuatro pasos (elegí el lugar, tocá el horario, pagá la seña, listo), cortes con fotos de pádel, fútbol y barbería, "Todo negocio que trabaja con turnos." y cierra con la B que se arma como en la pantalla de carga del sitio y "Entrá a bookea.ar".
+
+Para subirlo: Crear → Reel → elegir el video → sumarle música de la biblioteca de Instagram (algo con ritmo; el video no trae sonido) → Siguiente → "Editar portada" → "Agregar desde el carrete" → `reel-portada.png` → dejar prendido "Compartir también en Feed" (así queda en la grilla).
+
+Texto del Reel:
+¿Seguís llamando para pedir turno? En Bookea ves los horarios libres, reservás en segundos y pagás la seña con Mercado Pago.
+Pádel, fútbol, barberías y todo negocio que trabaja con turnos.
+Entrá a bookea.ar (link en la bio).
+Las capturas son de bookea.ar, con un lugar de ejemplo.
+#turnos #reservas #turnosonline #padel #barberia
+
+Se rearma con `node marca/instagram/reel/armar-reel.js` (necesita ffmpeg; tarda un minuto). La animación está en `reel/reel.html` (`render(t)` cuadro por cuadro; `reel.html#7.2` muestra el segundo 7,2) y `--cuadros 2,7.5 --a carpeta` saca solo esos cuadros para mirarlos.
 
 ## Historias y destacadas
 
@@ -103,6 +118,7 @@ Cada foto se usa una sola vez. Ninguna lleva nombres en la imagen ni pide crédi
 | 09 | `fotos/celu-cafe.jpg` | Wikimedia Commons, "Hands-coffee-smartphone-technology" (CC0) |
 | Historia 2 | `fotos/padel-techada.jpg` | Wikimedia Commons, "Padel court12" (CC0) |
 | Historia 3 | `fotos/barberia-noche.jpg` | Wikimedia Commons, "Fashion stylists - Jorj Barber shop" (CC0) |
+| Reel | `assets/p-espera.webp`, `fotos/futbol-noche.jpg` y `fotos/barbero-sombrero.jpg` | La de pádel es del dueño; la de fútbol, la de arriba; la de barbería, Wikimedia Commons, "Hair fashion - Barbershop In Iran - Mashhad city" de Mostafa Meraji (CC0) |
 
 ## Para rearmarlo
 
