@@ -28,7 +28,7 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | Nombre | Bookea · Turnos online (entra en la búsqueda) |
 | Usuario | @bookea (si está tomado: @bookea.ar o @bookeaok) |
 | Categoría | Sitio web (o una parecida: Empresa de internet, Servicio de reservas) |
-| Presentación (bio) | La elegida (1/12, con la atención personalizada; 146 caracteres de 150): ⚡ Reservá turnos en segundos / 🎾 Pádel · ⚽ Fútbol · 💈 Barberías y más / 📅 Ves lo libre, reservás y pagás la seña / 🤝 Negocios: te lo dejamos andando. Otras: la misma con "👇 Reservá o sumá tu negocio" en el último renglón; "¿Seguís llamando para pedir turno? 📞 / En Bookea ves los horarios libres y reservás en segundos ⚡ / Canchas, barberías y más 👇"; y "Reservá turnos en segundos ⚡ / 🙋 Clientes: elegís horario y pagás la seña al toque / 🏪 Negocios: tu agenda online, con la seña cobrada / 👇 Entrá". El link no hace falta escribirlo: va en "Enlaces" y se ve abajo |
+| Presentación (bio) | La elegida (2/12, pedido del dueño: sin emojis y general, el lema y algo más): Reservá turnos en segundos. / Agenda online para tu negocio. Otras: "Reservá turnos en segundos. / Y si tenés un negocio, sumalo." y "Reservá turnos en segundos. / Para negocios que trabajan con turnos." El link va en "Enlaces" y se ve abajo |
 | Enlace | https://bookea.ar |
 | Mail de contacto | hola@bookea.ar, solo si ya te llega (el reenvío de Cloudflare) |
 | Foto de perfil | `perfil.png` (Instagram la recorta en círculo; la B queda entera) |
