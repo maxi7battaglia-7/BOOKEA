@@ -428,5 +428,59 @@
   "resaltado": "y te lo dejamos andando.",
   "texto": "Cargamos todo con vos y te armamos tu página. Por ahora, en Mendoza; si no, por videollamada.",
   "boton": "Sumá tu negocio"
+ },
+ {
+  "salida": "salida/11a-tu-pagina-web.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/pagina-ejemplo-compu.jpg",
+  "marco": "compu",
+  "url": "bookea.ar/tu-negocio",
+  "rotulo": "Para negocios",
+  "titulo": "Te creamos",
+  "resaltado": "tu página web.",
+  "texto": "Además de tus turnos, una página propia para tu negocio. La armamos nosotros.",
+  "esquina": "1 / 4",
+  "credito": "Deslizá →"
+ },
+ {
+  "salida": "salida/11b-tu-historia.png",
+  "formato": "posteo",
+  "estilo": "noche",
+  "captura": "capturas/pagina-ejemplo-historia.jpg",
+  "recorte": "0,0.92",
+  "rotulo": "Tu historia",
+  "titulo": "Tus fotos",
+  "resaltado": "y tu historia.",
+  "texto": "Quiénes son, cómo trabajan y cómo es tu lugar.",
+  "esquina": "2 / 4",
+  "credito": "Página de ejemplo"
+ },
+ {
+  "salida": "salida/11c-todo-a-la-vista.png",
+  "formato": "posteo",
+  "estilo": "crema",
+  "captura": "capturas/pagina-ejemplo-tarjetas.jpg",
+  "recorte": "0,0.62",
+  "rotulo": "Todo a la vista",
+  "titulo": "Lo que siempre",
+  "resaltado": "te preguntan.",
+  "texto": "Horarios, servicios y cómo llegar, en un solo link para compartir.",
+  "esquina": "3 / 4",
+  "credito": "Página de ejemplo"
+ },
+ {
+  "salida": "salida/11d-boton-reservar.png",
+  "formato": "posteo",
+  "estilo": "naranja",
+  "captura": "capturas/pagina-ejemplo-final.jpg",
+  "recorte": "0.14,1",
+  "rotulo": "Y para reservar",
+  "titulo": "Un botón",
+  "resaltado": "y reservan solos.",
+  "texto": "Tu página lleva directo a tus turnos libres.",
+  "boton": "Sumá tu negocio",
+  "esquina": "4 / 4",
+  "credito": "Página de ejemplo"
  }
 ]

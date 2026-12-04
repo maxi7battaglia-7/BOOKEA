@@ -20,6 +20,7 @@ Publicá del 01 al 09, en ese orden: así la grilla queda como en `vista-perfil.
 | 08 | `08-cobra-la-sena.png` | Cuadrada, solo letra: "Cobrá la seña al reservar." |
 | 09 | `09-sin-llamar.png` | Cuadrada: "Sin llamar ni esperar respuesta." |
 | 10 | `10a` … `10d` | Carrusel "Atención personalizada" (1/12): del otro lado hay una persona, vamos a tu local, te lo dejamos andando, te armamos tu página. Va después del 09 (o antes del Reel) |
+| 11 | `11a` … `11d` | Carrusel "Te creamos tu página web" (4/12): la página propia de cada negocio (bookea.ar/tu-negocio), con capturas reales de la página de ejemplo TAGLIO FINO: la portada en la compu, su historia, lo que siempre te preguntan y el botón para reservar |
 
 ## El perfil
 
@@ -112,6 +113,13 @@ Del otro lado hay una persona. Cuando te sumás a Bookea:
 · Te armamos tu página en bookea.ar, con tus fotos y tu historia.
 Sumá tu negocio en bookea.ar. La página y el panel de las capturas son de ejemplo.
 
+**11 · Te creamos tu página web (carrusel)**
+Además de tus turnos, a tu negocio le creamos su propia página web en bookea.ar/tu-negocio. La armamos nosotros, con tus fotos y tu historia:
+· Quiénes son, cómo trabajan y cómo es tu lugar.
+· Horarios, servicios y cómo llegar, en un solo link para compartir.
+· Un botón que lleva directo a tus turnos libres.
+Sumá tu negocio en bookea.ar. Las capturas son de una página de ejemplo (TAGLIO FINO no existe). Fotos de la página de ejemplo: dominio público (CC0) y Nenad Stojković (CC BY 2.0, Wikimedia Commons).
+
 Hashtags (opcionales, al final): #turnos #reservas #turnosonline
 
 ## Fotos
@@ -129,6 +137,7 @@ Cada foto se usa una sola vez. Ninguna lleva nombres en la imagen ni pide crédi
 | 10a | `fotos/sillones-barberia.jpg` | Wikimedia Commons, "Phoenix Old Spaghetti Factory restaurant barber chairs" de Tomwsulcer (CC0) |
 | 10b | `fotos/padel-techada.jpg` | La misma de la historia 2 (CC0) |
 | 10d | `capturas/celu-pagina-taglio.jpg` | La página de ejemplo TAGLIO FINO (barbería inventada, con fotos CC0 y dos de Nenad Stojković, CC BY 2.0, que en la captura no se ven) |
+| 11 | `capturas/pagina-ejemplo-*.jpg` | Capturas de la página de ejemplo TAGLIO FINO (barbería inventada). Sus fotos: CC0 (rawpixel y Wikimedia Commons) y, en la 11d, dos de Nenad Stojković (CC BY 2.0): el crédito va en el texto de la publicación |
 | Reel | `assets/p-espera.webp`, `fotos/futbol-noche.jpg` y `fotos/barbero-sombrero.jpg` | La de pádel es del dueño; la de fútbol, la de arriba; la de barbería, Wikimedia Commons, "Hair fashion - Barbershop In Iran - Mashhad city" de Mostafa Meraji (CC0) |
 
 ## Para rearmarlo
