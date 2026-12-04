@@ -1466,3 +1466,119 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .dia__h { align-content: start; align-self: start; }
 .dia__rec { align-self: start; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dia__h small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.35; }
+
+/* =========================================================
+   Torneos (pedido del dueño, 4/12): la lista, el torneo con sus categorías, los inscriptos, las zonas (tabla y
+   partidos) y el cuadro. Con los colores y las cajas del resto del panel: verde agua para lo que pasa o ya se jugó,
+   naranja para la acción clave (sortear), noche para el campeón.
+   ========================================================= */
+.chip-t { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--regla); color: var(--tx-2); white-space: nowrap; }
+.chip-t--si { background: var(--v100); color: var(--v-tinta); }
+.tor-lista { display: grid; }
+.tor-lista li + li { border-top: 1px solid var(--regla); }
+.tor-fila { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 6px; border: 0; background: none; text-align: left; color: var(--tx); border-radius: var(--r-ctl); }
+@media (hover: hover) and (pointer: fine) { .tor-fila:hover { background: var(--v50); } }
+.tor-fila__n { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tor-fila__n b { font-size: 17px; letter-spacing: -0.01em; }
+.tor-fila__n small { color: var(--tx-2); font-size: 14px; }
+.tor-fila__e { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.tor-fila > .ico { color: var(--tx-3); flex: none; }
+.tor-vacio { display: grid; gap: 16px; justify-items: start; padding: 28px; }
+.tor-vacio h2 { font-size: 20px; letter-spacing: -0.015em; }
+.tor-pasos { display: grid; gap: 10px; counter-reset: tp; max-width: 70ch; }
+.tor-pasos li { counter-increment: tp; position: relative; padding-left: 38px; color: var(--tx-2); }
+.tor-pasos li::before { content: counter(tp); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--tx); color: #fff; font-size: 13px; font-weight: 700; }
+.tor-pasos b { color: var(--tx); }
+.tor-volver { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 0; margin-bottom: 6px; color: var(--tx-2); font-size: 14px; font-weight: 600; }
+.tor-volver:hover { color: var(--tx); }
+.tor-volver .ico { width: 16px; height: 16px; }
+.tor-borrar { margin-top: 18px; text-align: right; }
+/* diálogos */
+.tor-link { display: flex; align-items: center; border: 1px solid var(--control); border-radius: var(--r-ctl); background: var(--caja); overflow: hidden; }
+.tor-link span { padding: 0 2px 0 12px; color: var(--tx-3); font-size: 14px; white-space: nowrap; }
+.tor-link input { border: 0 !important; box-shadow: none !important; padding-left: 0 !important; min-width: 0; flex: 1; }
+.pa .field-row--3 { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 560px) { .pa .field-row--3 { grid-template-columns: 1fr 1fr; } .pa .field-row--3 > :last-child { grid-column: 1 / -1; } }
+.tor-fmt, .tor-res { border: 1px solid var(--borde); border-radius: var(--r-caja); padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.tor-fmt legend, .tor-res legend { padding: 0 6px; font-weight: 700; font-size: 15px; }
+.tor-fmt .seg { flex-wrap: wrap; }
+.tor-fmt__z { display: grid; gap: 10px; }
+.tor-fmt__f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tor-fmt__f > span { min-width: 120px; font-size: 14px; color: var(--tx-2); }
+.tor-fmt__ayuda { font-size: 14px; color: var(--tx-2); background: var(--v50); border-radius: var(--r-ctl); padding: 10px 12px; }
+.tor-set { display: grid; grid-template-columns: minmax(0, 1fr) 64px 12px 64px; align-items: center; gap: 8px; }
+.tor-set > span:first-child { font-size: 14px; color: var(--tx-2); }
+.tor-set input { text-align: center; font-variant-numeric: tabular-nums; }
+.tor-set--cab b { font-size: 12px; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+/* el torneo */
+.tor-cats { margin-top: 20px; }
+.tor-tabs { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; margin-bottom: 16px; }
+.tor-tabs button { flex: none; display: grid; text-align: left; gap: 1px; padding: 9px 14px; border: 1px solid var(--borde); border-radius: var(--r-caja); background: var(--caja); font-weight: 700; font-size: 15px; color: var(--tx); }
+.tor-tabs button small { font-weight: 500; font-size: 12px; color: var(--tx-2); }
+.tor-tabs button[aria-selected="true"] { background: var(--tx); border-color: var(--tx); color: #fff; }
+.tor-tabs button[aria-selected="true"] small { color: rgba(255, 255, 255, .75); }
+.tor-cat { border-top: 1px solid var(--regla); padding-top: 16px; display: grid; gap: 14px; }
+.tor-cat__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.tor-cat__cab p { color: var(--tx-2); }
+.tor-cat__cab b { color: var(--tx); font-size: 17px; }
+.tor-ins { display: grid; gap: 12px; }
+.tor-ins__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tor-pars { display: grid; border: 1px solid var(--borde); border-radius: var(--r-caja); counter-reset: tpa; }
+.tor-pars li { counter-increment: tpa; display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.tor-pars li + li { border-top: 1px solid var(--regla); }
+.tor-pars li::before { content: counter(tpa); min-width: 22px; color: var(--tx-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tor-pars li > span { flex: 1; min-width: 0; display: grid; }
+.tor-pars small { color: var(--tx-2); font-size: 13px; }
+.tor-pars--chicas { margin: 10px 0; }
+.tor-sortear { display: grid; gap: 6px; justify-items: start; padding-top: 4px; }
+.tor-guia { margin: 0; }
+.tor-sub { font-size: 16px; letter-spacing: -0.01em; margin-top: 4px; }
+.tor-zonas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.tor-zona { border: 1px solid var(--borde); border-radius: var(--r-caja); padding: 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.tor-zona h4, .tor-ronda h4 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.tor-tabla { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tor-tabla th { font-size: 12px; font-weight: 600; color: var(--tx-3); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--regla); }
+.tor-tabla td { padding: 6px; border-bottom: 1px solid var(--regla); }
+.tor-tabla .num { text-align: right; width: 44px; }
+.tor-tabla tr.is-pasa td:first-child { font-weight: 700; }
+.tor-tabla tr.is-pasa .tor-pos { background: var(--v); color: #fff; }
+.tor-pos { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--regla); font-size: 12px; font-weight: 700; }
+.tor-ps { display: grid; gap: 6px; }
+.tor-p { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: var(--r-ctl); background: var(--caja); text-align: left; color: var(--tx); }
+@media (hover: hover) and (pointer: fine) { .tor-p:hover { border-color: var(--v); background: var(--v50); } }
+.tor-p__n { font-size: 12px; font-weight: 700; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+.tor-p__l { display: grid; gap: 2px; min-width: 0; }
+.tor-p__eq { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tor-p__eq.is-gana { font-weight: 700; }
+.tor-p__eq.is-gana::after { content: " ✓"; color: var(--v); }
+.tor-p__eq.is-pierde { color: var(--tx-3); }
+.tor-p__eq.is-falta { color: var(--tx-3); font-style: italic; }
+.tor-p__r { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.tor-p__r b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tor-p__r small { font-size: 12px; color: var(--tx-2); }
+.tor-p__cargar { font-size: 13px; font-weight: 700; color: var(--n-tinta); }
+.tor-pase { font-size: 14px; padding: 6px 10px; color: var(--tx-2); }
+.tor-pase small { color: var(--tx-3); }
+.tor-cuadro { display: grid; gap: 12px; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.tor-ronda { display: grid; gap: 10px; align-content: start; }
+.tor-campeon { display: flex; align-items: center; gap: 14px; background: var(--tx); color: #fff; border-radius: var(--r-caja); padding: 14px 16px; }
+.tor-campeon .ico { width: 28px; height: 28px; color: var(--v); flex: none; }
+.tor-campeon p { display: grid; gap: 1px; }
+.tor-campeon small { color: rgba(255, 255, 255, .7); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.tor-campeon b { font-size: 18px; }
+.tor-campeon span { color: rgba(255, 255, 255, .75); font-size: 14px; }
+.tor-mas { border-top: 1px solid var(--regla); padding-top: 10px; }
+.tor-mas summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--tx-2); }
+@media (max-width: 700px) {
+  .tor-fila { flex-wrap: wrap; gap: 8px 12px; }
+  .tor-fila__e { justify-content: flex-start; }
+  .tor-cuadro { grid-auto-columns: minmax(240px, 86%); }
+}
+/* en el celular: los nombres a todo el ancho y el resultado con el horario abajo */
+@media (max-width: 560px) {
+  .tor-p { grid-template-columns: 28px minmax(0, 1fr); row-gap: 6px; }
+  .tor-p__r { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; text-align: left; }
+  .tor-tabla th, .tor-tabla td { padding-inline: 4px; }
+  .tor-tabla .num { width: 36px; }
+  .tor-zona { padding: 10px; }
+}

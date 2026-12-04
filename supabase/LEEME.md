@@ -392,6 +392,33 @@ Hasta hacer los dos pasos, todo sigue cobrando con la cuenta del negocio, como a
 Pruebas: `supabase/pruebas/correr.sh` ("Mercado Pago de cada profesional") y `node supabase/pruebas/e2e/mp-e2e.js`
 (la parte "profesional": conectar, cobrar, el aviso, devolver, renovar y desconectar con la cuenta de un profesional).
 
+## Torneos (4/12)
+
+El club arma sus torneos en el panel (**Torneos**, en el menú; solo los clubes, no los negocios de servicios, y quien
+tenga el permiso "negocio"): cada torneo con sus categorías (5ta, 6ta damas…) y cada categoría con su formato: zonas de 3
+o de 4 y después cuadro (con 1 o 2 clasificados por zona; las zonas de 4 con el sistema de cruces de la planilla del
+circuito o todos contra todos), eliminación directa o todos contra todos, y si se juega el 3.er puesto. Las parejas se
+inscriben solas en bookea.ar (sin cuenta, con un celular que ve solo el club) o las carga el club. Al sortear se arman las
+zonas y el cuadro; con cada resultado que carga el club, el que gana avanza solo (lo calcula `torneos.js`, el mismo
+archivo en el panel y en la página).
+
+En bookea.ar: "Próximos torneos" en el inicio (en Deportes, debajo de los lugares) y en la página de cada club, y la
+página de cada torneo en **bookea.ar/club/link-del-torneo** (en GitHub Pages llega por `404.html` como
+`?pagina=club&torneo=link`), que se actualiza sola cada 45 segundos.
+
+**Para que ande en bookea.ar: correr de nuevo `supabase/esquema.sql`** en el SQL Editor (agrega las tablas `torneos` y
+`torneo_parejas` con sus reglas, y las funciones `inscribir_pareja` y `torneos_publicos`). No hace falta nada más.
+
+- `torneos`: un torneo por fila (link único en el club, nombre, descripción, fechas, `publicado`, `inscripcion` y
+  `categorias`, con el formato, el sorteo y los partidos de cada una). La ve el equipo del club; la arma el dueño o quien
+  tenga el permiso "negocio".
+- `torneo_parejas`: las parejas (dos nombres, el celular y si se anotó en la página o la cargó el club). Sin cuenta no se
+  pueden leer: la página las recibe por `torneos_publicos`, sin el celular.
+- `inscribir_pareja`: la inscripción desde la página (torneo publicado, inscripción abierta y sin terminar, categoría sin
+  sortear y con lugar, sin repetir la pareja).
+- Pruebas: los permisos en `supabase/pruebas/pruebas.sql` (corre con `correr.sh`) y todo de punta a punta en
+  `node supabase/pruebas/e2e/torneos-e2e.js`; el motor solo, en `node pruebas/torneos.js`.
+
 ## Que Supabase no pause el proyecto (25/11)
 
 En el plan gratis, Supabase pausa un proyecto que pasa 7 días casi sin uso (avisa por mail antes). Pausado, bookea.ar

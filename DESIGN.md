@@ -709,3 +709,30 @@ Pedido del dueño: "ahora vamos a hacer lo de Mercado Pago", con comisión por s
 - **Preguntas:** la primera es "¿Me ayudan a ponerlo en marcha?" (sí: local o videollamada, y su página). Sin decir que es gratis ni que es un extra.
 - **Pie:** "Atención personalizada" en la columna Negocios. El link `index.html#atencion` abre esa parte (como `#sumate`).
 - **Instagram:** carrusel e historia con lo mismo (ver `marca/instagram/LEEME.md`).
+
+## Torneos (4/12, pedido del dueño)
+
+"Que haga los torneos solo": el club crea el torneo, la gente inscribe parejas en la página, se sortea, se arma el cuadro y,
+con cada resultado, el que gana avanza solo. El formato sale de la planilla del Circuito Tunuyanino de Pádel que mandó el
+dueño (no su diseño): zonas de 3 (1 vs 2, 2 vs 3, 1 vs 3), zonas de 4 con cruces (A-B y C-D, después ganador contra
+perdedor; pasan los dos que ganan el segundo partido), orden por partidos ganados, diferencia de sets, de games y games
+a favor (y el sorteo), y después cuadro de eliminación directa con "1º Zona C vs 2º Zona B" y "Ganador P9", cada partido
+numerado (P1, P2…) con día, hora y cancha. Además: zonas de 4 todos contra todos, eliminación directa desde el principio
+(con pases directos si no da justo), todos contra todos (una tabla) y partido por el 3.er puesto.
+
+- **Motor:** `torneos.js`, el mismo en el panel y en la página (y en Node para `pruebas/torneos.js`). Con la categoría y
+  sus parejas devuelve zonas, tablas, cuadro, campeón. Los de una misma zona van en mitades distintas del cuadro; los pases
+  directos son para los mejores primeros. Un resultado guarda las dos parejas con que se jugó: si un resultado anterior
+  cambia quién juega, ese partido vuelve a quedar por jugar.
+- **Panel → Torneos** (los clubes, con el permiso "negocio"; los negocios de servicios no lo ven): la lista; cada torneo con
+  "Datos del torneo" (nombre, fechas, texto para los jugadores, link, mostrar en bookea.ar, inscripción abierta), las
+  categorías en pestañas (formato y cupo en un diálogo con la explicación de cada formato), los inscriptos (los que se
+  anotaron en la página, marcados, con su WhatsApp), "Sortear y armar el cuadro" en naranja, y después las zonas (tabla +
+  partidos) y el cuadro por ronda. Tocar un partido abre el diálogo de día, hora, cancha y resultado (3 sets o súper
+  tie-break, o w.o.). Con la final, el bloque noche "Campeones".
+- **Página:** "Próximos torneos" debajo de los lugares en Deportes (no en Servicios) y en la página del club (en grises,
+  como esa página); la página del torneo (bookea.ar/club/link): nombre grande, estado (Inscripción abierta en verde agua, En
+  juego en naranja), fechas y lugar, pestañas por categoría; en inscripción, la lista de parejas y el formulario (dos
+  nombres y el celular, que ve solo el club); sorteada, el campeón en noche, las zonas (tabla con los que pasan en verde
+  agua y los partidos con su resultado set por set en mono) y el cuadro por columnas, cada partido centrado entre los dos
+  que lo alimentan (en el celular se desliza de costado). Se vuelve a pedir cada 45 segundos.

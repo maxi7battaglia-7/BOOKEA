@@ -1738,3 +1738,152 @@ revoke all on function public.lugares_publicos(text) from public;
 grant execute on function public.lugares_publicos(text) to anon, authenticated;  -- la página, con o sin cuenta
 revoke all on function public.horarios_ocupados(text) from public;
 grant execute on function public.horarios_ocupados(text) to anon, authenticated;
+
+-- ---------- Torneos (pedido del dueño, 4/12) ----------
+-- El club arma sus torneos en el panel (Torneos): cada torneo con sus categorías, y cada categoría con su formato
+-- (zonas de 3 o de 4 y cuadro, eliminación directa o todos contra todos), su sorteo y sus partidos (resultado, día, hora
+-- y cancha), todo en "categorias" (el armado lo calcula torneos.js, en el panel y en la página). Las parejas, aparte:
+-- se inscriben solas desde la página (sin cuenta, con un celular de contacto que ve solo el club) o las carga el club.
+-- Se ven en bookea.ar: "Próximos torneos" en el inicio y en la página del club, y la del torneo (bookea.ar/club/link).
+create table if not exists public.torneos (
+  id          uuid primary key default gen_random_uuid(),
+  negocio_id  uuid not null references public.negocios(id) on delete cascade,
+  link        text not null check (link ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
+  nombre      text not null check (char_length(btrim(nombre)) between 2 and 80),
+  descripcion text not null default '' check (char_length(descripcion) <= 1500),
+  desde       date,
+  hasta       date,
+  publicado   boolean not null default false,   -- se ve en bookea.ar
+  inscripcion boolean not null default true,    -- se pueden inscribir desde la página
+  categorias  jsonb not null default '[]'::jsonb
+              check (jsonb_typeof(categorias) = 'array' and octet_length(categorias::text) <= 400000),
+  creado      timestamptz not null default now(),
+  cambiado    timestamptz not null default now(),
+  unique (negocio_id, link)
+);
+create index if not exists torneos_negocio on public.torneos (negocio_id);
+
+create table if not exists public.torneo_parejas (
+  id         uuid primary key default gen_random_uuid(),
+  torneo_id  uuid not null references public.torneos(id) on delete cascade,
+  categoria  text not null check (char_length(categoria) between 1 and 40),
+  j1         text not null check (char_length(btrim(j1)) between 2 and 60),
+  j2         text not null check (char_length(btrim(j2)) between 2 and 60),
+  celular    text not null default '' check (char_length(celular) <= 30),
+  origen     text not null default 'panel' check (origen in ('panel', 'link')),
+  creado     timestamptz not null default now()
+);
+create index if not exists torneo_parejas_torneo on public.torneo_parejas (torneo_id);
+
+alter table public.torneos enable row level security;
+alter table public.torneo_parejas enable row level security;
+
+create or replace function public.torneo_cambiado() returns trigger
+language plpgsql set search_path = '' as $$
+begin new.cambiado := now(); return new; end $$;
+drop trigger if exists torneo_cambiado on public.torneos;
+create trigger torneo_cambiado before update on public.torneos for each row execute function public.torneo_cambiado();
+
+-- ¿Esta cuenta ve (o arma) los torneos de este torneo? Ver: cualquiera del equipo. Armarlos: el dueño o quien tenga
+-- el permiso "negocio" (el mismo que para cambiar Mi negocio).
+create or replace function public.puede_torneo(t uuid, armar boolean) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.torneos x where x.id = t
+    and case when armar then public.tiene_permiso(x.negocio_id, 'negocio') else public.es_miembro_activo(x.negocio_id) end)
+$$;
+
+drop policy if exists "torneos: ver los de mis negocios" on public.torneos;
+create policy "torneos: ver los de mis negocios" on public.torneos
+  for select to authenticated using (public.es_miembro_activo(negocio_id));
+drop policy if exists "torneos: crear en mis negocios" on public.torneos;
+create policy "torneos: crear en mis negocios" on public.torneos
+  for insert to authenticated with check (public.tiene_permiso(negocio_id, 'negocio'));
+drop policy if exists "torneos: cambiar los de mis negocios" on public.torneos;
+create policy "torneos: cambiar los de mis negocios" on public.torneos
+  for update to authenticated using (public.tiene_permiso(negocio_id, 'negocio')) with check (public.tiene_permiso(negocio_id, 'negocio'));
+drop policy if exists "torneos: borrar los de mis negocios" on public.torneos;
+create policy "torneos: borrar los de mis negocios" on public.torneos
+  for delete to authenticated using (public.tiene_permiso(negocio_id, 'negocio'));
+
+drop policy if exists "parejas: ver las de mis torneos" on public.torneo_parejas;
+create policy "parejas: ver las de mis torneos" on public.torneo_parejas
+  for select to authenticated using (public.puede_torneo(torneo_id, false));
+drop policy if exists "parejas: cargar en mis torneos" on public.torneo_parejas;
+create policy "parejas: cargar en mis torneos" on public.torneo_parejas
+  for insert to authenticated with check (public.puede_torneo(torneo_id, true));
+drop policy if exists "parejas: cambiar las de mis torneos" on public.torneo_parejas;
+create policy "parejas: cambiar las de mis torneos" on public.torneo_parejas
+  for update to authenticated using (public.puede_torneo(torneo_id, true)) with check (public.puede_torneo(torneo_id, true));
+drop policy if exists "parejas: borrar las de mis torneos" on public.torneo_parejas;
+create policy "parejas: borrar las de mis torneos" on public.torneo_parejas
+  for delete to authenticated using (public.puede_torneo(torneo_id, true));
+
+-- Inscribirse desde la página (sin cuenta): el torneo tiene que estar publicado, con la inscripción abierta y sin
+-- terminar, y la categoría sin sortear y con lugar. Una pareja no se anota dos veces en la misma categoría.
+-- Los errores llegan a la página por su mensaje: inscripcion-cerrada, cupo-lleno, ya-inscripta, datos.
+create or replace function public.inscribir_pareja(t uuid, cat text, jugador1 text, jugador2 text, cel text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  x public.torneos; c jsonb; tope int; n int; nuevo uuid;
+  a text := left(regexp_replace(btrim(coalesce(jugador1, '')), '\s+', ' ', 'g'), 60);
+  b text := left(regexp_replace(btrim(coalesce(jugador2, '')), '\s+', ' ', 'g'), 60);
+  tel text := left(btrim(coalesce(cel, '')), 30);
+begin
+  select * into x from public.torneos where id = t for update;
+  if not found or not x.publicado or not exists (select 1 from public.negocios n where n.id = x.negocio_id and n.estado = 'aprobado') then
+    raise exception 'no-existe' using errcode = 'P0002';
+  end if;
+  if not x.inscripcion or (x.hasta is not null and x.hasta < (now() at time zone 'America/Argentina/Mendoza')::date) then
+    raise exception 'inscripcion-cerrada' using errcode = 'P0001';
+  end if;
+  select e into c from jsonb_array_elements(x.categorias) e where e ->> 'id' = cat limit 1;
+  if c is null or jsonb_typeof(c -> 'sorteo') = 'object' then raise exception 'inscripcion-cerrada' using errcode = 'P0001'; end if;
+  if char_length(a) < 2 or char_length(b) < 2 or char_length(regexp_replace(tel, '\D', '', 'g')) < 8 then
+    raise exception 'datos' using errcode = '22023';
+  end if;
+  select count(*) into n from public.torneo_parejas p where p.torneo_id = t and p.categoria = cat;
+  tope := case when coalesce(c ->> 'cupo', '') ~ '^\d+$' and (c ->> 'cupo')::int > 0 then least((c ->> 'cupo')::int, 256) else 256 end;
+  if n >= tope then raise exception 'cupo-lleno' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.torneo_parejas p where p.torneo_id = t and p.categoria = cat
+               and ((lower(p.j1) = lower(a) and lower(p.j2) = lower(b)) or (lower(p.j1) = lower(b) and lower(p.j2) = lower(a)))) then
+    raise exception 'ya-inscripta' using errcode = 'P0001';
+  end if;
+  insert into public.torneo_parejas (torneo_id, categoria, j1, j2, celular, origen) values (t, cat, a, b, tel, 'link') returning id into nuevo;
+  return nuevo;
+end $$;
+
+-- Lo que la página muestra de un torneo: sus datos, el club, las categorías (formato, sorteo y partidos) y las
+-- parejas, sin el celular.
+create or replace function public.torneo_para_publico(x public.torneos) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'id', x.id, 'link', x.link, 'nombre', x.nombre, 'descripcion', x.descripcion, 'desde', x.desde, 'hasta', x.hasta,
+    'inscripcion', x.inscripcion and (x.hasta is null or x.hasta >= (now() at time zone 'America/Argentina/Mendoza')::date),
+    'categorias', x.categorias,
+    'club', (select jsonb_build_object('slug', n.slug, 'nombre', n.nombre, 'ciudad', n.ciudad, 'direccion', n.direccion, 'foto', n.foto)
+               from public.negocios n where n.id = x.negocio_id),
+    'parejas', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'cat', p.categoria, 'j1', p.j1, 'j2', p.j2) order by p.creado), '[]'::jsonb)
+                  from public.torneo_parejas p where p.torneo_id = x.id))
+$$;
+
+-- Para la página (también sin cuenta): los torneos publicados que no terminaron (todos, o los de un club), o uno por su
+-- link (club + link), aunque ya haya terminado.
+create or replace function public.torneos_publicos(club text default null, t text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(public.torneo_para_publico(x) order by x.desde nulls last, x.creado), '[]'::jsonb)
+  from public.torneos x join public.negocios n on n.id = x.negocio_id
+  where x.publicado and n.estado = 'aprobado'
+    and (club is null or n.slug = lower(btrim(club)))
+    and case when t is null then x.hasta is null or x.hasta >= (now() at time zone 'America/Argentina/Mendoza')::date
+             else x.link = lower(btrim(t)) end
+$$;
+
+revoke all on function public.torneo_cambiado() from public, anon, authenticated;
+revoke all on function public.puede_torneo(uuid, boolean) from public, anon;
+grant execute on function public.puede_torneo(uuid, boolean) to authenticated;
+revoke all on function public.torneo_para_publico(public.torneos) from public, anon, authenticated;
+revoke all on function public.inscribir_pareja(uuid, text, text, text, text) from public;
+grant execute on function public.inscribir_pareja(uuid, text, text, text, text) to anon, authenticated;
+revoke all on function public.torneos_publicos(text, text) from public;
+grant execute on function public.torneos_publicos(text, text) to anon, authenticated;
+grant select, insert, update, delete on public.torneos, public.torneo_parejas to authenticated;

@@ -33,8 +33,11 @@ const lit = (v) => {
   if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
   return `'${String(v).replace(/'/g, "''")}'`;
 };
-const id = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error('columna'); return `"${c}"`; };
-const TABLAS = new Set(['negocios', 'miembros', 'reservas', 'admins_bookea', 'invitaciones', 'clientes', 'turnos']);
+const id = (c) => { if (!/^[a-z_][a-z0-9_]*$/.test(c)) throw new Error('columna'); return `"${c}"`; }; // j1, j2: las parejas de los torneos
+const TABLAS = new Set(['negocios', 'miembros', 'reservas', 'admins_bookea', 'invitaciones', 'clientes', 'turnos', 'torneos', 'torneo_parejas']);
+// columnas jsonb: van como jsonb aunque sean una lista (una lista vacía de otra forma saldría como text[])
+const JSONB = new Set(['categorias', 'ajustes', 'pagina']);
+const litCol = (c, v) => (JSONB.has(c) && v !== null && v !== undefined ? `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb` : lit(v));
 
 const comoCuenta = (uid, consulta) => `
 begin;
@@ -57,7 +60,8 @@ const FUNCIONES = new Set(['revisar_negocio', 'guardar_pagina', 'crear_invitacio
   'cambiar_agenda', 'crear_mi_negocio', // la agenda propia de un profesional y sumar un negocio a una cuenta que ya existía (1/12)
   'guardar_mis_datos', 'reservar_turno', 'cancelar_turno', 'borrar_mi_cuenta', // las de los clientes de bookea.ar (cuenta.js)
   'lugares_publicos', 'horarios_ocupados', // las que la página pide sin cuenta (los negocios de verdad y sus horarios ocupados)
-  'mi_mercado_pago', 'mp_desconectar', 'vencer_pendientes']); // Mercado Pago, desde el panel
+  'mi_mercado_pago', 'mp_desconectar', 'vencer_pendientes', // Mercado Pago, desde el panel
+  'torneos_publicos', 'inscribir_pareja']); // torneos (4/12): la página los lee e inscribe parejas sin cuenta
 const consulta = async (q) => {
   if (q.op === 'rpc') {
     if (!FUNCIONES.has(q.fn)) return { error: { code: 'PGRST202', message: 'función' } };
@@ -77,15 +81,21 @@ const consulta = async (q) => {
       const lim = q.rango ? ` limit ${q.rango[1] - q.rango[0] + 1} offset ${q.rango[0]}` : '';
       sql = `select coalesce(json_agg(t), '[]') from (select ${cols} from ${T}${filtros(q.filtros)}${orden}${lim}) t`;
     } else if (q.op === 'update') {
-      const set = Object.entries(q.valores).map(([c, v]) => `${id(c)} = ${lit(v)}`).join(', ');
+      const set = Object.entries(q.valores).map(([c, v]) => `${id(c)} = ${litCol(c, v)}`).join(', ');
       sql = `with t as (update ${T} set ${set}${filtros(q.filtros)} returning *) select coalesce(json_agg(t), '[]') from t`;
     } else if (q.op === 'delete') {
       sql = `with t as (delete from ${T}${filtros(q.filtros)} returning *) select coalesce(json_agg(t), '[]') from t`;
+    } else if (q.op === 'insert') {
+      const filas = q.valores;
+      if (!filas.length) return { data: [] };
+      const cols = Object.keys(filas[0]);
+      const vals = filas.map((f) => `(${cols.map((c) => litCol(c, f[c])).join(', ')})`).join(',\n');
+      sql = `with t as (insert into ${T} (${cols.map(id).join(', ')}) values ${vals} returning *) select coalesce(json_agg(t), '[]') from t`;
     } else if (q.op === 'upsert') {
       const filas = q.valores;
       if (!filas.length) return { data: [] };
       const cols = Object.keys(filas[0]);
-      const vals = filas.map((f) => `(${cols.map((c) => lit(f[c])).join(', ')})`).join(',\n');
+      const vals = filas.map((f) => `(${cols.map((c) => litCol(c, f[c])).join(', ')})`).join(',\n');
       const upd = cols.filter((c) => c !== 'id').map((c) => `${id(c)} = excluded.${id(c)}`).join(', ');
       sql = `with t as (insert into ${T} (${cols.map(id).join(', ')}) values ${vals} on conflict (id) do update set ${upd} returning *) select coalesce(json_agg(t), '[]') from t`;
     } else return { error: { code: 'XX000', message: 'op' } };

@@ -1833,4 +1833,133 @@ do $$ begin
 end $$;
 reset role;
 
+-- =============== Torneos (4/12): el club los arma, la gente se inscribe sin cuenta y la página los ve ===============
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false) \g /dev/null
+set role authenticated;
+do $$
+declare t uuid; n int;
+begin
+  insert into public.torneos (negocio_id, link, nombre, publicado, categorias)
+    values (current_setting('prueba.neg_d')::uuid, 'verano', 'Torneo de Verano', true,
+      '[{"id":"5ta","nombre":"5ta","cupo":3,"formato":{"tipo":"zonas"},"sorteo":null,"partidos":{}},
+        {"id":"6ta","nombre":"6ta","cupo":0,"formato":{"tipo":"eliminacion"},"sorteo":{"orden":[]},"partidos":{}}]')
+    returning id into t;
+  perform set_config('prueba.torneo', t::text, false);
+  insert into public.torneo_parejas (torneo_id, categoria, j1, j2, celular) values (t, '5ta', 'Uno Pérez', 'Dos Gómez', '2622 111 2222');
+  insert into public.torneos (negocio_id, link, nombre) values (current_setting('prueba.neg_d')::uuid, 'borrador', 'Borrador') returning id into t;
+  perform set_config('prueba.borrador', t::text, false);
+  select count(*) into n from public.torneo_parejas; assert n = 1, 'parejas: ' || n;
+  begin
+    insert into public.torneos (negocio_id, link, nombre) values (current_setting('prueba.neg_d')::uuid, 'verano', 'Otro');
+    raise exception 'FALLA: dos torneos con el mismo link';
+  exception when unique_violation then null;
+  end;
+  raise notice 'OK  torneos: el club crea torneos (un link por torneo) y carga parejas';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.torneos; assert n = 0, 'Fran ve torneos de otro club: ' || n;
+  select count(*) into n from public.torneo_parejas; assert n = 0, 'Fran ve parejas de otro club: ' || n;
+  begin
+    insert into public.torneos (negocio_id, link, nombre) values (current_setting('prueba.neg_d')::uuid, 'intruso', 'Intruso');
+    raise exception 'FALLA: Fran creó un torneo en otro club';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.torneo_parejas (torneo_id, categoria, j1, j2) values (current_setting('prueba.torneo')::uuid, '5ta', 'Xx', 'Yy');
+    raise exception 'FALLA: Fran cargó una pareja en otro club';
+  exception when insufficient_privilege then null;
+  end;
+  update public.torneos set nombre = 'Cambiado' where id = current_setting('prueba.torneo')::uuid;
+  raise notice 'OK  torneos: otro club no ve ni toca los torneos ajenos';
+end $$;
+reset role;
+-- En el equipo: Caro (sin el permiso "negocio") ve los torneos pero no los arma; Emi (con "negocio") sí
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.torneos; assert n = 2, 'Caro ve los torneos de su club: ' || n;
+  begin
+    insert into public.torneo_parejas (torneo_id, categoria, j1, j2) values (current_setting('prueba.torneo')::uuid, '5ta', 'Xx', 'Yy');
+    raise exception 'FALLA: Caro cargó una pareja sin el permiso "negocio"';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', false) \g /dev/null
+set role authenticated;
+do $$ begin
+  update public.torneos set descripcion = 'Zonas de 3 y cuadro.' where link = 'verano';
+  assert found, 'Emi (con el permiso "negocio") no pudo cambiar el torneo';
+  raise notice 'OK  torneos: en el equipo, todos los ven y los arma quien tiene el permiso "negocio"';
+end $$;
+reset role;
+set role anon;
+do $$
+declare j jsonb; n int; e text;
+begin
+  begin
+    select count(*) into n from public.torneo_parejas;
+    assert n = 0, 'sin cuenta se leen las parejas (con su celular)';
+  exception when insufficient_privilege then null;
+  end;
+  j := public.torneos_publicos();
+  assert jsonb_array_length(j) = 1 and j -> 0 ->> 'link' = 'verano' and j -> 0 ->> 'nombre' = 'Torneo de Verano', 'públicos: ' || j::text;
+  assert j -> 0 -> 'club' ->> 'slug' = 'canchadani', 'el club del torneo: ' || (j -> 0 -> 'club')::text;
+  assert position('2622' in j::text) = 0 and position('celular' in j::text) = 0, 'la página ve el celular: ' || j::text;
+  perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', '  Tres   Ruiz ', 'Cuatro Paz', '261 555 0101');
+  for e in select unnest(array['dup', 'datos', 'sorteada', 'borrador']) loop
+    begin
+      case e
+        when 'dup' then perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', 'cuatro paz', 'TRES RUIZ', '261 555 0101');
+        when 'datos' then perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', 'Cinco', 'Seis', '123');
+        when 'sorteada' then perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '6ta', 'Cinco', 'Seis', '261 555 0102');
+        else perform public.inscribir_pareja(current_setting('prueba.borrador')::uuid, '5ta', 'Cinco', 'Seis', '261 555 0102');
+      end case;
+      raise exception 'FALLA: se inscribió (%)', e;
+    exception when others then
+      assert sqlerrm = case e when 'dup' then 'ya-inscripta' when 'datos' then 'datos' when 'sorteada' then 'inscripcion-cerrada' else 'no-existe' end, e || ': ' || sqlerrm;
+    end;
+  end loop;
+  perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', 'Cinco Sosa', 'Seis Vera', '261 555 0102');
+  begin
+    perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', 'Siete', 'Ocho', '261 555 0103');
+    raise exception 'FALLA: se pasó el cupo';
+  exception when others then assert sqlerrm = 'cupo-lleno', 'cupo: ' || sqlerrm;
+  end;
+  j := public.torneos_publicos('canchadani', 'verano');
+  assert jsonb_array_length(j -> 0 -> 'parejas') = 3 and j -> 0 -> 'parejas' -> 1 ->> 'j1' = 'Tres Ruiz', 'parejas públicas: ' || (j -> 0 -> 'parejas')::text;
+  assert jsonb_array_length(public.torneos_publicos('barberiafran')) = 0, 'la barbería de Fran no tiene torneos';
+  raise notice 'OK  torneos: sin cuenta se ve el torneo (sin celulares) y se inscribe una pareja (sin repetirse, con datos, con cupo y sin sortear)';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int; nm text;
+begin
+  select count(*) into n from public.torneo_parejas where origen = 'link' and celular <> '';
+  assert n = 2, 'el club ve los celulares de las inscripciones: ' || n;
+  select nombre into nm from public.torneos where link = 'verano';
+  assert nm = 'Torneo de Verano', 'Fran cambió el nombre: ' || nm;
+  update public.torneos set inscripcion = false where link = 'verano';
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform public.inscribir_pareja(current_setting('prueba.torneo')::uuid, '5ta', 'Nueve', 'Diez', '261 555 0109');
+    raise exception 'FALLA: se inscribió con la inscripción cerrada';
+  exception when others then assert sqlerrm = 'inscripcion-cerrada', sqlerrm;
+  end;
+  raise notice 'OK  torneos: el club ve los celulares y, si cierra la inscripción, nadie más se anota';
+end $$;
+reset role;
+
 \echo 'Todas las pruebas del esquema pasaron.'

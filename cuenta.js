@@ -137,6 +137,15 @@
       lugares(incluir) { return publico("lugares_publicos", { incluir: incluir || null }); },
       // Los horarios ocupados de un negocio, al momento: [cancha, fecha de la agenda, minuto]
       ocupados(lugar) { return publico("horarios_ocupados", { lugar }); },
+      // Torneos (4/12): los publicados que no terminaron (todos o los de un club) o uno por su link, y la inscripción
+      // de una pareja (sin cuenta). Los errores de la inscripción llegan por su nombre: inscripcion-cerrada, cupo-lleno…
+      torneos(club, t) { return publico("torneos_publicos", { club: club || null, t: t || null }); },
+      async inscribir(t, cat, j1, j2, cel) {
+        const r = await publico("inscribir_pareja", { t, cat, jugador1: j1, jugador2: j2, cel });
+        if (r.ok) return { ok: true };
+        const m = /inscripcion-cerrada|cupo-lleno|ya-inscripta|datos|no-existe/.exec(String(r.detalle || ""));
+        return { ok: false, error: m ? m[0] : r.error };
+      },
       async iniciar() {
         if (!hayRastro()) return { ok: true, cliente: null };
         return conLibreria(async () => {
@@ -272,6 +281,22 @@
     const yo = () => { const d = db(); return d.cuentas.find((c) => c.id === d.sesion) || null; };
     const misTurnos = (id) => leer(KT, []).filter((t) => !t.cliente || t.cliente === id); // los de antes del registro no tienen dueño
     const cuando = (t) => new Date(`${t.key}T${t.t}:00-03:00`).getTime();
+    // Torneos: de dónde salen en el modo de prueba (el panel de prueba de este navegador o el ejemplo de torneos.js)
+    const KP = "bookea:panel:v1", KE = "bookea:torneos-ejemplo";
+    const hoyMza = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const fuenteTorneos = () => {
+      const p = leer(KP, null);
+      if (p && p.torneos && Object.values(p.torneos).some((l) => l && l.length)) return { db: p, clave: KP };
+      const T = window.BookeaTorneos; if (!T) return null;
+      let e = leer(KE, null);
+      if (!e || e.semilla !== hoyMza()) {
+        const x = T.ejemplo(hoyMza());
+        e = { semilla: hoyMza(), torneos: { ej: [x.torneo] }, negocios: { ej: { slug: "losalamos", nombre: "Los Álamos", ciudad: "Tunuyán", direccion: "" } },
+          torneoParejas: x.parejas.map((p) => ({ id: p.id, torneo: x.torneo.id, cat: p.cat, j1: p.j1, j2: p.j2, celular: "", origen: "link" })) };
+        escribir(KE, e);
+      }
+      return { db: e, clave: KE };
+    };
 
     return {
       modo: "local",
@@ -299,6 +324,39 @@
       },
       async salir() { const d = db(); d.sesion = null; escribir(K, d); },
       async lugares() { return { ok: true, lista: [] }; }, // en modo de prueba, solo los lugares de ejemplo
+      // Torneos en el modo de prueba: los que se armaron en el panel de prueba de este navegador y, si todavía no hay
+      // ninguno, el de ejemplo (torneos.js) en el club de ejemplo; las inscripciones quedan en este navegador.
+      async torneos(club, t) {
+        const f = fuenteTorneos(); if (!f) return { ok: true, lista: [] };
+        const hoy = hoyMza(), lista = [];
+        for (const [nid, ts] of Object.entries(f.db.torneos || {})) {
+          const n = (f.db.negocios || {})[nid]; if (!n) continue;
+          for (const x of ts) {
+            if (!x.publicado || (club && n.slug !== club) || (t ? x.link !== t : x.hasta && x.hasta < hoy)) continue;
+            lista.push({ id: x.id, link: x.link, nombre: x.nombre, descripcion: x.descripcion || "", desde: x.desde || null, hasta: x.hasta || null,
+              inscripcion: !!x.inscripcion && !(x.hasta && x.hasta < hoy), categorias: x.categorias || [],
+              club: { slug: n.slug, nombre: n.nombre, ciudad: n.ciudad || "", direccion: n.direccion || "" },
+              parejas: (f.db.torneoParejas || []).filter((p) => p.torneo === x.id).map((p) => ({ id: p.id, cat: p.cat, j1: p.j1, j2: p.j2 })) });
+          }
+        }
+        return { ok: true, lista: lista.sort((a, b) => String(a.desde || "9").localeCompare(String(b.desde || "9"))) };
+      },
+      async inscribir(tid, cat, j1, j2, cel) {
+        const f = fuenteTorneos(); if (!f) return { ok: false, error: "no-existe" };
+        let x = null; for (const ts of Object.values(f.db.torneos || {})) x = x || ts.find((y) => y.id === tid);
+        const c = x && (x.categorias || []).find((y) => y.id === cat);
+        if (!x || !x.publicado) return { ok: false, error: "no-existe" };
+        if (!x.inscripcion || !c || c.sorteo || (x.hasta && x.hasta < hoyMza())) return { ok: false, error: "inscripcion-cerrada" };
+        const a = String(j1 || "").trim().replace(/\s+/g, " ").slice(0, 60), b = String(j2 || "").trim().replace(/\s+/g, " ").slice(0, 60);
+        if (a.length < 2 || b.length < 2 || String(cel || "").replace(/\D/g, "").length < 8) return { ok: false, error: "datos" };
+        const ps = (f.db.torneoParejas = f.db.torneoParejas || []).filter((p) => p.torneo === tid && p.cat === cat);
+        if (ps.length >= (+c.cupo > 0 ? +c.cupo : 256)) return { ok: false, error: "cupo-lleno" };
+        const mis = (s) => s.toLowerCase();
+        if (ps.some((p) => (mis(p.j1) === mis(a) && mis(p.j2) === mis(b)) || (mis(p.j1) === mis(b) && mis(p.j2) === mis(a)))) return { ok: false, error: "ya-inscripta" };
+        f.db.torneoParejas.push({ id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), torneo: tid, cat, j1: a, j2: b, celular: String(cel).trim().slice(0, 30), origen: "link", creado: Date.now() });
+        escribir(f.clave, f.db);
+        return { ok: true };
+      },
       async ocupados() { return { ok: true, lista: [] }; },
       async recuperar() { return { ok: false, error: "local" }; },
       async cobrar() { return { ok: false, error: "local" }; }, // en modo de prueba no se cobra nada

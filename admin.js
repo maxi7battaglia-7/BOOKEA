@@ -445,6 +445,52 @@
         return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok({ ok: true, url: String(r.result) }); r.onerror = () => ok({ ok: false, error: "otro" }); r.readAsDataURL(blob); });
       },
       async borrarFoto() { return { ok: true }; },
+      // ---------- Torneos (4/12): en este navegador (DB.torneos por negocio y DB.torneoParejas). El club de ejemplo
+      // arranca con un torneo armado (torneos.js → ejemplo), que se corre al día de hoy mientras nadie lo toque.
+      async torneos() {
+        if (!yo) return { ok: false, error: "sesion" };
+        const hoy = ahora().fecha;
+        if (!DB.torneos || (!DB.torneoTocado && DB.torneoSemilla !== hoy)) {
+          DB.torneos = {}; DB.torneoParejas = []; DB.torneoSemilla = hoy;
+          if (DB.negocios.n1 && window.BookeaTorneos) {
+            const e = window.BookeaTorneos.ejemplo(hoy);
+            DB.torneos.n1 = [e.torneo];
+            DB.torneoParejas = e.parejas.map((p, i) => ({ id: p.id, torneo: e.torneo.id, cat: p.cat, j1: p.j1, j2: p.j2, celular: `261 555 ${pad2(10 + i)}${pad2(i * 7 % 100)}`, origen: i % 3 ? "link" : "panel", creado: Date.now() + i }));
+          }
+          guardar();
+        }
+        const ts = DB.torneos[yo.negocio] || [], ids = new Set(ts.map((x) => x.id));
+        return { ok: true, torneos: JSON.parse(JSON.stringify(ts)), parejas: (DB.torneoParejas || []).filter((p) => ids.has(p.torneo)).map((p) => ({ ...p })) };
+      },
+      async guardarTorneo(t) {
+        if (!yo || !(yo.rol === "dueno" || (yo.permisos || []).includes("negocio"))) return { ok: false, error: "permiso" };
+        DB.torneos = DB.torneos || {};
+        const l = DB.torneos[yo.negocio] || (DB.torneos[yo.negocio] = []);
+        if (l.some((x) => x.id !== t.id && x.link === t.link)) return { ok: false, error: "link-ocupado" };
+        const x = JSON.parse(JSON.stringify(t)), i = l.findIndex((y) => y.id === x.id);
+        if (i >= 0) l[i] = x; else l.unshift(x);
+        DB.torneoTocado = true; guardar();
+        return { ok: true, torneo: JSON.parse(JSON.stringify(x)) };
+      },
+      async borrarTorneo(id) {
+        if (!yo) return { ok: false, error: "sesion" };
+        DB.torneos[yo.negocio] = (DB.torneos[yo.negocio] || []).filter((x) => x.id !== id);
+        DB.torneoParejas = (DB.torneoParejas || []).filter((p) => p.torneo !== id);
+        DB.torneoTocado = true; guardar();
+        return { ok: true };
+      },
+      async sumarPareja(torneo, cat, j1, j2, celular) {
+        if (!yo) return { ok: false, error: "sesion" };
+        const p = { id: nuevoId(), torneo, cat, j1, j2, celular: celular || "", origen: "panel", creado: Date.now() };
+        (DB.torneoParejas = DB.torneoParejas || []).push(p);
+        DB.torneoTocado = true; guardar();
+        return { ok: true, pareja: { ...p } };
+      },
+      async quitarPareja(id) {
+        DB.torneoParejas = (DB.torneoParejas || []).filter((p) => p.id !== id);
+        DB.torneoTocado = true; guardar();
+        return { ok: true };
+      },
       async aceptarInvitacion(token) {
         const c = sinNegocio || yo;
         if (!c) return { ok: false, error: "sesion" };
@@ -487,6 +533,7 @@
     "mp-sin-configurar": "Todavía no se puede conectar Mercado Pago: falta un paso de configuración en Bookea.",
     "mp-no-anda": "No pudimos hablar con Mercado Pago. Probá de nuevo en un rato.",
     "mp-ocupado": "Hay un cliente pagando una seña (o una seña por devolver). Probá de nuevo en unos minutos.",
+    "link-ocupado": "Ya tenés otro torneo con ese link.",
   };
   const ocupado = (btn, si, txt) => {
     if (si) { btn.dataset.txt = btn.textContent; btn.textContent = txt; btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -854,7 +901,7 @@
   // ¿Puede hacer "p"? El dueño, todo.
   const puede = (p) => !!YO && (YO.rol === "dueno" || (YO.permisos || []).includes(p));
   const esDueno = () => !!YO && YO.rol === "dueno";
-  const VISTA_PERMISO = { agenda: "agenda", finanzas: "finanzas", clientes: "clientes", negocio: "negocio" };
+  const VISTA_PERMISO = { agenda: "agenda", finanzas: "finanzas", clientes: "clientes", negocio: "negocio", torneos: "negocio" };
   const puedeVer = (v) => {
     if (v === "cuenta") return true;
     if (v === "equipo") return esDueno();
@@ -862,6 +909,8 @@
     if (v === "paginade") return !!(YO && YO.admin && PAGINA_DE);
     // la página web del negocio la arma solo el equipo de Bookea (pedido del dueño, 25/11: "la voy a vender como un servicio")
     if (v === "pagina") return false;
+    // torneos (4/12): los clubes (no los negocios de servicios), con el permiso de cambiar el negocio
+    if (v === "torneos") return !!NEG && !esServicio(NEG) && puede("negocio");
     return puede(VISTA_PERMISO[v]);
   };
   const primeraVista = (pref) => [pref, "agenda", "clientes", "finanzas", "negocio", "cuenta"].find((v) => v && VISTAS[v] && puedeVer(v));
@@ -2657,6 +2706,388 @@
     }));
     salirNegocio = async () => { clearTimeout(espera); return estado() === inicial ? true : guardar(); };
     if (otro) $("#p-volver").addEventListener("click", async () => { if (await dejarNegocio("solicitudes")) ir("solicitudes"); });
+  };
+
+  // ---------- Torneos (pedido del dueño, 4/12) ----------
+  // El club arma sus torneos: las categorías con su formato (zonas de 3 o de 4 y cuadro, eliminación directa o todos
+  // contra todos), las parejas (se inscriben solas en bookea.ar o las carga el club), el sorteo y los resultados.
+  // Las zonas, las posiciones y el cuadro los calcula torneos.js (el mismo que usa la página): al cargar un resultado,
+  // el que gana avanza solo. Lo público: bookea.ar/club/link-del-torneo.
+  const TT = window.BookeaTorneos;
+  const TV = { sel: null, cat: null, datos: null };
+  const torneoSel = () => (TV.datos && TV.sel ? TV.datos.torneos.find((x) => x.id === TV.sel) : null);
+  const parejasDe = (t, cat) => (TV.datos ? TV.datos.parejas.filter((p) => p.torneo === t.id && (!cat || p.cat === cat)) : []);
+  const linkTorneo = (t) => (NUBE ? `https://bookea.ar/${NEG.slug}/${t.link}` : `index.html?pagina=${encodeURIComponent(NEG.slug)}&torneo=${encodeURIComponent(t.link)}`);
+  const FORMATO_TXT = (f) => {
+    f = TT.formatoDe(f);
+    if (f.tipo === "eliminacion") return `Eliminación directa${f.tercer ? " · con 3.er puesto" : ""}`;
+    if (f.tipo === "liga") return "Todos contra todos";
+    return `Zonas de ${f.tam}${f.tam === 4 ? (f.zona4 === "cruces" ? " (con cruces)" : " (todos contra todos)") : ""} · ${f.clasifican === 1 ? "pasa 1" : "pasan 2"} por zona · cuadro${f.tercer ? " · 3.er puesto" : ""}`;
+  };
+  const ESTADO_CAT = { inscripcion: "Inscripción", "en-juego": "En juego", terminado: "Terminada" };
+  const guardarTorneo = async (t, btn) => {
+    if (btn) ocupado(btn, true, "Guardando…");
+    const r = await store.guardarTorneo(t);
+    if (btn && btn.isConnected) ocupado(btn, false);
+    if (!r.ok) { aviso(r.error === "link-ocupado" ? "Ya tenés otro torneo con ese link. Cambiale el nombre o el link." : "No se pudo guardar. " + (MENSAJES[r.error] || MENSAJES.otro)); return false; }
+    const i = TV.datos.torneos.findIndex((x) => x.id === r.torneo.id);
+    if (i >= 0) TV.datos.torneos[i] = r.torneo; else TV.datos.torneos.unshift(r.torneo);
+    return true;
+  };
+  const copia = (o) => JSON.parse(JSON.stringify(o));
+
+  VISTAS.torneos = async (soloPintar) => {
+    const v = $("#vista");
+    if (soloPintar !== true || !TV.datos) {
+      if (!TV.datos) v.innerHTML = `<header class="vhead"><div><h1>Torneos</h1><p class="vhead__frase">Cargando…</p></div></header>`;
+      const r = await store.torneos();
+      if (vistaActual !== "torneos") return;
+      if (!r.ok) { v.innerHTML = `<header class="vhead"><div><h1>Torneos</h1></div></header><section class="card"><p class="vacio-p">No pudimos traer los torneos. ${motivo(r)}</p></section>`; return; }
+      TV.datos = { torneos: r.torneos, parejas: r.parejas };
+    }
+    const t = torneoSel();
+    if (t) pintarTorneo(t); else { TV.sel = null; pintarTorneos(); }
+  };
+
+  const pintarTorneos = () => {
+    const l = TV.datos.torneos;
+    $("#vista").innerHTML = `
+      <header class="vhead"><div><h1>Torneos</h1><p class="vhead__frase">Armá tus torneos: la gente se inscribe sola en bookea.ar, sorteás y el cuadro se arma solo con cada resultado.</p></div>
+        <div class="vhead__acc"><button type="button" class="btn btn--naranja" data-tor-nuevo>${ico("mas", "ico-mas")}Crear torneo</button></div></header>
+      ${l.length ? `<section class="card" aria-labelledby="tl-t"><h2 id="tl-t" class="sr-only">Tus torneos</h2><ul class="tor-lista">${l.map((t) => {
+        const ps = parejasDe(t), cats = t.categorias || [];
+        return `<li><button type="button" class="tor-fila" data-tor-abrir="${t.id}">
+          <span class="tor-fila__n"><b>${esc(t.nombre)}</b><small>${esc(TT.fechas(t.desde, t.hasta) || "Sin fecha")} · ${plural(cats.length, "categoría", "categorías")} · ${plural(ps.length, "pareja", "parejas")}</small></span>
+          <span class="tor-fila__e">${t.publicado ? `<span class="chip-t chip-t--si">En bookea.ar</span>` : `<span class="chip-t">Borrador</span>`}${t.publicado && t.inscripcion ? `<span class="chip-t chip-t--si">Inscripción abierta</span>` : ""}</span>
+          ${ico("der")}</button></li>`;
+      }).join("")}</ul></section>`
+      : `<section class="card tor-vacio"><h2>Todavía no armaste ningún torneo</h2><ol class="tor-pasos">
+          <li><b>Creás el torneo</b> y sus categorías, cada una con su formato: zonas de 3 o de 4 y después cuadro, eliminación directa o todos contra todos.</li>
+          <li><b>La gente se inscribe sola</b> en bookea.ar (o cargás vos las parejas que te escriben).</li>
+          <li><b>Sorteás</b> y se arman las zonas y el cuadro. Con cada resultado que cargás, el que gana avanza solo y la página se actualiza.</li></ol>
+          <button type="button" class="btn btn--naranja btn--lg" data-tor-nuevo>${ico("mas", "ico-mas")}Crear mi primer torneo</button></section>`}`;
+    $$("[data-tor-nuevo]").forEach((b) => b.addEventListener("click", () => dlgTorneo()));
+    $$("[data-tor-abrir]").forEach((b) => b.addEventListener("click", () => { TV.sel = b.dataset.torAbrir; TV.cat = null; VISTAS.torneos(true); window.scrollTo(0, 0); }));
+  };
+
+  // Crear o cambiar los datos de un torneo
+  const dlgTorneo = (t) => {
+    const nuevo = !t;
+    abrirDlg(`${cabezaDlg(nuevo ? "Torneos" : t.nombre, nuevo ? "Crear torneo" : "Datos del torneo")}
+      <form class="nuevo" id="f-tor" novalidate>
+        <div class="field"><label for="t-nom">Nombre</label><input id="t-nom" maxlength="80" value="${esc(t ? t.nombre : "")}" placeholder="Por ejemplo, Torneo de Verano" required aria-describedby="t-nom-err" /><p class="field__err" id="t-nom-err" hidden>Escribí el nombre del torneo.</p></div>
+        <div class="field-row">
+          <div class="field"><label for="t-desde">Empieza</label><input id="t-desde" type="date" value="${esc(t ? t.desde : "")}" /></div>
+          <div class="field"><label for="t-hasta">Termina</label><input id="t-hasta" type="date" value="${esc(t ? t.hasta : "")}" /></div>
+        </div>
+        <div class="field"><label for="t-desc">Para los jugadores (opcional)</label><textarea id="t-desc" rows="3" maxlength="1500" placeholder="El formato, a cuántos sets, los premios, qué incluye la inscripción…">${esc(t ? t.descripcion : "")}</textarea></div>
+        <div class="field"><label for="t-link">Link</label><div class="tor-link"><span>bookea.ar/${esc(NEG.slug)}/</span><input id="t-link" maxlength="40" value="${esc(t ? t.link : "")}" placeholder="se arma con el nombre" aria-describedby="t-link-err" /></div><p class="field__err" id="t-link-err" hidden>Usá letras, números y guiones.</p></div>
+        ${nuevo ? "" : `<label class="chk"><input type="checkbox" id="t-pub" ${t.publicado ? "checked" : ""} /> <span>Mostrarlo en bookea.ar (en el inicio y en tu página)</span></label>
+        <label class="chk"><input type="checkbox" id="t-ins" ${t.inscripcion ? "checked" : ""} /> <span>Inscripción abierta: la gente se puede anotar desde la página</span></label>`}
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}${nuevo ? "Crear torneo" : "Guardar"}</button><button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
+      </form>`);
+    const inN = $("#t-nom"), inL = $("#t-link");
+    let linkTocado = !nuevo;
+    inL.addEventListener("input", () => (linkTocado = true));
+    inN.addEventListener("input", () => { if (!linkTocado) inL.value = TT.link(inN.value); });
+    $("#f-tor").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nom = inN.value.trim(), lk = TT.link(inL.value || nom);
+      $("#t-nom-err").hidden = nom.length >= 2; $("#t-link-err").hidden = lk.length >= 1;
+      if (nom.length < 2 || !lk) return (nom.length < 2 ? inN : inL).focus();
+      const x = nuevo ? { id: nuevoId(), publicado: false, inscripcion: true, categorias: [] } : copia(t);
+      Object.assign(x, { nombre: nom, link: lk, desde: $("#t-desde").value, hasta: $("#t-hasta").value, descripcion: $("#t-desc").value.trim() });
+      if (x.desde && x.hasta && x.hasta < x.desde) [x.desde, x.hasta] = [x.hasta, x.desde];
+      if (!nuevo) { x.publicado = $("#t-pub").checked; x.inscripcion = $("#t-ins").checked; }
+      if (!(await guardarTorneo(x, e.submitter))) return;
+      cerrarDlg();
+      TV.sel = x.id;
+      aviso(nuevo ? "Torneo creado. Ahora sumale las categorías." : "Guardado.");
+      VISTAS.torneos(true);
+    });
+  };
+
+  // Una categoría: nombre, cupo y formato
+  const dlgCategoria = (t, cat) => {
+    const nueva = !cat, f = TT.formatoDe(cat && cat.formato), sorteada = !!(cat && cat.sorteo);
+    const seg = (nombre, op, val) => `<div class="seg" data-seg="${nombre}" role="radiogroup">${op.map(([v, txt]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(val)}" aria-pressed="${String(v) === String(val)}">${txt}</button>`).join("")}</div>`;
+    abrirDlg(`${cabezaDlg(t.nombre, nueva ? "Sumar categoría" : "Categoría")}
+      <form class="nuevo" id="f-cat" novalidate>
+        <div class="field-row">
+          <div class="field"><label for="c-nom">Categoría</label><input id="c-nom" maxlength="40" value="${esc(cat ? cat.nombre : "")}" placeholder="Por ejemplo, 5ta o 6ta damas" required aria-describedby="c-nom-err" /><p class="field__err" id="c-nom-err" hidden>Escribí el nombre de la categoría.</p></div>
+          <div class="field"><label for="c-cupo">Cupo de parejas</label><input id="c-cupo" type="number" min="0" max="256" inputmode="numeric" value="${cat && cat.cupo ? +cat.cupo : ""}" placeholder="Sin límite" /></div>
+        </div>
+        <fieldset class="tor-fmt" ${sorteada ? "disabled" : ""}><legend>Formato</legend>
+          ${sorteada ? `<p class="card__sub">Ya está sorteada: para cambiar el formato, primero volvé a sortear (se borran los resultados).</p>` : ""}
+          ${seg("tipo", [["zonas", "Zonas + cuadro"], ["eliminacion", "Eliminación directa"], ["liga", "Todos contra todos"]], f.tipo)}
+          <div class="tor-fmt__z" data-solo="zonas">
+            <div class="tor-fmt__f"><span>Zonas de</span>${seg("tam", [[3, "3 parejas"], [4, "4 parejas"]], f.tam)}</div>
+            <div class="tor-fmt__f"><span>Las zonas de 4</span>${seg("zona4", [["cruces", "Con cruces"], ["todos", "Todos contra todos"]], f.zona4)}</div>
+            <div class="tor-fmt__f"><span>Pasan al cuadro</span>${seg("clasifican", [[2, "2 por zona"], [1, "1 por zona"]], f.clasifican)}</div>
+          </div>
+          <label class="chk" data-solo="zonas eliminacion"><input type="checkbox" id="c-tercer" ${f.tercer ? "checked" : ""} /> <span>Partido por el 3.er puesto</span></label>
+          <p class="tor-fmt__ayuda" id="c-ayuda"></p>
+        </fieldset>
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}${nueva ? "Sumar categoría" : "Guardar"}</button>
+          ${nueva ? "" : `<button type="button" class="btn btn--warn" data-cat-borrar data-txt0="Borrar categoría">Borrar categoría</button>`}
+          <button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
+      </form>`);
+    const val = { tipo: f.tipo, tam: f.tam, zona4: f.zona4, clasifican: f.clasifican };
+    const ayuda = () => {
+      $$("[data-solo]").forEach((el) => (el.hidden = !el.dataset.solo.split(" ").includes(val.tipo)));
+      const txt = {
+        zonas: `Las parejas se sortean en zonas de ${val.tam} (si no da justo, algunas de ${val.tam === 3 ? 4 : 3}). ${+val.tam === 3 || val.zona4 === "todos" ? "En cada zona juegan todos contra todos." : "En las zonas de 4: A-B y C-D, y después ganador contra perdedor; pasan los dos que ganan ese segundo partido."} Pasa${+val.clasifican === 1 ? " el 1.º" : "n el 1.º y el 2.º"} de cada zona a un cuadro de eliminación directa (los de la misma zona, en mitades distintas). Orden en la zona: partidos ganados, diferencia de sets, de games y games a favor.`,
+        eliminacion: "Cuadro de eliminación directa desde el primer partido, por sorteo. Si las parejas no dan justo para el cuadro, algunas pasan directo a la segunda ronda.",
+        liga: "Una sola zona: juegan todos contra todos y gana el que más partidos gana (después, diferencia de sets, de games y games a favor).",
+      };
+      $("#c-ayuda").textContent = txt[val.tipo];
+    };
+    $$(".seg[data-seg]", $("#f-cat")).forEach((g) => g.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]"); if (!b) return;
+      $$("button", g).forEach((x) => { const si = x === b; x.setAttribute("aria-pressed", si); x.setAttribute("aria-checked", si); });
+      val[g.dataset.seg] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v;
+      ayuda();
+    }));
+    ayuda();
+    const borrar = $("[data-cat-borrar]");
+    if (borrar) borrar.addEventListener("click", async () => {
+      if (!dosToques(borrar)) return;
+      const x = copia(t), n = parejasDe(t, cat.id).length;
+      x.categorias = x.categorias.filter((c) => c.id !== cat.id);
+      if (!(await guardarTorneo(x, borrar))) return;
+      for (const p of parejasDe(t, cat.id)) await store.quitarPareja(p.id);
+      TV.datos.parejas = TV.datos.parejas.filter((p) => !(p.torneo === t.id && p.cat === cat.id));
+      cerrarDlg(); TV.cat = null; aviso(n ? `Categoría borrada, con sus ${n} parejas.` : "Categoría borrada."); VISTAS.torneos(true);
+    });
+    $("#f-cat").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nom = $("#c-nom").value.trim();
+      $("#c-nom-err").hidden = !!nom;
+      if (!nom) return $("#c-nom").focus();
+      const x = copia(t);
+      let c = cat && x.categorias.find((y) => y.id === cat.id);
+      if (!c) {
+        let id = TT.link(nom) || "cat", k = 2;
+        while (x.categorias.some((y) => y.id === id)) id = `${TT.link(nom) || "cat"}-${k++}`;
+        c = { id, sorteo: null, partidos: {} }; x.categorias.push(c);
+      }
+      c.nombre = nom;
+      c.cupo = Math.max(0, Math.min(256, Math.round(+$("#c-cupo").value || 0)));
+      if (!c.sorteo) c.formato = TT.formatoDe({ tipo: val.tipo, tam: val.tam, zona4: val.zona4, clasifican: val.clasifican, tercer: $("#c-tercer").checked });
+      else c.formato = Object.assign(TT.formatoDe(c.formato), { tercer: $("#c-tercer").checked });
+      if (!(await guardarTorneo(x, e.submitter))) return;
+      cerrarDlg(); TV.cat = c.id; aviso(cat ? "Guardado." : "Categoría sumada."); VISTAS.torneos(true);
+    });
+  };
+
+  // Sumar una pareja desde el panel (la que te escribió por WhatsApp, por ejemplo)
+  const dlgPareja = (t, cat) => {
+    abrirDlg(`${cabezaDlg(`${t.nombre} · ${cat.nombre}`, "Sumar pareja")}
+      <form class="nuevo" id="f-par" novalidate>
+        <div class="field-row">
+          <div class="field"><label for="p-j1">Jugador o jugadora 1</label><input id="p-j1" maxlength="60" autocomplete="off" required /></div>
+          <div class="field"><label for="p-j2">Jugador o jugadora 2</label><input id="p-j2" maxlength="60" autocomplete="off" required /></div>
+        </div>
+        <p class="field__err" id="p-err" hidden>Escribí los dos nombres (nombre y apellido, o como los conozcas).</p>
+        <div class="field"><label for="p-cel">Celular (opcional)</label><input id="p-cel" type="tel" inputmode="tel" maxlength="30" autocomplete="off" /></div>
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}Sumar pareja</button><button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
+      </form>`);
+    $("#f-par").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const j1 = $("#p-j1").value.trim().replace(/\s+/g, " "), j2 = $("#p-j2").value.trim().replace(/\s+/g, " ");
+      $("#p-err").hidden = j1.length >= 2 && j2.length >= 2;
+      if (j1.length < 2 || j2.length < 2) return $(j1.length < 2 ? "#p-j1" : "#p-j2").focus();
+      ocupado(e.submitter, true, "Guardando…");
+      const r = await store.sumarPareja(t.id, cat.id, j1, j2, $("#p-cel").value.trim());
+      if (!r.ok) { ocupado(e.submitter, false); aviso("No se pudo sumar. " + (MENSAJES[r.error] || MENSAJES.otro)); return; }
+      TV.datos.parejas.push(r.pareja);
+      cerrarDlg(); aviso("Pareja sumada."); VISTAS.torneos(true);
+    });
+  };
+
+  // Un partido: día, hora y cancha, y el resultado (si ya se sabe quién juega)
+  const dlgPartido = (t, cat, p) => {
+    const g = (cat.partidos || {})[p.id] || {}, hay = !!p.res;
+    const sets = hay && p.res.s ? p.res.s : [];
+    const filaSet = (i) => `<div class="tor-set"><span>${i === 2 ? "3.er set o súper tie-break" : `${i + 1}.º set`}</span>
+      <input type="number" min="0" max="99" inputmode="numeric" data-set="${i}" data-l="a" value="${sets[i] ? sets[i][0] : ""}" aria-label="${esc(`${p.a.et}, ${i + 1}.º set`)}" />
+      <span aria-hidden="true">-</span>
+      <input type="number" min="0" max="99" inputmode="numeric" data-set="${i}" data-l="b" value="${sets[i] ? sets[i][1] : ""}" aria-label="${esc(`${p.b.et}, ${i + 1}.º set`)}" /></div>`;
+    const lugar = p.zona != null ? `Zona ${String.fromCharCode(65 + p.zona)}` : p.tercerPuesto ? "Partido por el 3.er puesto" : (TT.calcular(cat, parejasDe(t, cat.id)).cuadro[p.ronda] || {}).nombre || "Cuadro";
+    abrirDlg(`${cabezaDlg(`${cat.nombre} · ${lugar}`, `P${p.num}: ${p.a.et} vs ${p.b.et}`)}
+      <form class="nuevo" id="f-pa" novalidate>
+        <div class="field-row field-row--3">
+          <div class="field"><label for="pa-dia">Día</label><input id="pa-dia" type="date" value="${esc(g.dia || "")}" /></div>
+          <div class="field"><label for="pa-hora">Hora</label><input id="pa-hora" type="time" value="${esc(g.hora || "")}" /></div>
+          <div class="field"><label for="pa-cancha">${esc(unidad(NEG))}</label><input id="pa-cancha" list="pa-canchas" maxlength="40" value="${esc(g.cancha || "")}" autocomplete="off" /></div>
+        </div>
+        <datalist id="pa-canchas">${NEG.recursos.map((r) => `<option value="${esc(r.nombre)}"></option>`).join("")}</datalist>
+        ${p.jugable ? `<fieldset class="tor-res"><legend>Resultado</legend>
+          <div class="tor-set tor-set--cab"><span></span><b>${esc(p.a.et)}</b><span></span><b>${esc(p.b.et)}</b></div>
+          ${[0, 1, 2].map(filaSet).join("")}
+          <div class="field"><label for="pa-wo">¿Se jugó?</label><select id="pa-wo"><option value="">Sí, se jugó</option><option value="a" ${g.wo === "a" && hay ? "selected" : ""}>No se presentó ${esc(p.a.et)} (w.o.)</option><option value="b" ${g.wo === "b" && hay ? "selected" : ""}>No se presentó ${esc(p.b.et)} (w.o.)</option></select></div>
+          <p class="field__err" id="pa-err" hidden></p>
+        </fieldset>` : `<p class="card__sub">El resultado se carga cuando se sepa quién juega (${esc(p.a.et)} y ${esc(p.b.et)}).</p>`}
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}Guardar</button>
+          ${hay ? `<button type="button" class="btn btn--line" data-pa-borrar>Borrar el resultado</button>` : ""}
+          <button type="button" class="btn btn--ghost btn--lg" data-cerrar>Cancelar</button></div>
+      </form>`);
+    const guardarP = async (btn, borrarRes) => {
+      const x = copia(t), c = x.categorias.find((y) => y.id === cat.id);
+      c.partidos = c.partidos || {};
+      const nuevo = { dia: $("#pa-dia").value, hora: $("#pa-hora").value, cancha: $("#pa-cancha").value.trim() };
+      if (p.jugable && !borrarRes) {
+        const wo = $("#pa-wo").value, err = $("#pa-err");
+        if (wo) Object.assign(nuevo, { a: p.a.id, b: p.b.id, wo });
+        else {
+          const s = [];
+          for (let i = 0; i < 3; i++) {
+            const a = $(`[data-set="${i}"][data-l="a"]`).value, b = $(`[data-set="${i}"][data-l="b"]`).value;
+            if (a === "" && b === "") continue;
+            if (a === "" || b === "" || +a === +b) { err.textContent = `Revisá el ${i + 1}.º set: van los games de las dos parejas y no puede quedar empatado.`; err.hidden = false; return; }
+            s.push([+a, +b]);
+          }
+          if (s.length) {
+            if (!TT.ganador({ s })) { err.textContent = "Con esos sets nadie ganó: falta el 3.er set (o el súper tie-break)."; err.hidden = false; return; }
+            Object.assign(nuevo, { a: p.a.id, b: p.b.id, s });
+          }
+        }
+      }
+      c.partidos[p.id] = nuevo;
+      if (!(await guardarTorneo(x, btn))) return;
+      cerrarDlg();
+      const r2 = TT.calcular(x.categorias.find((y) => y.id === cat.id), parejasDe(t, cat.id));
+      const pr = r2.partidos.find((q) => q.id === p.id);
+      aviso(pr && pr.gan ? (r2.campeon && r2.campeon === pr.gan && p.ronda === r2.cuadro.length - 1 && !p.tercerPuesto ? "¡Listo! Ya hay campeón." : "Resultado guardado: el que ganó ya avanzó.") : "Guardado.");
+      VISTAS.torneos(true);
+    };
+    $("#f-pa").addEventListener("submit", (e) => { e.preventDefault(); guardarP(e.submitter, false); });
+    const bb = $("[data-pa-borrar]"); if (bb) bb.addEventListener("click", () => guardarP(bb, true));
+  };
+
+  const htmlPartido = (p) => {
+    const gana = (l) => (p.ganador === l ? " is-gana" : p.ganador ? " is-pierde" : "");
+    const res = p.res ? TT.textoResultado(p.res) : "";
+    return `<li><button type="button" class="tor-p${p.ganador ? " is-jugado" : ""}" data-pa="${p.id}">
+      <span class="tor-p__n">P${p.num}</span>
+      <span class="tor-p__l"><span class="tor-p__eq${gana("a")}${p.a.id ? "" : " is-falta"}">${esc(p.a.et)}</span><span class="tor-p__eq${gana("b")}${p.b.id ? "" : " is-falta"}">${esc(p.b.et)}</span></span>
+      <span class="tor-p__r">${res ? `<b>${esc(res)}</b>` : p.jugable ? `<span class="tor-p__cargar">Cargar resultado</span>` : ""}<small>${esc(TT.cuando(p.cuando) || "Sin día ni hora")}</small></span>
+    </button></li>`;
+  };
+
+  const pintarTorneo = (t) => {
+    const cats = t.categorias || [];
+    if (!cats.some((c) => c.id === TV.cat)) TV.cat = cats.length ? cats[0].id : null;
+    const cat = cats.find((c) => c.id === TV.cat);
+    const ps = cat ? parejasDe(t, cat.id) : [];
+    const calc = cat ? TT.calcular(cat, ps) : null;
+    const link = linkTorneo(t);
+    const nombreDe = (id) => { const p = ps.find((x) => x.id === id); return p ? TT.nombre(p) : ""; };
+    let cuerpo = "";
+    if (cat && !calc.sorteado) {
+      const motivoNo = TT.puedeSortear(cat.formato, ps.length);
+      cuerpo = `
+        <div class="tor-ins">
+          <div class="tor-ins__cab"><p><b>${plural(ps.length, "pareja inscripta", "parejas inscriptas")}</b>${cat.cupo ? ` de ${cat.cupo}` : ""}${t.publicado && t.inscripcion ? " · se pueden seguir anotando desde la página" : ""}</p>
+            <button type="button" class="btn btn--line btn--sm" data-par-nueva>${ico("mas", "ico-mas")}Sumar pareja</button></div>
+          ${ps.length ? `<ol class="tor-pars">${ps.map((p) => `<li><span><b>${esc(TT.nombre(p))}</b><small>${p.origen === "link" ? "Se anotó en bookea.ar" : "La cargaste vos"}${p.celular ? ` · ${esc(p.celular)}` : ""}</small></span>
+            ${p.celular ? `<a class="btn btn--ghost btn--sm" href="${esc(waLink({ wa: p.celular }, `Hola, te escribimos de ${NEG.nombre} por el torneo ${t.nombre}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+            <button type="button" class="btn btn--ghost btn--sm" data-par-quitar="${p.id}" data-txt0="Sacar">Sacar</button></li>`).join("")}</ol>`
+          : `<p class="vacio-p">Todavía no hay parejas. ${t.publicado ? "Compartí el link del torneo para que se anoten, o sumalas vos." : "Mostrá el torneo en bookea.ar (Datos del torneo) para que se anoten, o sumalas vos."}</p>`}
+          <div class="tor-sortear">
+            <button type="button" class="btn btn--naranja btn--lg" data-sortear ${motivoNo ? "disabled" : ""}>Sortear y armar ${cat.formato && TT.formatoDe(cat.formato).tipo === "liga" ? "los partidos" : "el cuadro"}</button>
+            <p class="card__sub">${motivoNo ? esc(motivoNo) : "Al sortear se cierra la inscripción de esta categoría y se arman los partidos."}</p>
+          </div>
+        </div>`;
+    } else if (cat) {
+      const z = calc.zonas.map((zn) => `
+        <section class="tor-zona" aria-label="Zona ${zn.letra}">
+          <h4>${calc.formato.tipo === "liga" ? "Tabla" : `Zona ${zn.letra}`}${zn.terminada ? ` <span class="chip-t chip-t--si">Terminada</span>` : ""}</h4>
+          <table class="tor-tabla"><thead><tr><th scope="col">Pareja</th><th scope="col" class="num" title="Partidos ganados">PG</th><th scope="col" class="num" title="Partidos perdidos">PP</th><th scope="col" class="num" title="Diferencia de sets">Sets</th><th scope="col" class="num" title="Diferencia de games">Games</th></tr></thead>
+            <tbody>${zn.tabla.map((f) => `<tr class="${f.clasifica ? "is-pasa" : ""}"><td><span class="tor-pos">${f.pos}</span>${esc(nombreDe(f.id))}</td><td class="num">${f.pg}</td><td class="num">${f.pp}</td><td class="num">${f.sf - f.sc > 0 ? "+" : ""}${f.sf - f.sc}</td><td class="num">${f.gf - f.gc > 0 ? "+" : ""}${f.gf - f.gc}</td></tr>`).join("")}</tbody></table>
+          <ul class="tor-ps">${zn.partidos.map(htmlPartido).join("")}</ul>
+        </section>`).join("");
+      const cuadro = calc.cuadro.map((r) => `<section class="tor-ronda" aria-label="${esc(r.nombre)}"><h4>${esc(r.nombre)}</h4><ul class="tor-ps">${r.partidos.filter((p) => !p.bye).map(htmlPartido).join("")}${r.partidos.filter((p) => p.bye).map((p) => `<li class="tor-pase">${esc((p.a.bye ? p.b : p.a).et)} <small>pasa directo</small></li>`).join("")}</ul></section>`).join("")
+        + (calc.tercer ? `<section class="tor-ronda" aria-label="3.er puesto"><h4>3.er puesto</h4><ul class="tor-ps">${htmlPartido(calc.tercer)}</ul></section>` : "");
+      const faltan = calc.partidos.filter((p) => p.jugable && !p.ganador).length;
+      cuerpo = `
+        ${calc.campeon ? `<div class="tor-campeon">${ico("check")}<p><small>Campeones</small><b>${esc(nombreDe(calc.campeon))}</b>${calc.subcampeon ? `<span>Subcampeones: ${esc(nombreDe(calc.subcampeon))}</span>` : ""}</p></div>` : ""}
+        <p class="card__sub tor-guia">Tocá un partido para cargar el día, la hora, la cancha y el resultado: el que gana avanza solo. ${faltan ? `Hay ${plural(faltan, "partido listo", "partidos listos")} para cargar.` : ""}</p>
+        ${z ? `<h3 class="tor-sub">${calc.formato.tipo === "liga" ? "Todos contra todos" : "Zonas"}</h3><div class="tor-zonas">${z}</div>` : ""}
+        ${cuadro ? `<h3 class="tor-sub">Cuadro</h3><div class="tor-cuadro">${cuadro}</div>` : ""}
+        <details class="tor-mas"><summary>${plural(ps.length, "pareja", "parejas")} · volver a sortear</summary>
+          <ol class="tor-pars tor-pars--chicas">${ps.map((p) => `<li><span><b>${esc(TT.nombre(p))}</b>${p.celular ? `<small>${esc(p.celular)}</small>` : ""}</span></li>`).join("")}</ol>
+          <button type="button" class="btn btn--warn btn--sm" data-resortear data-txt0="Volver a sortear">Volver a sortear</button>
+          <p class="card__sub">Se arma todo de nuevo y se borran los resultados de esta categoría.</p></details>`;
+    }
+    $("#vista").innerHTML = `
+      <header class="vhead"><div><button type="button" class="tor-volver" data-tor-volver>${ico("izq")}Torneos</button><h1>${esc(t.nombre)}</h1>
+        <p class="vhead__frase">${esc(TT.fechas(t.desde, t.hasta) || "Sin fecha")} · ${t.publicado ? `<b>en bookea.ar</b>${t.inscripcion ? " con la inscripción abierta" : " con la inscripción cerrada"}` : "borrador: todavía no se ve en bookea.ar"}</p></div>
+        <div class="vhead__acc">
+          <button type="button" class="btn btn--line" data-tor-datos>Datos del torneo</button>
+          ${t.publicado ? `<a class="btn btn--line" href="${esc(link)}" target="_blank" rel="noopener">${ico("afuera")}Ver en bookea.ar</a><button type="button" class="btn btn--line" data-tor-copiar>${ico("copiar")}Copiar link</button>`
+            : `<button type="button" class="btn btn--naranja" data-tor-publicar>Mostrarlo en bookea.ar</button>`}
+        </div></header>
+      <section class="card tor-cats" aria-labelledby="tc-t">
+        <div class="card__head"><div><h2 id="tc-t">Categorías</h2><p class="card__sub">${cats.length ? "Cada una con su formato, sus parejas y su cuadro." : "Sumá la primera: por ejemplo, 5ta o 6ta damas."}</p></div>
+          <button type="button" class="btn btn--line btn--sm" data-cat-nueva>${ico("mas", "ico-mas")}Sumar categoría</button></div>
+        ${cats.length ? `<div class="tor-tabs" role="tablist">${cats.map((c) => `<button type="button" role="tab" aria-selected="${c.id === TV.cat}" data-cat="${c.id}">${esc(c.nombre)}<small>${ESTADO_CAT[TT.estado(c, parejasDe(t, c.id))]} · ${parejasDe(t, c.id).length}</small></button>`).join("")}</div>` : ""}
+        ${cat ? `<div class="tor-cat">
+          <div class="tor-cat__cab"><p><b>${esc(cat.nombre)}</b> · ${esc(FORMATO_TXT(cat.formato))}</p><button type="button" class="btn btn--ghost btn--sm" data-cat-editar>Formato y cupo</button></div>
+          ${cuerpo}</div>` : ""}
+      </section>
+      <p class="tor-borrar"><button type="button" class="btn btn--ghost btn--sm" data-tor-borrar data-txt0="Borrar el torneo">Borrar el torneo</button></p>`;
+
+    const v = $("#vista");
+    $("[data-tor-volver]", v).addEventListener("click", () => { TV.sel = null; VISTAS.torneos(true); });
+    $("[data-tor-datos]", v).addEventListener("click", () => dlgTorneo(t));
+    $("[data-cat-nueva]", v).addEventListener("click", () => dlgCategoria(t));
+    const pub = $("[data-tor-publicar]", v);
+    if (pub) pub.addEventListener("click", async () => { const x = copia(t); x.publicado = true; if (await guardarTorneo(x, pub)) { aviso("Listo: ya se ve en bookea.ar."); VISTAS.torneos(true); } });
+    const cop = $("[data-tor-copiar]", v);
+    if (cop) cop.addEventListener("click", () => copiarTexto(link, cop));
+    $$("[data-cat]", v).forEach((b) => b.addEventListener("click", () => { TV.cat = b.dataset.cat; VISTAS.torneos(true); }));
+    const ed = $("[data-cat-editar]", v); if (ed) ed.addEventListener("click", () => dlgCategoria(t, cat));
+    const np = $("[data-par-nueva]", v); if (np) np.addEventListener("click", () => dlgPareja(t, cat));
+    $$("[data-par-quitar]", v).forEach((b) => b.addEventListener("click", async () => {
+      if (!dosToques(b)) return;
+      ocupado(b, true, "Sacando…");
+      const r = await store.quitarPareja(b.dataset.parQuitar);
+      if (!r.ok) { ocupado(b, false); aviso("No se pudo sacar. " + (MENSAJES[r.error] || MENSAJES.otro)); return; }
+      TV.datos.parejas = TV.datos.parejas.filter((p) => p.id !== b.dataset.parQuitar);
+      VISTAS.torneos(true);
+    }));
+    const sor = $("[data-sortear]", v);
+    if (sor) sor.addEventListener("click", async () => {
+      // antes de sortear, se traen las inscripciones que llegaron desde la página
+      ocupado(sor, true, "Sorteando…");
+      const r = await store.torneos();
+      if (r.ok) TV.datos = { torneos: r.torneos, parejas: r.parejas };
+      const t2 = torneoSel() || t, c2 = (t2.categorias || []).find((c) => c.id === cat.id), ids = parejasDe(t2, cat.id).map((p) => p.id);
+      const s = c2 && TT.sortear(c2.formato, ids);
+      if (!s) { ocupado(sor, false); aviso(TT.puedeSortear(c2 ? c2.formato : {}, ids.length) || "No se pudo sortear."); VISTAS.torneos(true); return; }
+      const x = copia(t2), c = x.categorias.find((y) => y.id === cat.id);
+      c.sorteo = s; c.partidos = {};
+      if (await guardarTorneo(x, sor)) { aviso("¡Sorteado! Ya están las zonas y el cuadro."); VISTAS.torneos(true); }
+    });
+    const res = $("[data-resortear]", v);
+    if (res) res.addEventListener("click", async () => {
+      if (!dosToques(res)) return;
+      const x = copia(t), c = x.categorias.find((y) => y.id === cat.id);
+      c.sorteo = null; c.partidos = {};
+      if (await guardarTorneo(x, res)) { aviso("Listo: la categoría volvió a la inscripción. Sorteá de nuevo cuando quieras."); VISTAS.torneos(true); }
+    });
+    $$("[data-pa]", v).forEach((b) => b.addEventListener("click", () => { const p = calc.partidos.find((q) => q.id === b.dataset.pa); if (p) dlgPartido(t, cat, p); }));
+    const bor = $("[data-tor-borrar]", v);
+    bor.addEventListener("click", async () => {
+      if (!dosToques(bor)) return;
+      ocupado(bor, true, "Borrando…");
+      const r = await store.borrarTorneo(t.id);
+      if (!r.ok) { ocupado(bor, false); aviso("No se pudo borrar. " + (MENSAJES[r.error] || MENSAJES.otro)); return; }
+      TV.datos.torneos = TV.datos.torneos.filter((x) => x.id !== t.id);
+      TV.datos.parejas = TV.datos.parejas.filter((p) => p.torneo !== t.id);
+      TV.sel = null; aviso("Torneo borrado."); VISTAS.torneos(true);
+    });
   };
 
   // ---------- Solicitudes (solo el equipo de Bookea) ----------

@@ -17,7 +17,7 @@
 
   // ---------- Movimiento: tarjetas y secciones suben a su lugar al aparecer (clase .rise, en sitio.css) ----------
   // Espera a que suba la pantalla de carga; con "reducir movimiento" no hace nada.
-  const SUBEN = [".sec__head", ".now", ".vcard", ".rcard", ".ex", ".acomp__head", ".acomp__p", ".acomp__cta", ".cell", ".join", ".faq h2", ".faq details", ".blk", ".chk__turno", ".pasos li", ".okban", ".tcard", ".panel", ".band", ".foot__top > *", ".empty"].join(", ");
+  const SUBEN = [".sec__head", ".now", ".vcard", ".rcard", ".ex", ".acomp__head", ".acomp__p", ".acomp__cta", ".tcard-t", ".trn-zona", ".brk__col", ".cell", ".join", ".faq h2", ".faq details", ".blk", ".chk__turno", ".pasos li", ".okban", ".tcard", ".panel", ".band", ".foot__top > *", ".empty"].join(", ");
   let listoMov = false; const pendientes = [];
   const io = !reduce && "IntersectionObserver" in window ? new IntersectionObserver((ents) => ents.forEach((en) => {
     if (!en.isIntersecting) return;
@@ -290,12 +290,16 @@
   // Fuera de bookea.ar (la vista previa, una copia en la compu) la dirección no cambia.
   const LIMPIAS = /^https?:$/.test(location.protocol) && new URL(".", document.baseURI).pathname === "/";
   const Q = new URLSearchParams(location.search);
-  const RUTA = LIMPIAS ? /^\/([a-z0-9]{1,30})(\/reservar)?\/?$/i.exec(location.pathname) : null;
+  // bookea.ar/club/link-del-torneo es la página de un torneo (4/12): por 404.html llega como ?pagina=club&torneo=link
+  const RUTA = LIMPIAS ? /^\/([a-z0-9]{1,30})(?:\/([a-z0-9-]{1,40}))?\/?$/i.exec(location.pathname) : null;
   const LINK = sinTildes(Q.get("lugar") || Q.get("pagina") || (RUTA ? RUTA[1] : "")).replace(/[^a-z0-9]/g, "").slice(0, 30);
-  const LINK_VER = Q.get("lugar") || (RUTA && RUTA[2]) ? "ficha" : "local";
+  const RUTA2 = RUTA && RUTA[2] ? RUTA[2].toLowerCase() : "";
+  const TLINK = String(Q.get("torneo") || (RUTA2 && RUTA2 !== "reservar" ? RUTA2 : "")).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  const LINK_VER = Q.get("lugar") || RUTA2 === "reservar" ? "ficha" : "local";
   // La dirección de cada pantalla: la de un negocio de verdad lleva su nombre; las demás, la del inicio
   const rutaDe = (st) => {
     if (!LIMPIAS) return location.pathname + location.search;
+    if (st.page === "torneo") return `/${st.club}/${st.t}`;
     const v = (st.page === "ficha" || st.page === "local") && venue(st.v);
     return v && v.real ? `/${v.slug}${st.page === "ficha" ? "/reservar" : ""}` : "/";
   };
@@ -403,7 +407,7 @@
   const turnosHoy = (rubro) => VENUES.filter((v) => v.rubro === rubro).reduce((a, v) => a + slotsFor(v, 0).filter((s) => s.libres.length).length, 0);
 
   // ---------- Navegación ----------
-  const TITLES = { home: "Bookea · Reservá turnos en segundos", ficha: "Reservar · Bookea", pago: "Pagá la seña · Bookea", turnos: "Mis turnos · Bookea", resultados: "Turnos disponibles · Bookea", negocios: "Sumá tu negocio · Bookea", local: "Bookea" };
+  const TITLES = { home: "Bookea · Reservá turnos en segundos", ficha: "Reservar · Bookea", pago: "Pagá la seña · Bookea", turnos: "Mis turnos · Bookea", resultados: "Turnos disponibles · Bookea", negocios: "Sumá tu negocio · Bookea", local: "Bookea", torneo: "Torneo · Bookea" };
   function go(page, p = {}, replace = false) {
     S.ys[S.page] = window.scrollY;
     const st = { page, ...p };
@@ -418,6 +422,7 @@
       cargaReales.then(() => show(st)); return;
     }
     if (page === "local" && !venue(st.v)) return go("home", {}, true);
+    if (page === "torneo" && !(st.club && st.t)) return go("home", {}, true);
     if (page === "ficha") {
       const v = venue(st.v); if (!v) return go("home", {}, true);
       if (v.real) refrescarOcupados(v);
@@ -431,14 +436,14 @@
     document.documentElement.classList.toggle("en-local", page === "local");
     document.body.classList.remove("con-irpagar");
     $$(".page").forEach((el) => (el.hidden = el.dataset.page !== page));
-    ({ home: renderHome, resultados: renderResultados, ficha: renderFicha, pago: renderPago, turnos: renderTurnos, negocios: () => {}, local: renderLocal })[page](st);
+    ({ home: renderHome, resultados: renderResultados, ficha: renderFicha, pago: renderPago, turnos: renderTurnos, negocios: () => {}, local: renderLocal, torneo: renderTorneo })[page](st);
     pintarHold();
     const el = $("#page-" + page); el.classList.remove("is-in"); void el.offsetWidth; el.classList.add("is-in");
     revelar(el);
-    $$(".tabbar [data-tab]").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === (page === "resultados" || page === "local" ? "home" : page)));
+    $$(".tabbar [data-tab]").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === (page === "resultados" || page === "local" || page === "torneo" ? "home" : page)));
     const vt = (page === "ficha" || page === "local") && venue(st.v);
     document.title = vt && vt.real ? (page === "local" ? `${vt.name} · Bookea` : `Reservar en ${vt.name} · Bookea`)
-      : page === "pago" && sinSena(vigente()) ? "Confirmá tu turno · Bookea" : TITLES[page];
+      : page === "pago" && sinSena(vigente()) ? "Confirmá tu turno · Bookea" : page === "torneo" && TS.t ? `${TS.t.nombre} · ${TS.t.club.nombre} · Bookea` : TITLES[page];
     if (!st.keepScroll) window.scrollTo(0, st.restore ? S.ys[page] || 0 : 0);
   }
   window.addEventListener("popstate", (e) => { S.nav = Math.max(0, S.nav - 1); show({ ...(e.state || { page: "home" }), restore: true }); });
@@ -520,6 +525,7 @@
   // Libres ahora + lugares, con switch de categoría
   function renderDestacados() {
     if (!SECCIONES[S.sec].rubros.includes(S.hs)) S.hs = S.rubro;
+    pintarTorneosHome();
     const k = S.hs, R = RUBROS[k];
     pintarSecs();
     const hs = $("#hs-switch");
@@ -893,6 +899,7 @@
             </div>
             ${sueltas.length ? `<div class="loc__gal" role="group" aria-label="Más fotos de ${esc(v.name)}">${sueltas.slice(0, 3).map((u, i) => `<figure><img src="${esc(u)}" alt="Foto ${i + 1} de ${esc(v.name)}" loading="lazy" /></figure>`).join("")}</div>` : ""}
           </section>
+          <div id="loc-torneos"></div>
           <section class="loc__fin${fotoFin ? " has-foto" : ""}" aria-labelledby="loc-fin">
             ${fotoFin ? `<img class="loc__bg" src="${esc(fotoFin)}" alt="" loading="lazy" />` : ""}
             <div class="loc__fin-in">
@@ -904,6 +911,8 @@
         </div>
         <footer class="loc__pie"><div class="wrap"><a href="#" data-go="home">Reservas online con ${B}<b>Bookea</b></a></div></footer>
       </div>`;
+    pintarTorneosClub(v);
+    cargaTorneos.then(() => { if (S.page === "local" && $("#loc-torneos")) pintarTorneosClub(v); });
     const desc = document.querySelector('meta[name="description"]');
     if (desc && v.real) desc.setAttribute("content", (pg.frase || pg.historia || `${v.name}: reservá tu turno en Bookea.`).slice(0, 160));
     // las fotos, enteras: apenas se sabe la forma de cada una, se acomodan (ver armarFotos)
@@ -1453,6 +1462,169 @@
   function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("is-on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("is-on"), 2600); }
   const scrollTo = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); };
 
+  // ---------- Torneos (pedido del dueño, 4/12) ----------
+  // "Próximos torneos" en el inicio (en Deportes, debajo de los lugares) y en la página del club, y la página de cada
+  // torneo (bookea.ar/club/link): la inscripción de parejas, las zonas con sus posiciones y el cuadro. El armado lo
+  // calcula torneos.js con los resultados que carga el club; mientras la página del torneo está abierta se vuelve a
+  // pedir cada 45 segundos, así el que gana un partido aparece solo en la ronda siguiente.
+  const TT = window.BookeaTorneos;
+  let TORNEOS = [];
+  const cargaTorneos = TT && CU.torneos ? CU.torneos().then((r) => { if (r && r.ok) TORNEOS = r.lista || []; }).catch(() => {}) : Promise.resolve();
+  const TS = { club: "", link: "", t: null, cargado: false, cat: "", ok: "", timer: 0 };
+  const parejasCat = (t, cat) => (t.parejas || []).filter((p) => p.cat === cat);
+  const ESTADO_CAT = { inscripcion: "Inscripción", "en-juego": "En juego", terminado: "Terminada" };
+  const estadoTorneo = (t) => {
+    const est = (t.categorias || []).map((c) => TT.estado(c, parejasCat(t, c.id)));
+    if (est.length && est.every((x) => x === "terminado")) return ["Terminado", "fin"];
+    if (est.includes("en-juego")) return ["En juego", "vivo"];
+    if (t.inscripcion && est.includes("inscripcion")) return ["Inscripción abierta", "abierta"];
+    return ["Inscripción cerrada", "cerrada"];
+  };
+  const cardT = (t) => {
+    const [txt, k] = estadoTorneo(t), cats = t.categorias || [];
+    return `<button type="button" class="tcard-t" data-act="torneo" data-club="${esc(t.club.slug)}" data-t="${esc(t.link)}">
+      <span class="tcard-t__top"><span class="tcard-est is-${k}">${txt}</span>${t.desde ? `<span class="tcard-t__f">${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}</span>
+      <b class="tcard-t__n">${esc(t.nombre)}</b>
+      <span class="tcard-t__club">${esc(t.club.nombre)}${t.club.ciudad ? ` · ${esc(t.club.ciudad)}` : ""}</span>
+      ${cats.length ? `<span class="tcard-t__cats">${cats.map((c) => `<span>${esc(c.nombre)}</span>`).join("")}</span>` : ""}
+      <span class="tcard-t__ir">${k === "abierta" ? "Inscribite" : k === "fin" ? "Ver cómo terminó" : "Ver el cuadro"} <span aria-hidden="true">→</span></span>
+    </button>`;
+  };
+  function pintarTorneosHome() {
+    const box = $("#torneos-home"); if (!box) return;
+    const ver = !!TT && S.sec === "deportes" && TORNEOS.length > 0;
+    box.hidden = !ver;
+    if (ver) { $("#grid-torneos").innerHTML = TORNEOS.slice(0, 6).map(cardT).join(""); revelar(box); }
+  }
+  cargaTorneos.then(() => { if (S.page === "home") pintarTorneosHome(); });
+  function pintarTorneosClub(v) {
+    const box = $("#loc-torneos"); if (!box || !TT) return;
+    const slug = v.real ? v.slug : v.id, ls = TORNEOS.filter((t) => t.club.slug === slug);
+    box.innerHTML = ls.length ? `<section class="loc__sec loc__torneos" aria-labelledby="loc-tor"><h2 id="loc-tor">Próximos torneos</h2><div class="loc__tor">${ls.map(cardT).join("")}</div></section>` : "";
+  }
+
+  function renderTorneo(st) {
+    if (TS.club !== st.club || TS.link !== st.t) {
+      Object.assign(TS, { club: st.club, link: st.t, t: TORNEOS.find((x) => x.club.slug === st.club && x.link === st.t) || null, cargado: false, cat: "", ok: "" });
+    }
+    pintarTorneo();
+    traerTorneo();
+    clearInterval(TS.timer);
+    TS.timer = setInterval(() => { if (S.page !== "torneo") return clearInterval(TS.timer); if (!document.hidden) traerTorneo(); }, 45000);
+  }
+  async function traerTorneo() {
+    const pedido = TS.link;
+    const r = TT ? await CU.torneos(TS.club, TS.link).catch(() => null) : null;
+    if (pedido !== TS.link || S.page !== "torneo") return;
+    if (r && r.ok) TS.t = (r.lista || [])[0] || null;
+    TS.cargado = true;
+    // mientras alguien escribe en la inscripción, no se repinta (se le borraría lo que está escribiendo)
+    const a = document.activeElement;
+    if (a && a.closest && a.closest("#f-insc")) return;
+    pintarTorneo();
+  }
+  const signo = (n) => (n > 0 ? "+" + n : String(n));
+  const htmlPartidoT = (p) => {
+    const r = p.res, sets = r && r.s ? r.s : [];
+    const fila = (l) => {
+      const e = p[l], gana = p.ganador === l;
+      return `<span class="trn-p__eq${gana ? " is-gana" : p.ganador ? " is-pierde" : ""}${e.id ? "" : " is-falta"}"><span class="trn-p__nom">${esc(e.et)}</span>
+        <span class="trn-p__s">${r ? (r.wo ? (gana ? "<i>w.o.</i>" : "") : sets.map((s) => `<i>${l === "a" ? s[0] : s[1]}</i>`).join("")) : ""}</span></span>`;
+    };
+    const cu = TT.cuando(p.cuando);
+    return `<li class="trn-p${p.ganador ? " is-jugado" : ""}"><span class="trn-p__n">P${p.num}${cu ? ` · ${esc(cu)}` : ""}</span>${fila("a")}${fila("b")}</li>`;
+  };
+  const htmlZona = (z, nom, f) => `<article class="trn-zona"><h3>${f.tipo === "liga" ? "Todos contra todos" : `Zona ${z.letra}`}${z.terminada ? ` <span class="tcard-est is-fin">Terminada</span>` : ""}</h3>
+    <table class="trn-tabla"><thead><tr><th scope="col">Pareja</th><th scope="col"><abbr title="Partidos ganados">PG</abbr></th><th scope="col"><abbr title="Diferencia de sets">Sets</abbr></th><th scope="col"><abbr title="Diferencia de games">Games</abbr></th></tr></thead>
+    <tbody>${z.tabla.map((x) => `<tr class="${x.clasifica ? "is-pasa" : ""}"><td><span class="trn-pos">${x.pos}</span>${esc(nom(x.id))}</td><td>${x.pg}</td><td>${signo(x.sf - x.sc)}</td><td>${signo(x.gf - x.gc)}</td></tr>`).join("")}</tbody></table>
+    <ul class="trn-ps">${z.partidos.map(htmlPartidoT).join("")}</ul></article>`;
+  const htmlRonda = (r) => `<div class="brk__col"><h3>${esc(r.nombre)}</h3><ul>${r.partidos.map((p) => (p.bye
+    ? `<li class="trn-p trn-p--pase"><span class="trn-p__n">Pasa directo</span><span class="trn-p__eq"><span class="trn-p__nom">${esc((p.a.bye ? p.b : p.a).et)}</span></span></li>`
+    : htmlPartidoT(p))).join("")}</ul></div>`;
+  function htmlCategoria(t, cat) {
+    const ps = parejasCat(t, cat.id), calc = TT.calcular(cat, ps), f = calc.formato;
+    const nom = (id) => { const p = ps.find((x) => x.id === id); return p ? TT.nombre(p) : ""; };
+    const fmt = f.tipo === "eliminacion" ? "Eliminación directa" : f.tipo === "liga" ? "Todos contra todos" : `Zonas de ${f.tam} y después cuadro`;
+    if (!calc.sorteado) {
+      const lleno = +cat.cupo > 0 && ps.length >= +cat.cupo, abierta = t.inscripcion && !lleno;
+      return `<div class="trn-ins">
+        <section class="trn-box" aria-labelledby="trn-l"><h2 id="trn-l">${esc(cat.nombre)} · ${ps.length === 1 ? "1 pareja anotada" : `${ps.length} parejas anotadas`}</h2>
+          <p class="trn-sub">${fmt}${+cat.cupo > 0 ? ` · cupo de ${+cat.cupo} parejas` : ""}. El cuadro se arma con un sorteo cuando cierra la inscripción.</p>
+          ${ps.length ? `<ol class="trn-pars">${ps.map((p) => `<li>${esc(TT.nombre(p))}</li>`).join("")}</ol>` : `<p class="trn-sub trn-sub--vacio">Todavía no hay parejas anotadas en esta categoría.</p>`}</section>
+        <section class="trn-box trn-form" aria-labelledby="trn-f">
+          ${TS.ok ? `<div class="trn-ok" role="status">${TS.ok}</div>` : ""}
+          ${abierta ? `<h2 id="trn-f">Inscribí tu pareja</h2>
+            <form id="f-insc" novalidate data-t="${esc(t.id)}" data-cat="${esc(cat.id)}">
+              <label class="field"><span>Jugador o jugadora 1</span><input name="j1" maxlength="60" autocomplete="name" required /></label>
+              <label class="field"><span>Jugador o jugadora 2</span><input name="j2" maxlength="60" autocomplete="off" required /></label>
+              <label class="field"><span>Tu celular (WhatsApp)</span><input name="cel" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" required /><small class="trn-nota">Lo ve solo el club, por si tiene que avisarte algo.</small></label>
+              <p class="err" id="insc-err" role="alert" hidden></p>
+              <button type="submit" class="btn btn--primary btn--lg btn--block">Inscribir pareja</button>
+            </form>`
+          : `<h2 id="trn-f">${lleno ? "El cupo está completo" : "La inscripción está cerrada"}</h2><p class="trn-sub">${lleno ? "Ya se anotaron todas las parejas que entran en esta categoría." : "Para anotarte, consultá con el club."}</p>`}
+        </section></div>`;
+    }
+    const campeon = calc.campeon ? `<div class="trn-campeon"><span class="eyebrow">${esc(cat.nombre)} · Campeones</span><b>${esc(nom(calc.campeon))}</b>${calc.subcampeon ? `<span>Subcampeones: ${esc(nom(calc.subcampeon))}</span>` : ""}</div>` : "";
+    const reglas = f.tipo === "liga" ? "Gana el que más partidos gana; después cuentan la diferencia de sets y de games."
+      : `Pasa${f.clasifican === 1 ? " el 1.º" : "n el 1.º y el 2.º"} de cada zona. Orden: partidos ganados, diferencia de sets, de games y games a favor.`;
+    const zonas = calc.zonas.length ? `<section class="trn-sec" aria-labelledby="trn-z"><div class="trn-sec__h"><h2 id="trn-z">${f.tipo === "liga" ? "Tabla" : "Zonas"}</h2><p>${reglas}</p></div>
+      <div class="trn-zonas">${calc.zonas.map((z) => htmlZona(z, nom, f)).join("")}</div></section>` : "";
+    const cuadro = calc.cuadro.length ? `<section class="trn-sec" aria-labelledby="trn-c"><div class="trn-sec__h"><h2 id="trn-c">Cuadro</h2><p>Con cada resultado, el que gana pasa solo a la ronda siguiente.</p></div>
+      <div class="brk">${calc.cuadro.map(htmlRonda).join("")}${calc.tercer ? `<div class="brk__col brk__col--tercer"><h3>3.er puesto</h3><ul>${htmlPartidoT(calc.tercer)}</ul></div>` : ""}</div></section>` : "";
+    return campeon + zonas + cuadro;
+  }
+  function pintarTorneo() {
+    const root = $("#torneo-root"), t = TS.t;
+    if (!root) return;
+    if (!t) {
+      root.innerHTML = TS.cargado
+        ? `<div class="trn-vacio"><h1>No encontramos este torneo</h1><p>Puede que el link esté mal escrito o que el club todavía no lo haya publicado.</p><button type="button" class="btn btn--primary" data-go="home">Ir al inicio</button></div>`
+        : `<div class="trn-vacio" aria-busy="true"><p>Cargando el torneo…</p></div>`;
+      return;
+    }
+    const cats = t.categorias || [];
+    if (!cats.some((c) => c.id === TS.cat)) TS.cat = (cats.find((c) => TT.estado(c, parejasCat(t, c.id)) === "en-juego") || cats[0] || {}).id || "";
+    const cat = cats.find((c) => c.id === TS.cat);
+    const v = venue("n-" + t.club.slug) || venue(t.club.slug);
+    const [est, k] = estadoTorneo(t), donde = [t.club.direccion, t.club.ciudad].filter(Boolean).join(", ");
+    document.title = `${t.nombre} · ${t.club.nombre} · Bookea`;
+    root.innerHTML = `
+      <header class="trn__cab">
+        <p class="eyebrow">Torneo · ${v ? `<a href="#" data-act="trn-club" data-v="${esc(v.id)}">${esc(t.club.nombre)}</a>` : esc(t.club.nombre)}</p>
+        <h1>${esc(t.nombre)}</h1>
+        <p class="trn__datos"><span class="tcard-est is-${k}">${est}</span>${t.desde ? `<span>${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}${donde ? `<span>${esc(donde)}</span>` : ""}</p>
+        ${t.descripcion ? `<p class="trn__desc">${esc(t.descripcion)}</p>` : ""}
+      </header>
+      ${cats.length > 1 ? `<div class="trn__tabs" role="tablist" aria-label="Categorías">${cats.map((c) => `<button type="button" role="tab" aria-selected="${c.id === TS.cat}" data-act="trn-cat" data-k="${esc(c.id)}">${esc(c.nombre)}<small>${ESTADO_CAT[TT.estado(c, parejasCat(t, c.id))]}</small></button>`).join("")}</div>` : ""}
+      ${cat ? htmlCategoria(t, cat) : `<p class="trn-sub">El club todavía no cargó las categorías.</p>`}`;
+  }
+  const MSJ_INSC = {
+    "inscripcion-cerrada": "La inscripción de esta categoría ya se cerró.",
+    "cupo-lleno": "Justo se llenó el cupo de esta categoría.",
+    "ya-inscripta": "Esa pareja ya está anotada en esta categoría.",
+    datos: "Revisá los nombres y el celular (al menos 8 números).",
+    "no-existe": "Este torneo ya no está publicado.",
+  };
+  async function inscribirPareja(f) {
+    const j1 = f.j1.value.trim(), j2 = f.j2.value.trim(), cel = f.cel.value.trim(), err = $("#insc-err", f);
+    const mal = j1.length < 2 ? "Escribí el nombre del jugador o la jugadora 1." : j2.length < 2 ? "Escribí el nombre del jugador o la jugadora 2."
+      : cel.replace(/\D/g, "").length < 8 ? "Escribí tu celular, con la característica (al menos 8 números)." : "";
+    if (mal) { err.textContent = mal; err.hidden = false; return; }
+    const b = $('button[type="submit"]', f); b.disabled = true; b.textContent = "Inscribiendo…";
+    const r = await CU.inscribir(f.dataset.t, f.dataset.cat, j1, j2, cel);
+    if (!r.ok) {
+      b.disabled = false; b.textContent = "Inscribir pareja";
+      err.textContent = MSJ_INSC[r.error] || "No se pudo inscribir. Revisá tu conexión y probá de nuevo.";
+      err.hidden = false;
+      if (r.error === "inscripcion-cerrada" || r.error === "cupo-lleno") traerTorneo();
+      return;
+    }
+    TS.ok = `<b>¡Listo! ${esc(j1)} y ${esc(j2)} quedaron anotados.</b> El sorteo se hace cuando cierra la inscripción: volvé a esta página para ver tu zona y los horarios.`;
+    if (document.activeElement) document.activeElement.blur();
+    await traerTorneo();
+    const ok = $(".trn-ok"); if (ok) ok.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }
+
   // ---------- Eventos ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-act],[data-go],[data-scroll],[data-copy],[data-step]"); if (!t) return;
@@ -1474,6 +1646,9 @@
         case "reset-f": S.zona = ""; S.franja = ""; S.techada = false; S.tam = ""; S.svc = ""; S.dia = 0; refrescar(); break;
         case "ficha": go("ficha", { v: d.v, dia: d.dia !== undefined ? +d.dia : null }); break;
         case "open-slot": go("ficha", { v: d.v, dia: +d.dia, t: d.t }); break;
+        case "torneo": go("torneo", { club: d.club, t: d.t }); break;
+        case "trn-cat": TS.cat = d.k; TS.ok = ""; pintarTorneo(); break;
+        case "trn-club": go("local", { v: d.v }); break;
         case "back": e.preventDefault(); if (S.nav > 0) history.back(); else go("home", { restore: true }); break;
         case "f-dia": {
           S.f.dia = +d.i; S.f.abierto = true; renderBook();
@@ -1549,6 +1724,7 @@
     if (id === "f-cuenta") { e.preventDefault(); enviarCuenta(e.target); }
     if (id === "f-datos") { e.preventDefault(); guardarDatos(e.target); }
     if (id === "f-clave") { e.preventDefault(); guardarClave(e.target); }
+    if (id === "f-insc") { e.preventDefault(); inscribirPareja(e.target); }
   });
   document.addEventListener("change", (e) => { if (e.target.id === "r-zona") { S.zona = e.target.value; renderResultados(); }
     if (e.target.id === "f-zona") S.zona = e.target.value;
@@ -1623,6 +1799,7 @@
   const inicial = (() => {
     const q = new URLSearchParams(location.search), h = location.hash.slice(1);
     if (PAGO) return { page: "turnos" };
+    if (LINK && TLINK) return { page: "torneo", club: LINK, t: TLINK };
     if (RUBROS[q.get("rubro")]) {
       S.rubro = S.hs = q.get("rubro"); S.sec = secDe(S.rubro); S.ult[S.sec] = S.rubro;
       if (ZONAS[q.get("zona")]) S.zona = q.get("zona");
@@ -1636,11 +1813,11 @@
     if (h === "mis-turnos") return { page: "turnos" }; // el botón de los mails de cada turno
     return { page: "home" };
   })();
-  try { history.scrollRestoration = "manual"; history.replaceState({ page: inicial.page }, "", LIMPIAS ? (RUTA ? location.pathname : "/") : /^https?:$/.test(location.protocol) ? location.pathname.replace(/\/index\.html$/, "/") : location.pathname); } catch {}
-  show({ page: inicial.page });
+  try { history.scrollRestoration = "manual"; history.replaceState(inicial.page === "torneo" ? inicial : { page: inicial.page }, "", LIMPIAS ? (inicial.page === "torneo" ? `/${inicial.club}/${inicial.t}` : RUTA ? location.pathname : "/") : /^https?:$/.test(location.protocol) ? location.pathname.replace(/\/index\.html$/, "/") : location.pathname); } catch {}
+  show(inicial.page === "torneo" ? inicial : { page: inicial.page });
   if (inicial.ir) requestAnimationFrame(() => scrollTo(inicial.ir));
   // bookea.ar/nombre: la página del negocio; bookea.ar/nombre/reservar: sus turnos. Apenas llega de la base.
-  if (LINK) cargaReales.then(() => {
+  if (LINK && !TLINK) cargaReales.then(() => {
     const v = venue("n-" + LINK) || venue(LINK);
     if (v) go(LINK_VER, { v: v.id }, true);
     else { go("home", {}, true); toast("No encontramos ese lugar. Buscá entre los turnos libres."); }

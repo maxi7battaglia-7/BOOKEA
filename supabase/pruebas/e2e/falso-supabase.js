@@ -10,6 +10,7 @@
     select(cols = '*') { if (this.op === 'select') this.cols = cols; return this; }
     update(v) { this.op = 'update'; this.valores = v; return this; }
     upsert(v) { this.op = 'upsert'; this.valores = Array.isArray(v) ? v : [v]; return this; }
+    insert(v) { this.op = 'insert'; this.valores = Array.isArray(v) ? v : [v]; return this; }
     delete() { this.op = 'delete'; return this; }
     eq(c, v) { this.filtros.push(['eq', c, v]); return this; }
     gte(c, v) { this.filtros.push(['gte', c, v]); return this; }

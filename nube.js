@@ -54,6 +54,11 @@
     retenida: !!r.retenida, origen: r.origen || "", nota: r.nota || "",
   }, conMinutos ? { minutos: r.minutos ? Math.round(+r.minutos) : null, servicio: String(r.servicio || "").slice(0, 60) } : {});
 
+  // Torneos (4/12): la fila de la base, como la usa el panel (las parejas, con "torneo" y "cat")
+  const torDeFila = (f) => ({ id: f.id, link: f.link, nombre: f.nombre, descripcion: f.descripcion || "", desde: f.desde || "", hasta: f.hasta || "",
+    publicado: !!f.publicado, inscripcion: !!f.inscripcion, categorias: Array.isArray(f.categorias) ? f.categorias : [] });
+  const parDeFila = (f) => ({ id: f.id, torneo: f.torneo_id, cat: f.categoria, j1: f.j1, j2: f.j2, celular: f.celular || "", origen: f.origen || "panel", creado: f.creado });
+
   // ---------- Errores, en palabras del panel ----------
   const tipoDeError = (e) => {
     if (!e) return "red";
@@ -78,7 +83,7 @@
     if (cod === "42501" || /row-level security/i.test(msj)) return "permiso";
     if (cod === "PGRST301" || cod === "PGRST303" || st === 401 || /jwt/i.test(msj)) return "sesion";
     // a la base le falta algo (una función nueva): hay que correr de nuevo esquema.sql
-    if (cod === "PGRST202" || cod === "PGRST203" || cod === "42883" || cod === "42703") return "falta-base";
+    if (cod === "PGRST202" || cod === "PGRST203" || cod === "PGRST205" || cod === "42P01" || cod === "42883" || cod === "42703") return "falta-base"; // PGRST205: falta una tabla (por ejemplo, torneos)
     if (cod === "P0002") return "no-existe";
     // sin conexión: solo cuando el pedido no llegó. Un error de la base que no conocemos no es "sin internet"
     // (antes cualquier error sin código HTTP se mostraba como "No hay conexión" y escondía el motivo real)
@@ -464,6 +469,47 @@
         const m = /\/storage\/v1\/object\/public\/negocios\/([0-9a-f-]{36}\/[a-z0-9._-]+)$/i.exec(url || "");
         if (m && m[1].startsWith(dueno + "/")) { try { await sb.storage.from("negocios").remove([m[1]]); } catch { /* queda guardada */ } }
         return { ok: true };
+      },
+
+      // ---------- Torneos (pedido del dueño, 4/12): los del club y sus parejas (con el celular: lo ve solo el club) ----------
+      async torneos() {
+        if (!sb || !negId) return { ok: false, error: "sesion" };
+        try {
+          const t = await sb.from("torneos").select("*").eq("negocio_id", negId).order("creado", { ascending: false });
+          if (t.error) return fallo(t.error);
+          const ids = t.data.map((x) => x.id);
+          let p = { data: [] };
+          if (ids.length) {
+            p = await sb.from("torneo_parejas").select("*").in("torneo_id", ids).order("creado", { ascending: true }).range(0, 4999);
+            if (p.error) return fallo(p.error);
+          }
+          return { ok: true, torneos: t.data.map(torDeFila), parejas: p.data.map(parDeFila) };
+        } catch (e) { return fallo(e); }
+      },
+      async guardarTorneo(t) {
+        if (!sb || !negId) return { ok: false, error: "sesion" };
+        try {
+          const fila = { id: t.id, negocio_id: negId, link: t.link, nombre: t.nombre, descripcion: t.descripcion || "", desde: t.desde || null, hasta: t.hasta || null,
+            publicado: !!t.publicado, inscripcion: !!t.inscripcion, categorias: t.categorias || [] };
+          const { data, error } = await sb.from("torneos").upsert(fila).select("*").single();
+          if (error) return error.code === "23505" ? { ok: false, error: "link-ocupado" } : fallo(error);
+          return { ok: true, torneo: torDeFila(data) };
+        } catch (e) { return fallo(e); }
+      },
+      async borrarTorneo(id) {
+        if (!sb) return { ok: false, error: "sesion" };
+        try { const { error } = await sb.from("torneos").delete().eq("id", id); return error ? fallo(error) : { ok: true }; } catch (e) { return fallo(e); }
+      },
+      async sumarPareja(torneo, cat, j1, j2, celular) {
+        if (!sb) return { ok: false, error: "sesion" };
+        try {
+          const { data, error } = await sb.from("torneo_parejas").insert({ torneo_id: torneo, categoria: cat, j1, j2, celular: celular || "", origen: "panel" }).select("*").single();
+          return error ? fallo(error) : { ok: true, pareja: parDeFila(data) };
+        } catch (e) { return fallo(e); }
+      },
+      async quitarPareja(id) {
+        if (!sb) return { ok: false, error: "sesion" };
+        try { const { error } = await sb.from("torneo_parejas").delete().eq("id", id); return error ? fallo(error) : { ok: true }; } catch (e) { return fallo(e); }
       },
 
       async ponerClave(nueva) {

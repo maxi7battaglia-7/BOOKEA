@@ -7,13 +7,17 @@
   <meta name="robots" content="noindex" />
   <link rel="icon" href="/marca/isotipo.svg" type="image/svg+xml" />
   <!-- GitHub Pages muestra esta página cuando una dirección no existe. Las de los negocios van a index.html:
-       bookea.ar/nombre (su página) → bookea.ar/?pagina=nombre, y bookea.ar/nombre/reservar → bookea.ar/?lugar=nombre.
+       bookea.ar/nombre (su página) → bookea.ar/?pagina=nombre, y bookea.ar/nombre/reservar → bookea.ar/?lugar=nombre, y bookea.ar/nombre/torneo → bookea.ar/?pagina=nombre&torneo=torneo.
        sitio.js abre esa pantalla apenas llega el negocio de la base y vuelve a poner la dirección limpia.
        En un servidor que sirve index.html en cualquier dirección (Cloudflare Pages), esta página no hace falta. -->
   <script>
     (function () {
-      var m = /^\/([A-Za-z0-9]{1,30})(\/reservar)?\/?$/.exec(location.pathname);
-      if (m) location.replace("/?" + (m[2] ? "lugar=" : "pagina=") + m[1].toLowerCase());
+      var m = /^\/([A-Za-z0-9]{1,30})(?:\/([A-Za-z0-9-]{1,40}))?\/?$/.exec(location.pathname);
+      if (m) {
+        var club = m[1].toLowerCase(), otro = (m[2] || "").toLowerCase();
+        // bookea.ar/club/reservar: sus turnos; bookea.ar/club/link-del-torneo: un torneo del club (4/12)
+        location.replace("/?" + (otro === "reservar" ? "lugar=" + club : otro ? "pagina=" + club + "&torneo=" + otro : "pagina=" + club));
+      }
     })();
   </script>
   <style>

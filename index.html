@@ -14,7 +14,7 @@
   <link rel="icon" href="marca/isotipo-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="marca/isotipo-192.png" />
   <link rel="preload" href="assets/fuentes/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="sitio.css?v=47" />
+  <link rel="stylesheet" href="sitio.css?v=48" />
 </head>
 <body>
   <script>document.documentElement.classList.add("js");</script>
@@ -165,6 +165,15 @@
         </div>
         <div class="grid" id="grid-dest"></div>
       </div>
+
+      <!-- Próximos torneos (pedido del dueño, 4/12): en Deportes, debajo de los lugares. Lo llena sitio.js con los que publicó cada club -->
+      <div class="wrap sec" style="padding-top:0" id="torneos-home" hidden>
+        <div class="sec__head">
+          <div><p class="eyebrow">Torneos</p><h2>Próximos torneos</h2></div>
+          <p>Inscribite con tu pareja y seguí las zonas y el cuadro en vivo.</p>
+        </div>
+        <div class="tgrid" id="grid-torneos"></div>
+      </div>
     </section>
 
     <!-- ===== Resultados ===== -->
@@ -194,6 +203,11 @@
     <!-- ===== La página de un negocio (bookea.ar/nombre): su presentación, con sus turnos ===== -->
     <section class="page" id="page-local" data-page="local" hidden>
       <div id="local-root"></div>
+    </section>
+
+    <!-- ===== Un torneo (bookea.ar/club/link): inscripción, zonas y cuadro ===== -->
+    <section class="page" id="page-torneo" data-page="torneo" hidden>
+      <div class="wrap trn" id="torneo-root"></div>
     </section>
 
     <!-- ===== Pagar la seña: un turno por vez, guardado 10 minutos ===== -->
@@ -453,9 +467,10 @@
   <dialog id="dlg"><h2 id="dlg-t"></h2><p id="dlg-p"></p><div class="row"><button class="btn btn--line" type="button" id="dlg-no">Volver</button><button class="btn btn--primary" type="button" id="dlg-si">Confirmar</button></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=47"></script>
-  <script src="cuenta.js?v=47"></script>
-  <script src="sitio.js?v=47"></script>
-  <script src="toque.js?v=47"></script>
+  <script src="config.js?v=48"></script>
+  <script src="torneos.js?v=48"></script>
+  <script src="cuenta.js?v=48"></script>
+  <script src="sitio.js?v=48"></script>
+  <script src="toque.js?v=48"></script>
 </body>
 </html>
