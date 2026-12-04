@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8" />
+<title>Cómo reservar en Bookea</title>
+<!-- Instructivo de una hoja para los clientes de cada negocio (4/12). Lo imprime armar.js en PDF A4 y PNG; los datos
+     (link, nombre del negocio y el QR) los pone armar.js en window.INSTRUCTIVO. Pantallas: pantallas/*.jpg (la app real). -->
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../../assets/fuentes/inter-tight.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../assets/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Archivo"; src: url("../../.claude/skills/marca-bookea/assets/fuentes/Archivo-Variable.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root {
+  --noche: #11151c; --naranja: #e4572e; --naranja-tinta: #9c3412; --verde: #1fa08c; --verde-tinta: #0f5e52; --verde-50: #eef7f5;
+  --crema: #f5ecd7; --g600: #4a525e; --g500: #6b7280; --g400: #9097a2; --g200: #e3e6ea; --g50: #f8f9fa;
+  --sans: "Inter Tight", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 500 13px/1.45 var(--sans); color: var(--noche); }
+b { font-weight: 700; color: var(--noche); }
+.hoja { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #fff; }
+.rotulo { font: 600 10.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--g400); }
+
+/* ---------- Arriba: noche con el título y, del otro lado del corte a 10°, el QR sobre crema ---------- */
+.cab { position: relative; height: 286px; background: var(--crema); }
+.cab__noche { position: absolute; inset: 0; background: var(--noche); clip-path: polygon(0 0, 66% 0, calc(66% - 50px) 100%, 0 100%); }
+.cab__txt { position: relative; padding: 32px 0 0 44px; width: 470px; }
+.marca { display: flex; align-items: center; gap: 11px; }
+.marca img { width: 38px; height: 38px; }
+.marca span { font: 700 25px/1 "Archivo", var(--sans); font-stretch: 112%; letter-spacing: -.03em; color: var(--crema); }
+.cab .rotulo { margin-top: 30px; display: flex; align-items: center; gap: 9px; }
+.cab .rotulo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); }
+h1 { margin-top: 14px; font: 700 46px/1 var(--sans); letter-spacing: -.035em; color: var(--crema); }
+h1 em { font-style: normal; color: var(--naranja); }
+.bajada { margin-top: 16px; max-width: 380px; font-size: 14.5px; line-height: 1.45; color: rgba(245, 236, 215, .78); }
+.qr { position: absolute; right: 44px; top: 50%; transform: translateY(-50%); width: 178px; text-align: center; }
+.qr__img { background: #fff; border-radius: 18px; padding: 16px; box-shadow: 0 1px 0 rgba(17, 21, 28, .06); }
+.qr__img svg { display: block; width: 100%; height: auto; }
+.qr p { margin-top: 12px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.qr__link { margin-top: 4px; font: 600 12.5px/1.3 var(--mono); color: var(--naranja-tinta); overflow-wrap: anywhere; }
+
+/* ---------- Los cuatro pasos, cada uno con su pantalla ---------- */
+.pasos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; padding: 40px 44px 0; }
+.tel { position: relative; border: 5px solid var(--noche); border-radius: 24px; background: var(--noche); }
+.tel__in { border-radius: 19px; overflow: hidden; aspect-ratio: 1170 / 2228; background: var(--g50); }
+.tel__in img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.num { position: absolute; top: -15px; right: -15px; width: 38px; height: 38px; border-radius: 50%; background: var(--naranja); border: 3px solid #fff;
+  display: grid; place-items: center; font: 700 17px/1 var(--mono); color: #fff; }
+/* dónde se toca: un óvalo que rodea el botón sin taparle el texto (más alto que el botón, así se ve sobre el blanco) */
+.toque { position: absolute; width: 66px; height: 32px; border-radius: 50%; border: 3px solid var(--naranja); transform: translate(-50%, -50%); }
+.toque--oscuro { border-color: var(--noche); }
+.paso h3 { margin-top: 16px; font: 700 18px/1.15 var(--sans); letter-spacing: -.02em; }
+.paso p { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--g600); }
+
+/* ---------- Abajo: tenerlo a mano y lo que conviene saber ---------- */
+.abajo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 28px 44px 0; }
+.card { border: 1px solid var(--g200); border-radius: 18px; padding: 20px 22px 18px; background: var(--g50); }
+.card--verde { background: var(--verde-50); border-color: #d3e9e4; }
+.card h3 { margin-top: 10px; font: 700 17px/1.2 var(--sans); letter-spacing: -.02em; }
+.app { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.app__ico { flex: none; width: 52px; text-align: center; font-size: 10px; font-weight: 600; color: var(--g600); }
+.app__ico img { display: block; width: 46px; height: 46px; margin: 0 auto 4px; border-radius: 11px; }
+.app p { font-size: 12.5px; color: var(--g600); }
+.so { display: grid; grid-template-columns: 62px 1fr; gap: 6px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--g200); font-size: 12.5px; color: var(--g600); }
+.so dt { font: 600 10px/1.9 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--g500); }
+.card--verde .rotulo { color: var(--verde-tinta); }
+.card ul { list-style: none; margin-top: 12px; display: grid; gap: 10px; }
+.card li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--g600); }
+.card li svg { width: 18px; height: 18px; margin-top: 1px; color: var(--verde); }
+
+/* ---------- El pie ---------- */
+.pie { position: absolute; left: 44px; right: 44px; bottom: 26px; display: flex; align-items: center; gap: 10px; padding-top: 14px;
+  border-top: 1px solid var(--g200); font-size: 12px; color: var(--g600); }
+.pie img { width: 20px; height: 20px; }
+.pie small { margin-left: auto; font: 500 10px/1 var(--mono); color: var(--g400); }
+.pie strong { margin-left: 14px; font: 700 13px/1 var(--mono); color: var(--noche); }
+</style>
+</head>
+<body>
+<div class="hoja">
+  <header class="cab">
+    <div class="cab__noche"></div>
+    <div class="cab__txt">
+      <div class="marca"><img src="../isotipo.svg" alt="" /><span>Bookea</span></div>
+      <p class="rotulo" id="rotulo">Cómo se usa</p>
+      <h1>Reservá tu turno<br /><em>en 4 pasos.</em></h1>
+      <p class="bajada" id="bajada">Desde el celular y a cualquier hora: ves los horarios libres y reservás vos, sin llamar ni esperar respuesta.</p>
+    </div>
+    <div class="qr">
+      <div class="qr__img" id="qr"></div>
+      <p>Escaneá con la cámara del celular</p>
+      <p class="qr__link" id="qr-link">bookea.ar</p>
+    </div>
+  </header>
+
+  <section class="pasos" aria-label="Los cuatro pasos">
+    <article class="paso">
+      <div class="tel"><div class="tel__in"><img id="p1-img" src="pantallas/inicio.jpg" alt="" /></div><span class="num">1</span><span class="toque toque--oscuro" id="p1-toque" style="left: 50%; top: 84.9%; width: 74px"></span></div>
+      <h3 id="p1-t">Entrá a bookea.ar</h3>
+      <p id="p1-p">Desde el navegador del celular, o escaneá el código. Elegí qué querés reservar y tocá <b>Buscar turnos</b>.</p>
+    </article>
+    <article class="paso">
+      <div class="tel"><div class="tel__in"><img src="pantallas/horario.jpg" alt="" /></div><span class="num">2</span><span class="toque" style="left: 77%; top: 93.3%; width: 58px"></span></div>
+      <h3>Elegí día y horario</h3>
+      <p>Tocá un día y un horario libre (cada uno dice cuántos lugares quedan). Después, <b>Ir a pagar</b>.</p>
+    </article>
+    <article class="paso">
+      <div class="tel"><div class="tel__in"><img src="pantallas/pago.jpg" alt="" /></div><span class="num">3</span><span class="toque toque--oscuro" style="left: 80%; top: 95.2%; width: 56px"></span></div>
+      <h3>Confirmá</h3>
+      <p>La primera vez creás tu cuenta (nombre, mail, celular y contraseña). Si el lugar pide seña, tocá <b>Pagar seña</b> y la pagás con Mercado Pago.</p>
+    </article>
+    <article class="paso">
+      <div class="tel"><div class="tel__in"><img src="pantallas/turnos.jpg" alt="" /></div><span class="num">4</span></div>
+      <h3>¡Listo!</h3>
+      <p>Te llega la confirmación por mail. En <b>Mis turnos</b> lo ves, lo compartís o lo cancelás.</p>
+    </article>
+  </section>
+
+  <section class="abajo">
+    <div class="card">
+      <p class="rotulo">Tenelo a mano</p>
+      <h3>Dejá Bookea en tu pantalla de inicio</h3>
+      <div class="app">
+        <div class="app__ico"><img src="../isotipo-192.png" alt="" />Bookea</div>
+        <p>Queda el ícono junto a tus apps y entrás de un toque, ya con tu cuenta.</p>
+      </div>
+      <dl class="so">
+        <dt>iPhone</dt><dd>En Safari, tocá <b>Compartir</b> y después <b>Agregar a inicio</b>.</dd>
+        <dt>Android</dt><dd>En Chrome, tocá <b>⋮</b> y después <b>Agregar a la pantalla principal</b>.</dd>
+      </dl>
+    </div>
+    <div class="card card--verde">
+      <p class="rotulo">Bueno saber</p>
+      <h3>Tu turno, sin vueltas</h3>
+      <ul>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="M6 10.4l2.6 2.5L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg><span>Mientras pagás la seña, te guardamos el turno unos minutos.</span></li>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="M6 10.4l2.6 2.5L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg><span>¿No podés ir? Cancelalo en <b>Mis turnos</b>. Si cancelás a tiempo, la seña vuelve sola: cada lugar dice hasta cuándo.</span></li>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="M6 10.4l2.6 2.5L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg><span>En el mail de confirmación tenés la dirección, cómo llegar y el WhatsApp del lugar.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="pie">
+    <img src="../isotipo.svg" alt="" /><span>Reservá turnos en segundos.</span>
+    <small>Pantallas de un lugar de ejemplo</small><strong id="pie-link">bookea.ar</strong>
+  </footer>
+</div>
+<script>
+  // Los datos de esta hoja: la general (bookea.ar) o la de un negocio, con su link, su nombre y su QR (armar.js)
+  (function () {
+    var d = window.INSTRUCTIVO || { link: "bookea.ar", nombre: "", qr: "", general: true };
+    var $ = function (id) { return document.getElementById(id); };
+    if (d.qr) $("qr").innerHTML = d.qr;
+    $("qr-link").textContent = d.link; $("pie-link").textContent = "bookea.ar";
+    if (!d.general) {
+      if (d.nombre) {
+        $("rotulo").textContent = "Cómo reservar en " + d.nombre;
+        $("bajada").textContent = "En " + d.nombre + " los turnos se sacan por Bookea. Desde el celular y a cualquier hora: ves los horarios libres y reservás vos.";
+      }
+      // el link lleva directo a sus turnos: el primer paso es entrar y ya está en su lugar
+      $("p1-img").src = "pantallas/ficha.jpg";
+      $("p1-toque").remove();
+      $("p1-t").textContent = "Entrá al link";
+      $("p1-p").innerHTML = "";
+      $("p1-p").append("Abrí ");
+      var b = document.createElement("b"); b.textContent = d.link; $("p1-p").append(b);
+      $("p1-p").append(" en el navegador del celular, o escaneá el código: vas directo a sus turnos.");
+    }
+  })();
+</script>
+</body>
+</html>
