@@ -93,7 +93,7 @@ La cancha de las 22, reservada desde el celu. Elegís la cancha y el horario en 
 
 **07 · Para negocios (carrusel)**
 Para negocios que trabajan con turnos:
-· Tu agenda online, con cada cancha (o cada profesional) en su columna.
+· Tu agenda online: los turnos de bookea.ar y los que cargás vos, en un solo lugar.
 · La seña se cobra con tu Mercado Pago, con tus reglas de cancelación.
 · Finanzas: lo que entró, sin hacer cuentas.
 · Tu página: bookea.ar/tu-negocio, con tus fotos.
