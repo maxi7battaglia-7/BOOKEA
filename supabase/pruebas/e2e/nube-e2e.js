@@ -492,8 +492,11 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     // Un negocio pendiente no se abre ni con su link; una dirección que no existe muestra la página de "no encontramos"
     await f4.goto(F + '?lugar=estudiocarla'); await frenteListo(f4); await f4.waitForTimeout(400);
     ok((await pag(f4)) === 'home' && /No encontramos ese lugar/.test(await f4.textContent('#toast')), 'negocio pendiente: con su link no se abre (lleva al inicio)');
-    await f4.goto('http://localhost:8787/no/existe');
+    await f4.goto('http://localhost:8787/no/existe/nada');
     ok(/No encontramos esta página/.test(await f4.textContent('h1')), 'una dirección que no existe: "No encontramos esta página"');
+    // bookea.ar/club/link puede ser un torneo (4/12): la página lo busca y, si no está, lo dice
+    await f4.goto('http://localhost:8787/no/existe'); await f4.waitForSelector('.trn-vacio h1', { timeout: 8000 }).catch(() => {});
+    ok(/No encontramos este torneo/.test(await f4.textContent('#torneo-root').catch(() => '')), 'club/link que no existe: "No encontramos este torneo"');
     await f4.screenshot({ path: `${out}/nb-404.png` });
 
     // ---------- Tu página: Ana sube portada y logo, escribe su historia y sus redes; se ve en bookea.ar/nombre ----------

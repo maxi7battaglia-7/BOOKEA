@@ -597,6 +597,12 @@ consultorios…: `esServicio` en `admin.js`); las canchas siguen igual que antes
   horarios salen de a lo que dura el servicio desde que abre, más los que siguen justo a otro turno; "¿Con quién?" ofrece
   solo a los que hacen ese servicio y están libres ese rato. En la ficha, "Servicios y precios". Las barberías de
   ejemplo (modo de prueba) tienen Corte 30, Corte y barba 45 y Barba 20.
+- **Cómo se nombran en la página (4/12, con la peluquería de ejemplo MALVA):** un rubro que no está en el buscador
+  (peluquería, estética, uñas, consultorios…) se cuenta en **profesionales**, con la misma regla que el panel
+  (`unidad()` en `admin.js`), no en "lugares". La duración va como rango: "Turnos de 30 min a 3 h" (las canchas siguen
+  con "Turnos de 90 min"). En su página (bookea.ar/nombre), "El lugar" dice "3 profesionales" (con sus nombres) y
+  "7 servicios" (hasta cuatro nombres y "3 más", sin precios), y la tarjeta de Wi-Fi, café y demás se llama
+  **Comodidades**, para que no choque con sus servicios (en las canchas sigue siendo "Servicios").
 - **Mercado Pago de cada profesional (1/12):** en Cuenta, el profesional con su agenda tiene "Tus señas en Mercado
   Pago": el estado (Conectada, Sin conectar, Hay que conectarla de nuevo), qué pasa con sus señas mientras tanto (van a la
   cuenta del negocio o sin seña) y "Conectar mi Mercado Pago" en naranja (se abre en otra pestaña, como la del negocio);

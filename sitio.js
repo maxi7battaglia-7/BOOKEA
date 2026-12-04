@@ -140,7 +140,10 @@
   const rubroDe = (t) => {
     const k = RUBRO_BASE(t); if (k) return k;
     const x = sinTildes(t) || "turnos", key = "x-" + x.replace(/[^a-z0-9]+/g, "-").slice(0, 24), dep = /cancha|voley|basquet|hockey|squash|golf|deport/.test(x);
-    if (!RUBROS[key]) RUBROS[key] = { n: cap(String(t || "Turnos").trim()), img: dep ? "canchas" : "peine", un: dep ? "Cancha" : "Lugar", uns: dep ? "canchas" : "lugares", sec: dep ? "deportes" : "servicios" };
+    // los que atienden personas (peluquería, estética, uñas, consultorios…) tienen profesionales, no lugares: la misma
+    // regla que el panel (unidad() en admin.js)
+    const pro = !dep && /barber|peluq|estetic|unas|belleza|spa\b|masaj|consultorio|medic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|podolog|veterin/.test(x);
+    if (!RUBROS[key]) RUBROS[key] = { n: cap(String(t || "Turnos").trim()), img: dep ? "canchas" : "peine", un: dep ? "Cancha" : pro ? "Profesional" : "Lugar", uns: dep ? "canchas" : pro ? "profesionales" : "lugares", sec: dep ? "deportes" : "servicios" };
     return key;
   };
   // La ciudad que cargó: una de las zonas del buscador o una nueva ("Otras zonas")
@@ -339,6 +342,15 @@
   // Se reserva por servicio (cada turno dura lo que su servicio y se elige con quién): los de verdad con su lista de
   // servicios y las barberías de ejemplo
   const porServicio = (v) => !!v.servicio || v.rubro === "barberia";
+  // Lo que dura un turno, para leer (30 min, 1 h, 1 h 30), y "Turnos de 30 min"; en los que trabajan por servicio, cada
+  // uno dura lo suyo: "Turnos de 30 min a 3 h"
+  const durTxt = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
+  const turnosTxt = (v) => {
+    const ms = porServicio(v) ? v.svcs.map((s) => s.min).filter((m) => m > 0) : [];
+    if (!ms.length) return `Turnos de ${v.dur} min`; // las canchas, como siempre ("Turnos de 90 min")
+    const a = Math.min(...ms), b = Math.max(...ms);
+    return `Turnos de ${durTxt(a)}${b > a ? ` a ${durTxt(b)}` : ""}`;
+  };
   // El servicio que se está mirando: el elegido en el buscador (por su nombre, en los de verdad) o el primero
   const svcDe = (v) => v.svcs.find((x) => x.id === S.svc) || (S.svc && SVCS[S.svc] ? v.svcs.find((x) => sinTildes(x.n) === sinTildes(SVCS[S.svc])) : null) || v.svcs[0];
   // Un negocio de verdad por servicio: los horarios salen de a lo que dura el servicio desde que abre, y además los que
@@ -705,7 +717,7 @@
       <div class="ficha">
         <div class="ficha__head">
           <div${v.real ? ` class="ficha__quien"><span class="ficha__av" aria-hidden="true">${IMG[v.id] ? `<img src="${IMG[v.id]}" alt="" />` : esc(iniciales(v.name))}</span><div` : ""}><p class="eyebrow">${SECCIONES[secDe(v.rubro)].n} · ${R.n}</p><h1>${esc(v.name)}</h1>
-          <div class="facts"><span><svg class="icon"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</span><span><svg class="icon"><use href="#i-clock"/></svg>Turnos de ${v.dur} min</span><span><svg class="icon"><use href="#i-shield"/></svg>${pideSena(v) ? `Seña ${pctDe(v)} %` : "Sin seña"}</span></div></div>${v.real ? "</div>" : ""}
+          <div class="facts"><span><svg class="icon"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</span><span><svg class="icon"><use href="#i-clock"/></svg>${turnosTxt(v)}</span><span><svg class="icon"><use href="#i-shield"/></svg>${pideSena(v) ? `Seña ${pctDe(v)} %` : "Sin seña"}</span></div></div>${v.real ? "</div>" : ""}
           <p class="ficha__desde"><small>desde</small><b>${money(minPrecio(v))}</b><span>por turno</span></p>
         </div>
         ${v.real ? "" /* su foto es la de perfil (chica): va al lado del nombre, y los horarios suben */ : `<div class="gal${fotos.length < 2 ? " is-solo" : fotos.length === 2 ? " is-duo" : ""}">${fotos.map((k) => `<figure>${img(k, "")}</figure>`).join("")}</div>`}
@@ -848,6 +860,9 @@
     const grupos = {};
     v.units.forEach((u) => { const [nom, det] = u.split(" · "); if (det && det.trim()) (grupos[det.trim().toLowerCase()] ||= []).push(nom); });
     const dets = Object.entries(grupos).map(([det, noms]) => (noms.length === nU ? cap(det) : `${noms.join(", ")}: ${det}`));
+    // sus servicios por nombre (hasta cuatro y "3 más")
+    const svsLoc = porServicio(v) ? v.svcs.filter((s) => s.id !== "turno") : [], ns = svsLoc.map((s) => s.n);
+    const nomsLoc = ns.length > 4 ? `${ns.slice(0, 4).join(", ")} y ${ns.length - 4} más` : ns.length > 1 ? `${ns.slice(0, -1).join(", ")} y ${ns[ns.length - 1]}` : ns[0] || "";
     // Tres tarjetas anchas (pedido del dueño, 26/11: "características, servicios y ubicación, cada una con una o dos
     // fotos, ocupando todo el ancho"): el lugar (canchas, turnos, horarios), sus servicios y dónde está, con sus fotos al
     // costado. Si una no tiene fotos propias, usa una de las fotos del lugar; las que sobran van abajo de todo, de a tres.
@@ -855,7 +870,8 @@
       [v.rubro === "barberia" ? "tijera" : esDep ? "cancha" : "shop",
         `${nU} ${nU === 1 ? R.un.toLowerCase() : R.uns}${esDep ? ` de ${R.n.toLowerCase()}` : ""}`,
         dets.length ? dets.join(" · ") : esDep ? "" : v.units.map((u) => u.split(" · ")[0]).join(", ")],
-      ["clock", `Turnos de ${v.dur} min`, "Se reservan online"],
+      // los que trabajan por servicio: qué hacen (sin precios: la página es del negocio, los precios están en sus turnos)
+      svsLoc.length ? ["check", `${svsLoc.length} ${svsLoc.length === 1 ? "servicio" : "servicios"}`, nomsLoc] : ["clock", turnosTxt(v), "Se reservan online"],
       ["cal", "Horarios", hoy.t === "Cerrado" ? "Hoy está cerrado" : `Hoy de ${hoy.t}`],
     ];
     const dato = ([i, t, c]) => `<li>${icono(i)}<b>${esc(t)}</b>${c ? `<span>${esc(c)}</span>` : ""}</li>`;
@@ -894,7 +910,7 @@
             ${pg.historia ? `<div class="loc__texto">${parrafos(pg.historia)}</div>` : ""}
             <div class="loc__bloques">
               ${bloque("loc-lugar", esDep ? (nU === 1 ? `La ${R.un.toLowerCase()}` : `Las ${R.uns}`) : "El lugar", `<ul class="loc__datos">${datos.map(dato).join("")}</ul>`, fLugar.length ? figuras(fLugar, "el lugar") : "")}
-              ${servs.length ? bloque("loc-serv", "Servicios", `<ul class="loc__servs">${servs.map((k) => `<li>${icono(AMIC[k] || "check")}<span>${esc(AM[k])}</span></li>`).join("")}</ul>`, fServ.length ? figuras(fServ, "servicios") : "") : ""}
+              ${servs.length ? bloque("loc-serv", svsLoc.length ? "Comodidades" /* "Servicios" ya son los suyos (corte, color…) */ : "Servicios",`<ul class="loc__servs">${servs.map((k) => `<li>${icono(AMIC[k] || "check")}<span>${esc(AM[k])}</span></li>`).join("")}</ul>`, fServ.length ? figuras(fServ, "servicios") : "") : ""}
               ${bloque("loc-ubi", "Dónde estamos", ubiCuerpo, ubiMedia)}
             </div>
             ${sueltas.length ? `<div class="loc__gal" role="group" aria-label="Más fotos de ${esc(v.name)}">${sueltas.slice(0, 3).map((u, i) => `<figure><img src="${esc(u)}" alt="Foto ${i + 1} de ${esc(v.name)}" loading="lazy" /></figure>`).join("")}</div>` : ""}

@@ -59,6 +59,12 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       const svsFede = await p.$$eval('#n-sv option', (l) => l.map((o) => o.textContent));
       ok(svsFede.length === 2 && /^Corte · 30 min/.test(svsFede[0]) && /^Color · 1 h/.test(svsFede[1]), `${w}: Cargar turno: con Fede se ofrecen solo sus servicios (${svsFede.join(' | ')})`);
       await p.selectOption('#n-sv', 's4');
+      // un día con lugar para un color de 1 h con Fede: los sábados (de 9 a 14) la agenda de muestra suele estar llena
+      // (los viernes, "mañana" no tenía ninguno: 4/12) y los domingos cierra
+      for (let i = 0; i < 6 && !(await p.$eval('#n-hora', (s) => s.value)); i++) {
+        const sig = await p.$eval('#n-fecha', (x) => { const d = new Date(x.value + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); });
+        await p.fill('#n-fecha', sig); await p.waitForTimeout(150);
+      }
       const hora = await p.$eval('#n-hora', (s) => s.value);
       await p.fill('#n-cli', 'Prueba Color'); await toca('#f-nuevo button[type="submit"]'); await p.waitForTimeout(600);
       const nuevo = await p.evaluate(() => (JSON.parse(localStorage.getItem('bookea:panel:v1')).reservas.n2 || []).find((r) => r.cliente === 'Prueba Color'));
