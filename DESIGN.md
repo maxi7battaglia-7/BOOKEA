@@ -735,10 +735,30 @@ numerado (P1, P2…) con día, hora y cancha. Además: zonas de 4 todos contra t
   categorías en pestañas (formato y cupo en un diálogo con la explicación de cada formato), los inscriptos (los que se
   anotaron en la página, marcados, con su WhatsApp), "Sortear y armar el cuadro" en naranja, y después las zonas (tabla +
   partidos) y el cuadro por ronda. Tocar un partido abre el diálogo de día, hora, cancha y resultado (3 sets o súper
-  tie-break, o w.o.). Con la final, el bloque noche "Campeones".
+  tie-break, o w.o.). Con la final, "Campeones" en crema.
 - **Página:** "Próximos torneos" debajo de los lugares en Deportes (no en Servicios) y en la página del club (en grises,
   como esa página); la página del torneo (bookea.ar/club/link): nombre grande, estado (Inscripción abierta en verde agua, En
   juego en naranja), fechas y lugar, pestañas por categoría; en inscripción, la lista de parejas y el formulario (dos
   nombres y el celular, que ve solo el club); sorteada, el campeón en noche, las zonas (tabla con los que pasan en verde
   agua y los partidos con su resultado set por set en mono) y el cuadro por columnas, cada partido centrado entre los dos
   que lo alimentan (en el celular se desliza de costado). Se vuelve a pedir cada 45 segundos.
+- **Con la marca (8/12, pedido del dueño: "aplica para todo lo relacionado a los torneos /marca-bookea /anti-ui-slop"):**
+  - *Tarjetas de "Próximos torneos"* (inicio y página del club): cada categoría en su renglón con cuántas parejas tiene y su
+    estado (verde agua si se puede anotar, naranja si se está jugando, gris si cerró o terminó). Si alguna tiene la
+    inscripción abierta, la acción es "Inscribite" en naranja, como botón (en la página del club, en negro); si no, "Ver el
+    cuadro" o "Ver cómo terminó". Una sola tarjeta va a lo ancho (el torneo | sus categorías | la acción) y dos van de a
+    dos: nada de una tarjeta angosta con el resto de la fila vacía (`tgrid--1`, `tgrid--2`).
+  - *Página del torneo:* el título en dos tonos, el nombre y, en naranja, cuándo se juega ("8 al 10 de diciembre."; sin
+    fechas, "en {club}."). Debajo de todo, "Turnos libres en {club}" con sus próximos horarios libres (hoy y los dos días
+    que siguen), como pide la regla de completar con turnos libres; en los clubes de verdad se refrescan los ocupados al
+    abrir. Los "1º Zona B" en cursiva ya no pierden la última letra.
+  - *Panel, la lista:* el bloque noche es el torneo que se está jugando (o el próximo): estado, fechas, el nombre grande,
+    categorías, parejas y partidos jugados, "Abrir el torneo" en crema y "Ver en bookea.ar"; a la derecha, cada categoría
+    con lo que le falta ("3 partidos por cargar", "Falta sortear", los campeones), que abre el torneo en esa categoría. Los
+    demás torneos van abajo, en "Tus otros torneos" (en el celular, el nombre a todo el ancho y los rótulos debajo).
+  - *Panel, el torneo:* el bloque noche es "Lo que sigue": los tres próximos partidos listos para cargar (por día y hora),
+    cada uno con la hora grande, el día, la cancha y las parejas, que abren el resultado; si no hay, las categorías en
+    inscripción ("Ir a sortear") o, al terminar, los campeones de cada una. En el celular se deslizan de costado. El
+    campeón de cada categoría pasó a crema, los que pasan directo van en su lugar del cuadro (con borde punteado, como
+    en la página), cada ronda reparte sus partidos a lo alto, "Borrar el torneo" va en el tono de advertencia, el título
+    de cada zona perdió el margen que le ponía el navegador y la fecha del diálogo del partido ya no se sale de su columna.

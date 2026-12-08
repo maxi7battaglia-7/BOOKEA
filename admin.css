@@ -1032,9 +1032,9 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   @keyframes trazo { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu__i::before, .pa .btn--ink::before, .pa .btn--naranja::before, .aviso, .seg__p, .slot, .menu__i .ico, .prox1 { transition: none !important; }
+  .menu__i::before, .pa .btn--ink::before, .pa .btn--naranja::before, .aviso, .seg__p, .slot, .menu__i .ico, .prox1, .tor-sig { transition: none !important; }
   .slot.recien { animation: none; }
-  .prox1:active { transform: none; }
+  .prox1:active, .tor-sig:active { transform: none; }
 }
 /* Guías web: el toque responde enseguida (sin la espera del doble toque) y sin el recuadro gris del navegador:
    la respuesta al toque ya la da toque.js */
@@ -1210,7 +1210,7 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
    (gráfico, tabla, rótulos) toma sola sus colores.
    ========================================================================== */
 .pa { --r-caja: 16px; --noche-2: #1d232d; --noche-tx2: #b4bac3; --noche-linea: rgba(255, 255, 255, 0.1); }
-:is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .card.ng-card--prev, .prox1) {
+:is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .card.ng-card--prev, .prox1, .card.tor-dest, .card.tor-sigue) {
   background: var(--ink); border-color: var(--ink); color: #fff;
   --tx: #fff; --tx-2: var(--noche-tx2); --tx-3: #949ca6; --regla: var(--noche-linea); --control: rgba(255, 255, 255, 0.24);
   --v50: var(--noche-2); --v-tinta: var(--teal-200); --n-tinta: #ff9f82;
@@ -1493,12 +1493,67 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .tor-volver:hover { color: var(--tx); }
 .tor-volver .ico { width: 16px; height: 16px; }
 .tor-borrar { margin-top: 18px; text-align: right; }
+.tor-otros { margin-top: 20px; }
+.tor-otros .card__head { margin-bottom: 4px; }
+.tor-otros h2 { font-size: 17px; }
+
+/* Bloque noche de la lista: el torneo que se está jugando (o el que viene), con sus cifras y cada categoría */
+.tor-dest { margin-top: 20px; display: grid; gap: 20px 40px; padding: 22px 24px; }
+@media (min-width: 980px) { .tor-dest { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; } }
+.tor-dest__top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; font-weight: 600; color: var(--tx-2); }
+.tor-est { border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--noche-2); color: #fff; }
+.tor-est.is-vivo { background: var(--orange-strong); }
+.tor-est.is-abierta { background: var(--teal); color: var(--ink); }
+.card .tor-dest__n { font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.03em; line-height: 1.05; margin-top: 10px; }
+.tor-dest__cifras { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 16px; font-size: 13px; color: var(--tx-2); }
+.tor-dest__cifras b { display: block; font-family: var(--f-display); font-stretch: var(--display-ancho); font-weight: 600; font-size: 26px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.tor-dest__cifras i { font-style: normal; font-size: 16px; color: var(--tx-2); }
+.tor-dest__acc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 20px; }
+.tor-dest__link { display: inline-flex; align-items: center; gap: 6px; color: var(--v-tinta); font-size: 14px; font-weight: 600; text-decoration: none; }
+.tor-dest__link .ico { width: 16px; height: 16px; }
+.tor-dest__link:hover { color: #fff; }
+.tor-dest__cats { display: grid; border-top: 1px solid var(--regla); }
+.tor-dest__cat { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 8px; border: 0; border-bottom: 1px solid var(--regla); background: none; color: var(--tx); text-align: left; font: inherit; }
+.tor-dest__cat > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tor-dest__cat b { font-size: 16px; }
+.tor-dest__cat small { font-size: 13px; color: var(--tx-2); }
+.tor-dest__der { font-size: 13px; font-weight: 600; color: var(--tx-2); text-align: right; }
+.tor-dest__der em { font-style: normal; color: var(--n-tinta); }
+.tor-dest__cat > .ico { color: var(--tx-3); flex: none; }
+@media (hover: hover) and (pointer: fine) { .tor-dest__cat:hover { background: var(--noche-2); } }
+.tor-dest__cat:focus-visible, .tor-sig:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.tor-dest__nada { color: var(--tx-2); }
+
+/* Bloque noche del torneo: "Lo que sigue" (los próximos partidos para cargar; si no hay, la inscripción o los campeones) */
+.tor-sigue { margin-top: 20px; display: grid; gap: 16px; padding: 20px 22px 22px; }
+.tor-sig__cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 20px; }
+.card .tor-sig__cab h2 { font-size: 20px; letter-spacing: -0.015em; }
+.tor-sig__cab p { margin-top: 2px; font-size: 14px; color: var(--tx-2); }
+.tor-sig__cab > span { font-size: 13px; font-weight: 600; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.tor-sig__ps { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.tor-sig {
+  width: 100%; height: 100%; display: grid; align-content: start; text-align: left; font: inherit; color: var(--tx);
+  background: var(--noche-2); border: 1px solid var(--noche-2); border-radius: 12px; padding: 14px 16px;
+  transition: border-color var(--t-ui) ease, transform var(--t-rapido) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) { .tor-sig:hover { border-color: rgba(255, 255, 255, 0.28); } }
+.tor-sig:active { transform: scale(0.98); }
+.tor-sig__top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--tx-2); }
+.tor-sig__top span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tor-sig__h { font-family: var(--f-display); font-stretch: var(--display-ancho); font-weight: 600; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.tor-sig__h i { font-style: normal; font-size: 18px; color: var(--tx-2); }
+.tor-sig__d { font-size: 13px; color: var(--tx-2); }
+.tor-sig__eq { display: grid; gap: 1px; margin-top: 10px; min-width: 0; }
+.tor-sig__eq b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tor-sig__camp { font-size: 20px; font-weight: 700; margin-top: 8px; }
+.tor-sig__ir { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--n-tinta); }
 /* diálogos */
 .tor-link { display: flex; align-items: center; border: 1px solid var(--control); border-radius: var(--r-ctl); background: var(--caja); overflow: hidden; }
 .tor-link span { padding: 0 2px 0 12px; color: var(--tx-3); font-size: 14px; white-space: nowrap; }
 .tor-link input { border: 0 !important; box-shadow: none !important; padding-left: 0 !important; min-width: 0; flex: 1; }
-.pa .field-row--3 { grid-template-columns: 1fr 1fr 1fr; }
-@media (max-width: 560px) { .pa .field-row--3 { grid-template-columns: 1fr 1fr; } .pa .field-row--3 > :last-child { grid-column: 1 / -1; } }
+.pa .field-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pa .field-row--3 > .field, .pa .field-row--3 input { min-width: 0; } /* que la fecha no se salga de su columna */
+@media (max-width: 560px) { .pa .field-row--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pa .field-row--3 > :last-child { grid-column: 1 / -1; } }
 .tor-fmt, .tor-res { border: 1px solid var(--borde); border-radius: var(--r-caja); padding: 14px; display: grid; gap: 12px; min-width: 0; }
 .tor-fmt legend, .tor-res legend { padding: 0 6px; font-weight: 700; font-size: 15px; }
 .tor-fmt .seg { flex-wrap: wrap; }
@@ -1532,10 +1587,10 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .tor-pars--chicas { margin: 10px 0; }
 .tor-sortear { display: grid; gap: 6px; justify-items: start; padding-top: 4px; }
 .tor-guia { margin: 0; }
-.tor-sub { font-size: 16px; letter-spacing: -0.01em; margin-top: 4px; }
+.tor-sub { font-size: 16px; letter-spacing: -0.01em; margin: 4px 0 0; }
 .tor-zonas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
 .tor-zona { border: 1px solid var(--borde); border-radius: var(--r-caja); padding: 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
-.tor-zona h4, .tor-ronda h4 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.tor-zona h4, .tor-ronda h4 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; } /* sin el margen que el navegador le pone a h4 */
 .tor-tabla { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .tor-tabla th { font-size: 12px; font-weight: 600; color: var(--tx-3); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--regla); }
 .tor-tabla td { padding: 6px; border-bottom: 1px solid var(--regla); }
@@ -1552,26 +1607,38 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .tor-p__eq.is-gana { font-weight: 700; }
 .tor-p__eq.is-gana::after { content: " ✓"; color: var(--v); }
 .tor-p__eq.is-pierde { color: var(--tx-3); }
-.tor-p__eq.is-falta { color: var(--tx-3); font-style: italic; }
+.tor-p__eq.is-falta { color: var(--tx-3); font-style: italic; padding-right: 0.2em; } /* que la cursiva no pierda la última letra */
 .tor-p__r { display: grid; justify-items: end; gap: 2px; text-align: right; }
 .tor-p__r b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .tor-p__r small { font-size: 12px; color: var(--tx-2); }
 .tor-p__cargar { font-size: 13px; font-weight: 700; color: var(--n-tinta); }
-.tor-pase { font-size: 14px; padding: 6px 10px; color: var(--tx-2); }
-.tor-pase small { color: var(--tx-3); }
+/* el que pasa directo, en su lugar del cuadro (como en la página) */
+.tor-p--pase { border-style: dashed; background: none; }
+.tor-p--pase .tor-p__eq { color: var(--tx-2); }
 .tor-cuadro { display: grid; gap: 12px; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
-.tor-ronda { display: grid; gap: 10px; align-content: start; }
-.tor-campeon { display: flex; align-items: center; gap: 14px; background: var(--tx); color: #fff; border-radius: var(--r-caja); padding: 14px 16px; }
-.tor-campeon .ico { width: 28px; height: 28px; color: var(--v); flex: none; }
+/* cada ronda en su columna, con sus partidos repartidos a lo alto (los de la ronda siguiente quedan entre los dos que los alimentan) */
+.tor-ronda { display: grid; grid-template-rows: auto 1fr; gap: 10px; }
+.tor-ronda .tor-ps { display: flex; flex-direction: column; justify-content: space-around; }
+/* el campeón de la categoría, en crema (el bloque noche de la vista es "Lo que sigue") */
+.tor-campeon { display: flex; align-items: center; gap: 14px; background: var(--cream); color: var(--ink); border-radius: var(--r-caja); padding: 14px 16px; }
+.tor-campeon .ico { width: 28px; height: 28px; color: var(--teal-deep); flex: none; }
 .tor-campeon p { display: grid; gap: 1px; }
-.tor-campeon small { color: rgba(255, 255, 255, .7); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.tor-campeon small { color: var(--soft); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .tor-campeon b { font-size: 18px; }
-.tor-campeon span { color: rgba(255, 255, 255, .75); font-size: 14px; }
+.tor-campeon span { color: var(--soft); font-size: 14px; }
 .tor-mas { border-top: 1px solid var(--regla); padding-top: 10px; }
 .tor-mas summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--tx-2); }
 @media (max-width: 700px) {
-  .tor-fila { flex-wrap: wrap; gap: 8px 12px; }
-  .tor-fila__e { justify-content: flex-start; }
+  /* en el celular: el nombre a todo el ancho y los rótulos abajo */
+  .tor-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .tor-fila__e { grid-row: 2; grid-column: 1; justify-content: flex-start; }
+  .tor-fila > .ico { grid-row: 1 / span 2; grid-column: 2; }
+  .tor-dest { padding: 18px; }
+  /* "Lo que sigue": en fila, para deslizar de costado (como "Libres ahora" en la página) */
+  .tor-sigue { padding: 18px; }
+  .tor-sig__ps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 78%); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }
+  .tor-sig__ps::-webkit-scrollbar { display: none; }
+  .tor-sig__ps > li { scroll-snap-align: start; }
   .tor-cuadro { grid-auto-columns: minmax(240px, 86%); }
 }
 /* en el celular: los nombres a todo el ancho y el resultado con el horario abajo */

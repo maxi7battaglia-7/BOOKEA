@@ -1488,7 +1488,6 @@
   const cargaTorneos = TT && CU.torneos ? CU.torneos().then((r) => { if (r && r.ok) TORNEOS = r.lista || []; }).catch(() => {}) : Promise.resolve();
   const TS = { club: "", link: "", t: null, cargado: false, cat: "", ok: "", timer: 0 };
   const parejasCat = (t, cat) => (t.parejas || []).filter((p) => p.cat === cat);
-  const ESTADO_CAT = { inscripcion: "Inscripción", "en-juego": "En juego", terminado: "Terminada" };
   const estadoTorneo = (t) => {
     const est = (t.categorias || []).map((c) => TT.estado(c, parejasCat(t, c.id)));
     if (est.length && est.every((x) => x === "terminado")) return ["Terminado", "fin"];
@@ -1496,33 +1495,53 @@
     if (t.inscripcion && est.includes("inscripcion")) return ["Inscripción abierta", "abierta"];
     return ["Inscripción cerrada", "cerrada"];
   };
+  // Cada categoría con su estado (verde agua: se puede anotar; naranja: se está jugando; gris: cerrada o terminada)
+  const estadoCat = (t, c) => {
+    const e = TT.estado(c, parejasCat(t, c.id));
+    return e === "inscripcion" ? (t.inscripcion ? ["Inscripción abierta", "abierta"] : ["Inscripción cerrada", "cerrada"]) : e === "en-juego" ? ["En juego", "vivo"] : ["Terminada", "fin"];
+  };
   const cardT = (t) => {
     const [txt, k] = estadoTorneo(t), cats = t.categorias || [];
+    const ec = cats.map((c) => [c, estadoCat(t, c)]), anotarse = ec.some(([, e]) => e[1] === "abierta");
+    const n = (c) => parejasCat(t, c.id).length;
     return `<button type="button" class="tcard-t" data-act="torneo" data-club="${esc(t.club.slug)}" data-t="${esc(t.link)}">
-      <span class="tcard-t__top"><span class="tcard-est is-${k}">${txt}</span>${t.desde ? `<span class="tcard-t__f">${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}</span>
+      <span class="tcard-t__info"><span class="tcard-t__top"><span class="tcard-est is-${k}">${txt}</span>${t.desde ? `<span class="tcard-t__f">${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}</span>
       <b class="tcard-t__n">${esc(t.nombre)}</b>
-      <span class="tcard-t__club">${esc(t.club.nombre)}${t.club.ciudad ? ` · ${esc(t.club.ciudad)}` : ""}</span>
-      ${cats.length ? `<span class="tcard-t__cats">${cats.map((c) => `<span>${esc(c.nombre)}</span>`).join("")}</span>` : ""}
-      <span class="tcard-t__ir">${k === "abierta" ? "Inscribite" : k === "fin" ? "Ver cómo terminó" : "Ver el cuadro"} <span aria-hidden="true">→</span></span>
+      <span class="tcard-t__club">${esc(t.club.nombre)}${t.club.ciudad ? ` · ${esc(t.club.ciudad)}` : ""}</span></span>
+      ${ec.length ? `<span class="tcard-t__cats">${ec.map(([c, [et, ek]]) => `<span class="tcat"><span class="tcat__n">${esc(c.nombre)}<small>${n(c) === 1 ? "1 pareja" : `${n(c)} parejas`}</small></span><span class="tcard-est is-${ek}">${et}</span></span>`).join("")}</span>` : ""}
+      <span class="tcard-t__ir${anotarse ? " is-anotarse" : ""}">${anotarse ? "Inscribite" : k === "fin" ? "Ver cómo terminó" : k === "vivo" ? "Ver el cuadro" : "Ver el torneo"} <span aria-hidden="true">→</span></span>
     </button>`;
   };
   function pintarTorneosHome() {
     const box = $("#torneos-home"); if (!box) return;
     const ver = !!TT && S.sec === "deportes" && TORNEOS.length > 0;
     box.hidden = !ver;
-    if (ver) { $("#grid-torneos").innerHTML = TORNEOS.slice(0, 6).map(cardT).join(""); revelar(box); }
+    if (ver) {
+      const ls = TORNEOS.slice(0, 6), g = $("#grid-torneos");
+      g.className = `tgrid tgrid--${Math.min(ls.length, 3)}`; g.innerHTML = ls.map(cardT).join(""); revelar(box);
+    }
   }
   cargaTorneos.then(() => { if (S.page === "home") pintarTorneosHome(); });
   function pintarTorneosClub(v) {
     const box = $("#loc-torneos"); if (!box || !TT) return;
     const slug = v.real ? v.slug : v.id, ls = TORNEOS.filter((t) => t.club.slug === slug);
-    box.innerHTML = ls.length ? `<section class="loc__sec loc__torneos" aria-labelledby="loc-tor"><h2 id="loc-tor">Próximos torneos</h2><div class="loc__tor">${ls.map(cardT).join("")}</div></section>` : "";
+    box.innerHTML = ls.length ? `<section class="loc__sec loc__torneos" aria-labelledby="loc-tor"><h2 id="loc-tor">Próximos torneos</h2><div class="loc__tor tgrid--${Math.min(ls.length, 3)}">${ls.map(cardT).join("")}</div></section>` : "";
   }
 
+  // Debajo del torneo, los próximos turnos libres del club (regla del dueño: lo que queda corto se completa con turnos libres)
+  const clubDe = (slug) => venue("n-" + slug) || venue(slug);
+  const libresClub = (v) => {
+    if (!v) return "";
+    const c = [];
+    for (let d = 0; d < 3 && c.length < 8; d++) slotsFor(v, d).filter((x) => x.libres.length).forEach((s) => { if (c.length < 8) c.push({ v, s, d }); });
+    return c.length ? `<div class="mas"><div class="sec__head"><div><p class="eyebrow">En vivo</p><h2>Turnos libres en ${esc(v.name)}</h2></div><button type="button" class="link" data-act="ficha" data-v="${v.id}">Ver todos los horarios</button></div><div class="rail">${c.map(slotCard).join("")}</div></div>` : "";
+  };
   function renderTorneo(st) {
     if (TS.club !== st.club || TS.link !== st.t) {
       Object.assign(TS, { club: st.club, link: st.t, t: TORNEOS.find((x) => x.club.slug === st.club && x.link === st.t) || null, cargado: false, cat: "", ok: "" });
     }
+    const vc = clubDe(st.club);
+    if (vc && vc.real) refrescarOcupados(vc).then(() => { const b = $("#trn-libres"); if (b && S.page === "torneo") b.innerHTML = libresClub(vc); });
     pintarTorneo();
     traerTorneo();
     clearInterval(TS.timer);
@@ -1601,18 +1620,19 @@
     const cats = t.categorias || [];
     if (!cats.some((c) => c.id === TS.cat)) TS.cat = (cats.find((c) => TT.estado(c, parejasCat(t, c.id)) === "en-juego") || cats[0] || {}).id || "";
     const cat = cats.find((c) => c.id === TS.cat);
-    const v = venue("n-" + t.club.slug) || venue(t.club.slug);
+    const v = clubDe(t.club.slug);
     const [est, k] = estadoTorneo(t), donde = [t.club.direccion, t.club.ciudad].filter(Boolean).join(", ");
     document.title = `${t.nombre} · ${t.club.nombre} · Bookea`;
     root.innerHTML = `
       <header class="trn__cab">
         <p class="eyebrow">Torneo · ${v ? `<a href="#" data-act="trn-club" data-v="${esc(v.id)}">${esc(t.club.nombre)}</a>` : esc(t.club.nombre)}</p>
-        <h1>${esc(t.nombre)}</h1>
-        <p class="trn__datos"><span class="tcard-est is-${k}">${est}</span>${t.desde ? `<span>${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}${donde ? `<span>${esc(donde)}</span>` : ""}</p>
+        <h1>${esc(t.nombre)}<span class="trn__cuando">${t.desde ? esc(TT.fechas(t.desde, t.hasta)) : `en ${esc(t.club.nombre)}`}.</span></h1>
+        <p class="trn__datos"><span class="tcard-est is-${k}">${est}</span>${donde ? `<span>${esc(donde)}</span>` : ""}</p>
         ${t.descripcion ? `<p class="trn__desc">${esc(t.descripcion)}</p>` : ""}
       </header>
-      ${cats.length > 1 ? `<div class="trn__tabs" role="tablist" aria-label="Categorías">${cats.map((c) => `<button type="button" role="tab" aria-selected="${c.id === TS.cat}" data-act="trn-cat" data-k="${esc(c.id)}">${esc(c.nombre)}<small>${ESTADO_CAT[TT.estado(c, parejasCat(t, c.id))]}</small></button>`).join("")}</div>` : ""}
-      ${cat ? htmlCategoria(t, cat) : `<p class="trn-sub">El club todavía no cargó las categorías.</p>`}`;
+      ${cats.length > 1 ? `<div class="trn__tabs" role="tablist" aria-label="Categorías">${cats.map((c) => `<button type="button" role="tab" aria-selected="${c.id === TS.cat}" data-act="trn-cat" data-k="${esc(c.id)}">${esc(c.nombre)}<small>${estadoCat(t, c)[0]}</small></button>`).join("")}</div>` : ""}
+      ${cat ? htmlCategoria(t, cat) : `<p class="trn-sub">El club todavía no cargó las categorías.</p>`}
+      <div id="trn-libres">${libresClub(v)}</div>`;
   }
   const MSJ_INSC = {
     "inscripcion-cerrada": "La inscripción de esta categoría ya se cerró.",

@@ -2749,25 +2749,62 @@
     if (t) pintarTorneo(t); else { TV.sel = null; pintarTorneos(); }
   };
 
+  // Cómo va un torneo: cada categoría con su estado y sus partidos, y el estado del torneo (para los bloques noche)
+  const resumenTorneo = (t) => {
+    const cats = (t.categorias || []).map((c) => {
+      const ps = parejasDe(t, c.id), calc = TT.calcular(c, ps), reales = calc.partidos.filter((p) => !p.bye);
+      return { c, ps, calc, est: TT.estado(c, ps), jugados: reales.filter((p) => p.ganador).length, total: reales.length, cargar: reales.filter((p) => p.jugable && !p.ganador) };
+    });
+    const ests = cats.map((x) => x.est), suma = (k) => cats.reduce((n, x) => n + (Array.isArray(x[k]) ? x[k].length : x[k]), 0);
+    const estado = ests.includes("en-juego") ? ["En juego", "vivo"] : ests.length && ests.every((e) => e === "terminado") ? ["Terminado", "fin"]
+      : !t.publicado ? ["Borrador", "borrador"] : t.inscripcion && ests.includes("inscripcion") ? ["Inscripción abierta", "abierta"] : ["Inscripción cerrada", "cerrada"];
+    return { cats, estado, parejas: suma("ps"), jugados: suma("jugados"), total: suma("total"), cargar: suma("cargar") };
+  };
+  const campeonDe = (x) => { const p = x.ps.find((q) => q.id === x.calc.campeon); return p ? TT.nombre(p) : ""; };
+  const lugarPartido = (calc, p) => (p.zona != null ? `Zona ${String.fromCharCode(65 + p.zona)}` : p.tercerPuesto ? "3.er puesto" : (calc.cuadro[p.ronda] || {}).nombre || "Cuadro");
+
+  // El torneo para mirar primero: el que se está jugando; si no, el próximo; si no, el primero de la lista
+  const torneoDestacado = (l) => {
+    const hoy = ahora().fecha, rs = l.map((t) => [t, resumenTorneo(t)]);
+    return rs.find(([, r]) => r.estado[1] === "vivo")
+      || rs.filter(([t]) => (t.hasta || t.desde || "") >= hoy).sort(([a], [b]) => (a.desde || "9").localeCompare(b.desde || "9"))[0] || rs[0];
+  };
+  const htmlDestacado = (t, r) => `
+    <section class="card tor-dest" aria-labelledby="td-t">
+      <div class="tor-dest__a">
+        <p class="tor-dest__top"><span class="tor-est is-${r.estado[1]}">${r.estado[0]}</span>${t.desde ? `<span>${esc(TT.fechas(t.desde, t.hasta))}</span>` : ""}</p>
+        <h2 id="td-t" class="tor-dest__n">${esc(t.nombre)}</h2>
+        <p class="tor-dest__cifras"><span><b>${r.cats.length}</b>${r.cats.length === 1 ? "categoría" : "categorías"}</span><span><b>${r.parejas}</b>${r.parejas === 1 ? "pareja" : "parejas"}</span>${r.total ? `<span><b>${r.jugados}<i> de ${r.total}</i></b>partidos jugados</span>` : ""}</p>
+        <div class="tor-dest__acc"><button type="button" class="btn btn--crema" data-tor-abrir="${t.id}">Abrir el torneo</button>
+          ${t.publicado ? `<a class="tor-dest__link" href="${esc(linkTorneo(t))}" target="_blank" rel="noopener">${ico("afuera")}Ver en bookea.ar</a>` : ""}</div>
+      </div>
+      ${r.cats.length ? `<ul class="tor-dest__cats">${r.cats.map((x) => `<li><button type="button" class="tor-dest__cat" data-tor-abrir="${t.id}" data-tor-cat="${esc(x.c.id)}">
+        <span><b>${esc(x.c.nombre)}</b><small>${ESTADO_CAT[x.est]} · ${plural(x.ps.length, "pareja", "parejas")}${x.total ? ` · ${x.jugados} de ${x.total} jugados` : ""}</small></span>
+        <span class="tor-dest__der">${x.est === "en-juego" ? (x.cargar.length ? `<em>${plural(x.cargar.length, "partido por cargar", "partidos por cargar")}</em>` : "Al día")
+          : x.est === "terminado" ? `Campeones: ${esc(campeonDe(x))}` : "Falta sortear"}</span>${ico("der")}</button></li>`).join("")}</ul>`
+        : `<p class="tor-dest__nada">Todavía no tiene categorías: abrilo y sumá la primera.</p>`}
+    </section>`;
+
   const pintarTorneos = () => {
-    const l = TV.datos.torneos;
+    const l = TV.datos.torneos, dest = l.length ? torneoDestacado(l) : null, otros = dest ? l.filter((t) => t !== dest[0]) : [];
     $("#vista").innerHTML = `
       <header class="vhead"><div><h1>Torneos</h1><p class="vhead__frase">Armá tus torneos: la gente se inscribe sola en bookea.ar, sorteás y el cuadro se arma solo con cada resultado.</p></div>
         <div class="vhead__acc"><button type="button" class="btn btn--naranja" data-tor-nuevo>${ico("mas", "ico-mas")}Crear torneo</button></div></header>
-      ${l.length ? `<section class="card" aria-labelledby="tl-t"><h2 id="tl-t" class="sr-only">Tus torneos</h2><ul class="tor-lista">${l.map((t) => {
+      ${dest ? htmlDestacado(...dest) : ""}
+      ${otros.length ? `<section class="card tor-otros" aria-labelledby="tl-t"><div class="card__head"><h2 id="tl-t">Tus otros torneos</h2></div><ul class="tor-lista">${otros.map((t) => {
         const ps = parejasDe(t), cats = t.categorias || [];
         return `<li><button type="button" class="tor-fila" data-tor-abrir="${t.id}">
           <span class="tor-fila__n"><b>${esc(t.nombre)}</b><small>${esc(TT.fechas(t.desde, t.hasta) || "Sin fecha")} · ${plural(cats.length, "categoría", "categorías")} · ${plural(ps.length, "pareja", "parejas")}</small></span>
           <span class="tor-fila__e">${t.publicado ? `<span class="chip-t chip-t--si">En bookea.ar</span>` : `<span class="chip-t">Borrador</span>`}${t.publicado && t.inscripcion ? `<span class="chip-t chip-t--si">Inscripción abierta</span>` : ""}</span>
           ${ico("der")}</button></li>`;
-      }).join("")}</ul></section>`
-      : `<section class="card tor-vacio"><h2>Todavía no armaste ningún torneo</h2><ol class="tor-pasos">
+      }).join("")}</ul></section>` : ""}
+      ${l.length ? "" : `<section class="card tor-vacio"><h2>Todavía no armaste ningún torneo</h2><ol class="tor-pasos">
           <li><b>Creás el torneo</b> y sus categorías, cada una con su formato: zonas de 3 o de 4 y después cuadro, eliminación directa o todos contra todos.</li>
           <li><b>La gente se inscribe sola</b> en bookea.ar (o cargás vos las parejas que te escriben).</li>
           <li><b>Sorteás</b> y se arman las zonas y el cuadro. Con cada resultado que cargás, el que gana avanza solo y la página se actualiza.</li></ol>
           <button type="button" class="btn btn--naranja btn--lg" data-tor-nuevo>${ico("mas", "ico-mas")}Crear mi primer torneo</button></section>`}`;
     $$("[data-tor-nuevo]").forEach((b) => b.addEventListener("click", () => dlgTorneo()));
-    $$("[data-tor-abrir]").forEach((b) => b.addEventListener("click", () => { TV.sel = b.dataset.torAbrir; TV.cat = null; VISTAS.torneos(true); window.scrollTo(0, 0); }));
+    $$("[data-tor-abrir]").forEach((b) => b.addEventListener("click", () => { TV.sel = b.dataset.torAbrir; TV.cat = b.dataset.torCat || null; VISTAS.torneos(true); window.scrollTo(0, 0); }));
   };
 
   // Crear o cambiar los datos de un torneo
@@ -2975,8 +3012,42 @@
     </button></li>`;
   };
 
+  const htmlSigue = (r) => {
+    if (!r.cats.length) return "";
+    const clave = (x) => `${(x.p.cuando && x.p.cuando.dia) || "9999"} ${(x.p.cuando && x.p.cuando.hora) || "99:99"} ${String(x.p.num).padStart(3, "0")}`;
+    const ps = r.cats.flatMap((x) => x.cargar.map((p) => ({ p, x }))).sort((a, b) => clave(a).localeCompare(clave(b))).slice(0, 3);
+    const ins = r.cats.filter((x) => x.est === "inscripcion");
+    let tit, sub, cuerpo;
+    if (ps.length) {
+      tit = "Lo que sigue";
+      sub = `${plural(r.cargar, "partido listo", "partidos listos")} para cargar el resultado${r.cargar > 3 ? ": estos son los primeros" : ""}. El que gana avanza solo.`;
+      cuerpo = ps.map(({ p, x }) => { const cu = p.cuando || {};
+        return `<li><button type="button" class="tor-sig" data-sig-cat="${esc(x.c.id)}" data-sig-pa="${esc(p.id)}">
+          <span class="tor-sig__top"><span>${esc(x.c.nombre)} · ${esc(lugarPartido(x.calc, p))}</span><span>P${p.num}</span></span>
+          <span class="tor-sig__h">${esc(cu.hora || "Sin hora")}</span><small class="tor-sig__d">${esc(TT.cuando({ dia: cu.dia, cancha: cu.cancha }) || "Sin día ni cancha")}</small>
+          <span class="tor-sig__eq"><b>${esc(p.a.et)}</b><b>${esc(p.b.et)}</b></span>
+          <span class="tor-sig__ir">Cargar resultado</span></button></li>`; }).join("");
+    } else if (ins.length) {
+      tit = "Lo que sigue";
+      sub = "Cuando cierres la inscripción, sorteá: se arman las zonas y el cuadro.";
+      cuerpo = ins.map((x) => `<li><button type="button" class="tor-sig" data-sig-cat="${esc(x.c.id)}">
+          <span class="tor-sig__top"><span>${esc(x.c.nombre)}</span><span>Inscripción</span></span>
+          <span class="tor-sig__h">${x.ps.length}<i>${x.c.cupo ? ` de ${x.c.cupo}` : ""}</i></span><small class="tor-sig__d">${x.ps.length === 1 ? "pareja anotada" : "parejas anotadas"}</small>
+          <span class="tor-sig__ir">Ir a sortear</span></button></li>`).join("");
+    } else if (r.estado[1] === "fin") {
+      tit = "Terminó el torneo";
+      sub = "Los campeones de cada categoría.";
+      cuerpo = r.cats.map((x) => `<li><button type="button" class="tor-sig" data-sig-cat="${esc(x.c.id)}">
+          <span class="tor-sig__top"><span>${esc(x.c.nombre)}</span><span>Campeones</span></span>
+          <b class="tor-sig__camp">${esc(campeonDe(x))}</b><span class="tor-sig__ir">Ver el cuadro</span></button></li>`).join("");
+    } else return "";
+    return `<section class="card tor-sigue" aria-labelledby="ts-t">
+      <div class="tor-sig__cab"><div><h2 id="ts-t">${tit}</h2><p>${sub}</p></div>${r.total ? `<span>${r.jugados} de ${r.total} partidos jugados</span>` : ""}</div>
+      <ul class="tor-sig__ps">${cuerpo}</ul></section>`;
+  };
+
   const pintarTorneo = (t) => {
-    const cats = t.categorias || [];
+    const cats = t.categorias || [], rt = resumenTorneo(t);
     if (!cats.some((c) => c.id === TV.cat)) TV.cat = cats.length ? cats[0].id : null;
     const cat = cats.find((c) => c.id === TV.cat);
     const ps = cat ? parejasDe(t, cat.id) : [];
@@ -3007,7 +3078,9 @@
             <tbody>${zn.tabla.map((f) => `<tr class="${f.clasifica ? "is-pasa" : ""}"><td><span class="tor-pos">${f.pos}</span>${esc(nombreDe(f.id))}</td><td class="num">${f.pg}</td><td class="num">${f.pp}</td><td class="num">${f.sf - f.sc > 0 ? "+" : ""}${f.sf - f.sc}</td><td class="num">${f.gf - f.gc > 0 ? "+" : ""}${f.gf - f.gc}</td></tr>`).join("")}</tbody></table>
           <ul class="tor-ps">${zn.partidos.map(htmlPartido).join("")}</ul>
         </section>`).join("");
-      const cuadro = calc.cuadro.map((r) => `<section class="tor-ronda" aria-label="${esc(r.nombre)}"><h4>${esc(r.nombre)}</h4><ul class="tor-ps">${r.partidos.filter((p) => !p.bye).map(htmlPartido).join("")}${r.partidos.filter((p) => p.bye).map((p) => `<li class="tor-pase">${esc((p.a.bye ? p.b : p.a).et)} <small>pasa directo</small></li>`).join("")}</ul></section>`).join("")
+      const cuadro = calc.cuadro.map((r) => `<section class="tor-ronda" aria-label="${esc(r.nombre)}"><h4>${esc(r.nombre)}</h4><ul class="tor-ps">${r.partidos.map((p) => (p.bye
+        ? `<li><div class="tor-p tor-p--pase"><span class="tor-p__n"></span><span class="tor-p__l"><span class="tor-p__eq">${esc((p.a.bye ? p.b : p.a).et)}</span></span><span class="tor-p__r"><small>Pasa directo</small></span></div></li>`
+        : htmlPartido(p))).join("")}</ul></section>`).join("")
         + (calc.tercer ? `<section class="tor-ronda" aria-label="3.er puesto"><h4>3.er puesto</h4><ul class="tor-ps">${htmlPartido(calc.tercer)}</ul></section>` : "");
       const faltan = calc.partidos.filter((p) => p.jugable && !p.ganador).length;
       cuerpo = `
@@ -3028,6 +3101,7 @@
           ${t.publicado ? `<a class="btn btn--line" href="${esc(link)}" target="_blank" rel="noopener">${ico("afuera")}Ver en bookea.ar</a><button type="button" class="btn btn--line" data-tor-copiar>${ico("copiar")}Copiar link</button>`
             : `<button type="button" class="btn btn--naranja" data-tor-publicar>Mostrarlo en bookea.ar</button>`}
         </div></header>
+      ${htmlSigue(rt)}
       <section class="card tor-cats" aria-labelledby="tc-t">
         <div class="card__head"><div><h2 id="tc-t">Categorías</h2><p class="card__sub">${cats.length ? "Cada una con su formato, sus parejas y su cuadro." : "Sumá la primera: por ejemplo, 5ta o 6ta damas."}</p></div>
           <button type="button" class="btn btn--line btn--sm" data-cat-nueva>${ico("mas", "ico-mas")}Sumar categoría</button></div>
@@ -3036,7 +3110,7 @@
           <div class="tor-cat__cab"><p><b>${esc(cat.nombre)}</b> · ${esc(FORMATO_TXT(cat.formato))}</p><button type="button" class="btn btn--ghost btn--sm" data-cat-editar>Formato y cupo</button></div>
           ${cuerpo}</div>` : ""}
       </section>
-      <p class="tor-borrar"><button type="button" class="btn btn--ghost btn--sm" data-tor-borrar data-txt0="Borrar el torneo">Borrar el torneo</button></p>`;
+      <p class="tor-borrar"><button type="button" class="btn btn--warn btn--sm" data-tor-borrar data-txt0="Borrar el torneo">Borrar el torneo</button></p>`;
 
     const v = $("#vista");
     $("[data-tor-volver]", v).addEventListener("click", () => { TV.sel = null; VISTAS.torneos(true); });
@@ -3078,6 +3152,14 @@
       if (await guardarTorneo(x, res)) { aviso("Listo: la categoría volvió a la inscripción. Sorteá de nuevo cuando quieras."); VISTAS.torneos(true); }
     });
     $$("[data-pa]", v).forEach((b) => b.addEventListener("click", () => { const p = calc.partidos.find((q) => q.id === b.dataset.pa); if (p) dlgPartido(t, cat, p); }));
+    // "Lo que sigue": un partido abre su resultado; una categoría la muestra abajo
+    $$("[data-sig-cat]", v).forEach((b) => b.addEventListener("click", () => {
+      const x = rt.cats.find((y) => y.c.id === b.dataset.sigCat); if (!x) return;
+      const p = b.dataset.sigPa && x.calc.partidos.find((q) => q.id === b.dataset.sigPa);
+      if (p) return dlgPartido(t, x.c, p);
+      TV.cat = x.c.id; VISTAS.torneos(true);
+      const c = $(".tor-cats"); if (c) c.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    }));
     const bor = $("[data-tor-borrar]", v);
     bor.addEventListener("click", async () => {
       if (!dosToques(bor)) return;

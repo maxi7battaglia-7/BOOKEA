@@ -1251,13 +1251,21 @@ dialog .row { margin-top: 6px; }
 .tcard-t__f { font: 500 12px var(--f-mono); color: var(--ink-500); }
 .tcard-t__n { font-size: 21px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
 .tcard-t__club { color: var(--ink-600); font-size: 14.5px; }
-.tcard-t__cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.tcard-t__cats span { border: 1px solid var(--ink-200); border-radius: 999px; padding: 2px 9px; font-size: 12.5px; font-weight: 500; }
-.tcard-t__ir { margin-top: 6px; font-weight: 600; font-size: 14.5px; }
+.tcard-t__info { display: grid; gap: 8px; min-width: 0; }
+/* cada categoría en su renglón, con cuántas parejas tiene y su estado */
+.tcard-t__cats { display: grid; margin-top: 4px; border-top: 1px solid var(--ink-100); }
+.tcat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--ink-100); }
+.tcat__n { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.tcat__n small { display: block; margin-top: 2px; font: 500 12px var(--f-mono); color: var(--ink-500); }
+.tcard-t__ir { justify-self: start; margin-top: 6px; font-weight: 600; font-size: 14.5px; }
+/* si alguna categoría tiene la inscripción abierta, la acción es anotarse: en naranja, como botón */
+.tcard-t__ir.is-anotarse { background: var(--accent); color: #fff; border-radius: 999px; padding: 9px 18px; }
+.tcard-t:hover .tcard-t__ir.is-anotarse { background: var(--accent-ink); }
 .tcard-est { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-600); }
 .tcard-est::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-300); }
 .tcard-est.is-abierta { color: var(--ok-ink); } .tcard-est.is-abierta::before { background: var(--ok); }
 .tcard-est.is-vivo { color: var(--accent-ink); } .tcard-est.is-vivo::before { background: var(--accent); }
+.tcard-est.is-fin, .tcard-est.is-cerrada { color: var(--ink-500); }
 /* en la página del club, en grises */
 .loc__torneos h2 { margin-bottom: 18px; }
 .loc__tor { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); max-width: 1000px; margin: 0 auto; }
@@ -1265,12 +1273,29 @@ dialog .row { margin-top: 6px; }
 .loc .tcard-t:hover { border-color: var(--l-ink); box-shadow: none; }
 .loc .tcard-est.is-abierta, .loc .tcard-est.is-vivo { color: var(--l-ink); }
 .loc .tcard-est.is-abierta::before, .loc .tcard-est.is-vivo::before { background: var(--l-ink); }
+.loc .tcat, .loc .tcard-t__cats { border-color: var(--l-line); }
+.loc .tcard-t__ir.is-anotarse, .loc .tcard-t:hover .tcard-t__ir.is-anotarse { background: var(--l-ink); }
+/* una sola tarjeta va a lo ancho (lo del torneo | sus categorías | la acción); dos, de a dos */
+.tgrid--2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.loc__tor.tgrid--1 { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+.loc__tor.tgrid--2 { max-width: 900px; }
+@media (min-width: 760px) {
+  .tgrid--1 { grid-template-columns: minmax(0, 1fr); }
+  .tgrid--1 .tcard-t { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; column-gap: clamp(24px, 4vw, 64px); padding: clamp(22px, 2.4vw, 32px); }
+  .tgrid--1 .tcard-t__top { justify-content: flex-start; column-gap: 18px; }
+  .tgrid--1 .tcard-t__n { font-size: clamp(24px, 2.4vw, 32px); }
+  .tgrid--1 .tcard-t__cats { margin-top: 0; }
+  .tgrid--1 .tcard-t__ir { margin-top: 0; }
+  .tgrid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* la página del torneo */
 .trn { padding-block: clamp(28px, 4vw, 48px) clamp(56px, 8vw, 96px); }
 .trn__cab { display: grid; gap: 10px; max-width: 860px; margin-bottom: clamp(22px, 3vw, 32px); }
 .trn__cab .eyebrow a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .trn__cab h1 { font-size: clamp(34px, 5vw, 60px); letter-spacing: -.045em; line-height: 1.02; }
+/* el título en dos tonos: el nombre y, en naranja, cuándo se juega */
+.trn__cuando { display: block; color: var(--accent); }
 .trn__datos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; color: var(--ink-600); font-size: 15px; }
 .trn__desc { color: var(--ink-600); font-size: 16.5px; max-width: 70ch; white-space: pre-line; }
 .trn__tabs { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; margin-bottom: 24px; }
@@ -1323,6 +1348,7 @@ dialog .row { margin-top: 6px; }
 .trn-p__eq.is-gana .trn-p__nom::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-left: 8px; vertical-align: 2px; }
 .trn-p__eq.is-pierde { color: var(--ink-500); }
 .trn-p__eq.is-falta { color: var(--ink-400); font-style: italic; }
+.trn-p__eq.is-falta .trn-p__nom { padding-right: .2em; } /* que la cursiva no pierda la última letra */
 .trn-p__s { display: flex; gap: 10px; flex: none; }
 .trn-p__s i { font: 600 13.5px var(--f-mono); font-style: normal; min-width: 14px; text-align: right; }
 .trn-p--pase { border-style: dashed; background: none; }
