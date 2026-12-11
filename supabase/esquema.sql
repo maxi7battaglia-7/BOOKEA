@@ -1578,6 +1578,8 @@ language sql stable set search_path = '' as $$
     -- cada cancha o profesional; el profesional, con los servicios que hace (vacío: todos)
     'recursos', (select coalesce(jsonb_agg(jsonb_build_object('id', r ->> 'id', 'nombre', coalesce(r ->> 'nombre', ''),
                                                               'detalle', coalesce(r ->> 'detalle', ''),
+                                                              -- su deporte, si no es el del negocio (canchas de varios deportes, 11/12)
+                                                              'deporte', case when coalesce(r ->> 'deporte', '') in ('padel', 'futbol', 'tenis') then r ->> 'deporte' else '' end,
                                                               -- ¿la seña de sus turnos se cobra? (su Mercado Pago o el del negocio)
                                                               'cobra', public.cuenta_cobro(x.id, r ->> 'id') is not null,
                                                               'servicios', (select coalesce(jsonb_agg(s), '[]'::jsonb)

@@ -419,6 +419,17 @@ página de cada torneo en **bookea.ar/club/link-del-torneo** (en GitHub Pages ll
 - Pruebas: los permisos en `supabase/pruebas/pruebas.sql` (corre con `correr.sh`) y todo de punta a punta en
   `node supabase/pruebas/e2e/torneos-e2e.js`; el motor solo, en `node pruebas/torneos.js`.
 
+## Canchas de varios deportes (11/12)
+
+Un club de pádel que también tiene canchas de fútbol (o de tenis): en Mi negocio, cada cancha elige su deporte. Se
+guarda en `negocios.ajustes.recursos[].deporte` ("padel", "futbol" o "tenis") solo si no es el del negocio; la duración,
+los precios, el horario y la seña siguen siendo los del negocio. `lugar_publico` le da a la página el deporte de cada
+cancha ("" = el del negocio), y la página muestra el negocio en cada deporte que tiene.
+
+**Para que ande en bookea.ar: correr de nuevo `supabase/esquema.sql`** en el SQL Editor. Sin eso, el panel lo guarda
+igual, pero la página toma todas las canchas como del deporte del negocio. Prueba:
+`node supabase/pruebas/e2e/deportes-e2e.js`.
+
 ## Que Supabase no pause el proyecto (25/11)
 
 En el plan gratis, Supabase pausa un proyecto que pasa 7 días casi sin uso (avisa por mail antes). Pausado, bookea.ar

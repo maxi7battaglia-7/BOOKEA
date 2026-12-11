@@ -209,6 +209,27 @@
       svcs: svs.length ? svs : [{ id: "turno", n: `Turno de ${dur} min`, min: dur, p, franjas }],
     };
   };
+  // Canchas de varios deportes (pedido del dueño, 11/12: "que un negocio pueda tener canchas de fútbol y pádel a la vez"):
+  // cada cancha puede ser de otro deporte que el del negocio (su "deporte" en Mi negocio; vacío: el del negocio). Un negocio
+  // con más de un deporte se muestra como un lugar por deporte, cada uno con sus canchas y las mismas reglas (horario,
+  // precios, seña), así aparece en cada deporte del buscador; el del rubro del negocio guarda su id ("n-" + su link) y los
+  // otros suman el deporte ("n-" + su link + "-futbol"). En su ficha se pasa de uno a otro (v.grupo).
+  const DEPORTES = ["padel", "futbol", "tenis"];
+  const lugaresDeFila = (f) => {
+    const recs = Array.isArray(f.recursos) ? f.recursos : [], base = rubroDe(f.rubro);
+    const dep = (r) => (DEPORTES.includes(r && r.deporte) ? r.deporte : base);
+    const deps = [...new Set(recs.map(dep))];
+    if (deps.length < 2 || (Array.isArray(f.servicios) && f.servicios.length)) return [lugarDeFila(f)];
+    const orden = deps.includes(base) ? [base, ...deps.filter((d) => d !== base)] : deps;
+    const vs = orden.map((d, i) => {
+      const v = lugarDeFila({ ...f, rubro: d === base ? f.rubro : d, recursos: recs.filter((r) => dep(r) === d) });
+      if (i) v.id = `n-${f.slug}-${d}`;
+      return v;
+    });
+    vs.forEach((v) => (v.grupo = vs.map((x) => x.id)));
+    return vs;
+  };
+  const grupoDe = (v) => (v.grupo || [v.id]).map(venue).filter(Boolean);
   // Los minutos en que empieza cada turno de un día (los de ejemplo tienen el mismo horario todos los días; los de
   // verdad, el de su panel, y un turno de las 00:30 que sigue a la noche es de ese mismo día de la agenda)
   // (dur: lo que dura el turno; en los que trabajan por servicio, el del servicio elegido)
@@ -258,7 +279,10 @@
   // Nunca la foto genérica del rubro, que haría pensar que es su lugar.
   const portada = (v, alt = "", extra = "") => (v.fotos.length ? img(v.fotos[0], alt, extra) : `<span class="portada" aria-hidden="true">${esc(iniciales(v.name))}</span>`);
   // Un turno de un lugar que la página no tiene cargado (por ejemplo, el de un negocio que todavía no está en la lista)
-  const lugarDeTurno = (it) => venue(it.vid) || (() => {
+  // Un negocio con canchas de varios deportes (11/12): la base guarda el negocio y el nombre de la cancha, y el turno va
+  // al deporte de esa cancha (en la página, la cancha lleva además su detalle: "Cancha 3 · fútbol 5")
+  const deSuCancha = (v, it) => (v && v.grupo ? grupoDe(v).find((x) => x.units.some((u) => u === it.unit || u.split(" · ")[0] === it.unit)) || v : v);
+  const lugarDeTurno = (it) => deSuCancha(venue(it.vid), it) || (() => {
     const rubro = rubroDe(it.rubro);
     return { id: it.vid, real: true, name: it.lugar || "Lugar", rubro, zona: zonaDe(it.zona), fotos: [], units: [], svcs: [{ id: it.svc, n: it.servicio || "Turno", min: 0, p: {} }] };
   })();
@@ -311,11 +335,10 @@
   let realesOk = false;
   const cargaReales = CU.lugares(LINK).then((r) => {
     if (!r.ok) return;
-    r.lista.forEach((f) => {
-      const v = lugarDeFila(f);
+    r.lista.forEach((f) => lugaresDeFila(f).forEach((v) => {
       if (venue(v.id)) return;
-      (v.publicado && RUBRO_BASE(f.rubro) ? VENUES : SOLO_LINK).push(v);
-    });
+      (v.publicado && RUBRO_BASE(RUBROS[v.rubro].n) ? VENUES : SOLO_LINK).push(v);
+    }));
   }).catch(() => {}).finally(() => { realesOk = true; });
   // Al abrir la ficha de uno de verdad (y después de un "ya lo reservó otro"), sus horarios ocupados al momento
   const refrescarOcupados = (v) => CU.ocupados(v.slug).then((r) => {
@@ -723,7 +746,7 @@
         ${v.real ? "" /* su foto es la de perfil (chica): va al lado del nombre, y los horarios suben */ : `<div class="gal${fotos.length < 2 ? " is-solo" : fotos.length === 2 ? " is-duo" : ""}">${fotos.map((k) => `<figure>${img(k, "")}</figure>`).join("")}</div>`}
         <section class="reserva" id="book" aria-labelledby="book-t"></section>
         <div class="ficha__rest">
-          <div class="blk"><h2>Sobre el lugar</h2><p>${esc(v.desc)} ${v.units.length} ${R.uns}: ${v.units.map(esc).join(", ")}.</p></div>
+          <div class="blk"><h2>Sobre el lugar</h2><p>${esc(v.desc)} ${v.units.length} ${v.units.length === 1 ? R.un.toLowerCase() : R.uns}: ${v.units.map(esc).join(", ")}.</p></div>
           ${v.real ? `<div class="blk"><h2>Horarios</h2><table class="ptable"><caption class="sr-only">Horarios</caption><tbody>${horariosDe(v).map(([d, h]) => `<tr${h === "Cerrado" ? ' class="is-cerrado"' : ""}><th scope="row">${d}</th><td>${esc(h)}</td></tr>`).join("")}</tbody></table></div>`
             : `<div class="blk"><h2>Lo que ofrece</h2><ul class="ame">${v.ame.map((k) => `<li>${AMI}${AM[k]}</li>`).join("")}</ul></div>`}
           <div class="blk"><h2>${porServicio(v) ? "Servicios y precios" : "Precios por horario"}</h2><table class="ptable"><caption class="sr-only">Precios</caption><tbody>${filas}</tbody></table></div>
@@ -766,9 +789,12 @@
         <div class="reserva__ph"><h3>${titulo}</h3>${tamsV.length > 1 ? `<label class="reserva__svc"><span class="eyebrow">Cancha</span><select class="sel" id="b-tam"><option value="">Fútbol 5 o 7</option>${tamsV.map((t) => `<option value="${t}"${S.tam === t ? " selected" : ""}>Fútbol ${t}</option>`).join("")}</select></label>` : ""}${v.svcs.length > 1 ? `<label class="reserva__svc"><span class="eyebrow">Servicio</span><select class="sel" id="f-svc">${v.svcs.map((s) => `<option value="${s.id}"${s.id === f.svc ? " selected" : ""}>${s.n} · ${s.min} min · ${money(precioDe(s, di, 18 * 60))}</option>`).join("")}</select></label>` : ""}</div>
         ${sl.length ? grupos.map(([g, a]) => `${grupos.length > 1 ? `<p class="slots__g">${FRANJAS[g]}</p>` : ""}<div class="slots">${a.map((s) => `<button type="button" class="slot${s.t === f.t ? " is-on" : ""}" data-act="f-slot" data-t="${s.t}" ${s.libres.length ? "" : "disabled"} aria-pressed="${s.t === f.t}"><b>${s.t}</b><small class="${s.libres.length === 1 ? "last" : ""}">${s.libres.length ? quedan(s, v) : "Completo"}</small></button>`).join("")}</div>${sel && a.includes(sel) ? eleccion : ""}`).join("") : `<p class="book__empty">${cerradoDia(f.dia) ? `Cerrado los ${/s$/.test(DOWL[di.dow]) ? DOWL[di.dow] : DOWL[di.dow] + "s"}. Elegí otro día con turnos libres.` : `Ya no quedan turnos para ${dayFull(f.dia).toLowerCase()}. Probá otro día.`}</p>`}
       </div>`;
+    // Un negocio con canchas de varios deportes (11/12): se elige cuál, con la misma pastilla de Deportes | Servicios
+    const gr = grupoDe(v);
+    const depSw = gr.length > 1 ? `<div class="reserva__dep"><p class="eyebrow" id="b-dep-t">¿Qué querés jugar?</p><div class="secs secs--n" role="group" aria-labelledby="b-dep-t" style="--i:${gr.indexOf(v)};--n:${gr.length}">${gr.map((x) => `<button type="button" data-act="f-dep" data-v="${x.id}" aria-pressed="${x === v}">${esc(RUBROS[x.rubro].n)}</button>`).join("")}</div></div>` : "";
     $("#book").innerHTML = `
       <div class="reserva__top"><div><p class="eyebrow">Reservá tu turno</p><h2 id="book-t">Elegí el día</h2></div><p class="reserva__nota">${pideSena(v) ? "Cada horario tiene su propio cupo. Al reservar, te lo guardamos 10 minutos para pagar la seña." : "Cada horario tiene su propio cupo. Este lugar no pide seña: elegís el horario, confirmás y listo."}</p></div>
-      <div class="cupos" role="group" aria-label="Día">${dias}</div>${panel}`;
+      ${depSw}<div class="cupos" role="group" aria-label="Día">${dias}</div>${panel}`;
     // El aviso verde de abajo: aparece solo con un horario elegido y no tapa la lectura
     const ir = $("#ir-pagar");
     if (sel) {
@@ -855,10 +881,14 @@
     ].filter(Boolean);
     const gal = pg.galeria.slice(0, 6), fotoFin = gal[gal.length - 1] || pg.portada || "";
     const servs = (pg.servicios || []).filter((k) => AM[k]);
-    const esDep = secDe(v.rubro) === "deportes", nU = v.units.length;
+    // con canchas de varios deportes (11/12), todas las del negocio: "5 canchas" y "3 de pádel y 2 de fútbol"
+    const gr = grupoDe(v), unidades = gr.flatMap((x) => x.units);
+    const esDep = secDe(v.rubro) === "deportes", nU = unidades.length;
+    const porDep = gr.length > 1 ? gr.map((x) => `${x.units.length} de ${RUBROS[x.rubro].n.toLowerCase()}`) : [];
+    const deDeps = porDep.length ? `${porDep.slice(0, -1).join(", ")} y ${porDep[porDep.length - 1]}` : "";
     // el detalle de las canchas: si todas lo tienen, solo el detalle ("Techada"); si no, cuáles ("Cancha 3: techada")
     const grupos = {};
-    v.units.forEach((u) => { const [nom, det] = u.split(" · "); if (det && det.trim()) (grupos[det.trim().toLowerCase()] ||= []).push(nom); });
+    unidades.forEach((u) => { const [nom, det] = u.split(" · "); if (det && det.trim()) (grupos[det.trim().toLowerCase()] ||= []).push(nom); });
     const dets = Object.entries(grupos).map(([det, noms]) => (noms.length === nU ? cap(det) : `${noms.join(", ")}: ${det}`));
     // sus servicios por nombre (hasta cuatro y "3 más")
     const svsLoc = porServicio(v) ? v.svcs.filter((s) => s.id !== "turno") : [], ns = svsLoc.map((s) => s.n);
@@ -868,8 +898,8 @@
     // costado. Si una no tiene fotos propias, usa una de las fotos del lugar; las que sobran van abajo de todo, de a tres.
     const datos = [
       [v.rubro === "barberia" ? "tijera" : esDep ? "cancha" : "shop",
-        `${nU} ${nU === 1 ? R.un.toLowerCase() : R.uns}${esDep ? ` de ${R.n.toLowerCase()}` : ""}`,
-        dets.length ? dets.join(" · ") : esDep ? "" : v.units.map((u) => u.split(" · ")[0]).join(", ")],
+        `${nU} ${nU === 1 ? R.un.toLowerCase() : R.uns}${esDep && !deDeps ? ` de ${R.n.toLowerCase()}` : ""}`,
+        [deDeps, ...dets].filter(Boolean).join(" · ") || (esDep ? "" : unidades.map((u) => u.split(" · ")[0]).join(", "))],
       // los que trabajan por servicio: qué hacen (sin precios: la página es del negocio, los precios están en sus turnos)
       svsLoc.length ? ["check", `${svsLoc.length} ${svsLoc.length === 1 ? "servicio" : "servicios"}`, nomsLoc] : ["clock", turnosTxt(v), "Se reservan online"],
       ["cal", "Horarios", hoy.t === "Cerrado" ? "Hoy está cerrado" : `Hoy de ${hoy.t}`],
@@ -899,7 +929,7 @@
           </div></div>
           <div class="wrap loc__in">
             <span class="loc__logo${logo ? " has-img" : ""}" aria-hidden="true">${logo ? `<img src="${esc(logo)}" alt="" />` : esc(iniciales(v.name))}</span>
-            <p class="loc__rubro">${esc(R.n)}${ciudad ? ` · ${esc(ciudad)}` : ""}</p>
+            <p class="loc__rubro">${esc(gr.length > 1 ? `${gr.slice(0, -1).map((x) => RUBROS[x.rubro].n).join(", ")} y ${RUBROS[gr[gr.length - 1].rubro].n}` : R.n)}${ciudad ? ` · ${esc(ciudad)}` : ""}</p>
             <h1>${esc(v.name)}</h1>
           </div>
         </header>
@@ -1686,6 +1716,22 @@
         case "trn-cat": TS.cat = d.k; TS.ok = ""; pintarTorneo(); break;
         case "trn-club": go("local", { v: d.v }); break;
         case "back": e.preventDefault(); if (S.nav > 0) history.back(); else go("home", { restore: true }); break;
+        case "f-dep": {
+          // otro deporte del mismo negocio: la ficha se rearma en el lugar (mismo día abierto), sin volver arriba
+          const nv = venue(d.v); if (!nv || nv.id === S.f.v) break;
+          S.f = { v: nv.id, dia: S.f.dia, abierto: S.f.abierto, svc: svcDe(nv).id, t: null, unit: "any" };
+          try { history.replaceState({ page: "ficha", v: nv.id, dia: S.f.abierto ? S.f.dia : null }, "", rutaDe({ page: "ficha", v: nv.id })); } catch {}
+          if (nv.real) refrescarOcupados(nv);
+          // el fondo blanco se desliza al deporte elegido (como en Deportes | Servicios) y después cambia lo demás
+          const sw = $("#book .secs--n");
+          if (sw) { sw.style.setProperty("--i", String(grupoDe(nv).indexOf(nv))); $$("button", sw).forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === nv.id))); }
+          setTimeout(() => {
+            if (S.page !== "ficha" || S.f.v !== nv.id) return;
+            renderFicha(); revelar($("#page-ficha"));
+            const b = $(`#book [data-act="f-dep"][data-v="${nv.id}"]`); if (b) b.focus({ preventScroll: true });
+          }, reduce ? 0 : 240);
+          break;
+        }
         case "f-dia": {
           S.f.dia = +d.i; S.f.abierto = true; renderBook();
           const pn = $("#book-panel");

@@ -95,6 +95,21 @@
   // con su duración y su precio, cada profesional hace los que tiene tildados y cada turno dura lo que su servicio.
   // Las canchas siguen igual: todos los turnos duran lo mismo y el precio va por horario.
   const esServicio = (neg) => unidad(neg) === "Profesional";
+  // Canchas de varios deportes (pedido del dueño, 11/12: "que un negocio pueda tener canchas de fútbol y pádel a la vez"):
+  // en un negocio de pádel, fútbol o tenis, cada cancha elige su deporte (recursos[].deporte; sin él, el del negocio).
+  // En bookea.ar el negocio aparece en cada deporte que tiene y su ficha deja elegir cuál. Horario, precios y duración
+  // siguen siendo los del negocio.
+  const DEPORTES = [["padel", "Pádel"], ["futbol", "Fútbol"], ["tenis", "Tenis"]];
+  const deporteBase = (rubro) => { const x = String(rubro || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); return /padel/.test(x) ? "padel" : /futbol|\bf5\b/.test(x) ? "futbol" : /tenis/.test(x) ? "tenis" : ""; };
+  const deporteDe = (neg, r) => (DEPORTES.some(([k]) => k === (r && r.deporte)) ? r.deporte : deporteBase(neg.rubro));
+  const variosDeportes = (neg) => new Set((neg.recursos || []).map((r) => deporteDe(neg, r))).size > 1;
+  // lo que se ve debajo del nombre de la cancha en la agenda: su deporte (si el negocio tiene varios y el detalle no lo
+  // dice ya, como "Fútbol 5") y su detalle
+  const sinTilde = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const detalleRec = (neg, r) => {
+    const dn = variosDeportes(neg) ? (DEPORTES.find(([k]) => k === deporteDe(neg, r)) || [])[1] : "";
+    return [dn && !sinTilde(r.detalle).includes(sinTilde(dn)) ? dn : "", r.detalle].filter(Boolean).join(" · ");
+  };
   const SERVICIOS_DE = (rubro) => (/barber/i.test(rubro) ? [["Corte", 30, 12000], ["Corte y barba", 45, 16000], ["Barba", 20, 8000]]
     : /peluq/i.test(rubro) ? [["Corte", 45, 15000], ["Color", 90, 30000], ["Peinado", 30, 10000]]
     : /u[ñn]as/i.test(rubro) ? [["Esmaltado semipermanente", 60, 12000], ["Kapping", 90, 18000]]
@@ -1259,7 +1274,7 @@
     const del = RES.filter((r) => r.fecha === f && ocupa(r));
     const recs = recsVista();
     let h = `<div class="dia" style="--n:${recs.length}" role="grid" aria-label="Turnos del ${esc(largo(f))}">`;
-    h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small title="${esc(r.detalle)}">${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${detalleRec(NEG, r) ? `<small title="${esc(detalleRec(NEG, r))}">${esc(detalleRec(NEG, r))}</small>` : ""}</div>`).join("");
     for (const t of horas) {
       const fin = t + NEG.duracion, rangoT = `${aHora(t)} a ${aHora(fin)}`;
       const ahoraAca = f === hoy.fecha && hoy.min >= t && hoy.min < fin;
@@ -1300,7 +1315,7 @@
     const a = Math.floor(ini / 60) * 60, c = Math.ceil(fin / 60) * 60, fila = (t) => Math.round((Math.min(Math.max(t, a), c) - a) / 5) + 2;
     const enGrilla = (desde, hasta, col) => `grid-row:${fila(desde)} / ${Math.max(fila(desde) + 1, fila(hasta))};grid-column:${col}`;
     let h = `<div class="tl" style="--n:${recs.length};--filas:${(c - a) / 5}" role="group" aria-label="Turnos del ${esc(largo(f))}">`;
-    h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${r.detalle ? `<small title="${esc(r.detalle)}">${esc(r.detalle)}</small>` : ""}</div>`).join("");
+    h += `<span class="dia__esq">Hora</span>` + recs.map((r, i) => `<div class="dia__h" style="grid-column:${i + 2}"><span class="dia__rec">${esc(r.nombre)}</span>${detalleRec(NEG, r) ? `<small title="${esc(detalleRec(NEG, r))}">${esc(detalleRec(NEG, r))}</small>` : ""}</div>`).join("");
     for (let t = a; t < c; t += 30) h += t % 60
       ? `<span class="tl__linea tl__linea--media" style="grid-row:${fila(t)}" aria-hidden="true"></span>`
       : `<p class="tl__hora" style="grid-row:${fila(t)} / span 12">${aHora(t)}</p><span class="tl__linea" style="grid-row:${fila(t)}" aria-hidden="true"></span>`;
@@ -2234,7 +2249,12 @@
     const filaPro = (r) => `<div class="fila fila--pro" data-id="${esc(r.id)}" data-detalle="${esc(r.detalle || "")}" data-vistos="${esc((n.servicios || []).map((x) => x.id).join(","))}">
         <div class="fila--pro__top"><span class="pro-av" aria-hidden="true">${esc(iniciales(r.nombre))}</span><input aria-label="Nombre del profesional" value="${esc(r.nombre)}" placeholder="Nombre" autocomplete="off" /><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(r.nombre)}">${ico("x")}</button></div>
         <div class="pro-sv" role="group" aria-label="Servicios que hace ${esc(r.nombre)}">${(n.servicios || []).map((x) => chipSv(x, hace(r, x.id))).join("")}</div></div>`;
-    const filaRec = (r) => `<div class="fila fila--rec" data-id="${r.id}"><input aria-label="Nombre" value="${esc(r.nombre)}" placeholder="${U} 1" autocomplete="off" /><input aria-label="Detalle" value="${esc(r.detalle)}" placeholder="Detalle (opcional)" autocomplete="off" /><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(r.nombre)}">${ico("x")}</button></div>`;
+    // canchas de varios deportes (11/12): en un negocio de pádel, fútbol o tenis, cada cancha elige el suyo
+    const conDep = !serv && U === "Cancha" && !!deporteBase(n.rubro);
+    // con un solo deporte, las canchas se ven como siempre y "Canchas de otro deporte" muestra el deporte de cada una
+    const verDep = conDep && variosDeportes(n);
+    const opcDep = (r) => DEPORTES.map(([k, t]) => `<option value="${k}"${k === deporteDe(n, r) ? " selected" : ""}>${t}</option>`).join("");
+    const filaRec = (r) => `<div class="fila fila--rec${conDep ? " con-dep" : ""}" data-id="${r.id}"><input aria-label="Nombre" value="${esc(r.nombre)}" placeholder="${U} 1" autocomplete="off" />${conDep ? `<select class="fila__dep" aria-label="Deporte de ${esc(r.nombre || U)}">${opcDep(r)}</select>` : ""}<input aria-label="Detalle" value="${esc(r.detalle)}" placeholder="Detalle (opcional)" autocomplete="off" /><button type="button" class="quitar" data-quitar aria-label="Quitar ${esc(r.nombre)}">${ico("x")}</button></div>`;
     const filaFr = (f) => `<div class="fila fila--fr"><select aria-label="Desde">${opcHoras(f.desde)}</select><span class="fila__a" aria-hidden="true">a</span><select aria-label="Hasta">${opcHoras(f.hasta)}</select><div class="pre"><span aria-hidden="true">$</span><input type="number" inputmode="numeric" min="0" step="500" aria-label="Precio" value="${f.precio}" placeholder="Precio" autocomplete="off" /></div><button type="button" class="quitar" data-quitar aria-label="Quitar franja">${ico("x")}</button></div>`;
     const filaDia = (d) => { const h = n.horario[d], dis = h.cerrado ? " disabled" : ""; return `<div class="fila fila--hr${h.cerrado ? " is-cerrado" : ""}" data-dia="${d}"><label class="dia-chip"><input type="checkbox" data-abierto aria-label="${mayus(DIAS[d])}: abierto" ${h.cerrado ? "" : "checked"} /><span aria-hidden="true">${DIAS_C[d]}</span></label><select aria-label="${mayus(DIAS[d])}: abre"${dis}>${opcHoras(h.abre)}</select><span class="fila__a" aria-hidden="true">a</span><select aria-label="${mayus(DIAS[d])}: cierra"${dis}>${opcHoras(h.cierra)}</select><span class="fila__cerrado">Cerrado</span></div>`; };
     const tarjeta = (id, icono, t, d, cuerpo, cls = "") => `<section class="card ng-card${cls ? " " + cls : ""}" aria-labelledby="${id}"><header class="ng-card__h">${ico(icono)}<div><h2 id="${id}">${t}</h2><p>${d}</p></div></header>${cuerpo}</section>`;
@@ -2278,9 +2298,9 @@
             <p class="field__help">Para que alguien vea solo su agenda desde su celular, sumalo en <b>Equipo</b>.</p>`) : ""}
           ${serv ? "" : tarjeta("ng-2", "cancha", "Qué se reserva", `Cada ${esc(u)} es una columna en tu agenda.`, `
             <div class="field campo"><label for="g-dur">Cada turno dura</label><select id="g-dur">${durs.map((d) => `<option value="${d}"${d === n.duracion ? " selected" : ""}>${durTexto(d)}</option>`).join("")}</select></div>
-            <div class="filas" id="g-recs">${n.recursos.map(filaRec).join("")}</div>
+            <div class="filas${verDep ? " ver-dep" : ""}" id="g-recs">${n.recursos.map(filaRec).join("")}</div>
             <p class="field__err" id="g-recs-err" hidden></p>
-            <button type="button" class="btn btn--ghost btn--sm agregar" id="g-rec-mas">${ico("mas")}Agregar ${esc(u)}</button>`)}
+            ${conDep ? `<div class="acciones">` : ""}<button type="button" class="btn btn--ghost btn--sm agregar" id="g-rec-mas">${ico("mas")}Agregar ${esc(u)}</button>${conDep ? `<button type="button" class="btn btn--ghost btn--sm" id="g-rec-dep"${verDep ? " hidden" : ""}>Canchas de otro deporte</button></div>` : ""}`)}
           ${serv ? "" : tarjeta("ng-4", "plata", "Precios por horario", "El precio depende de la hora en que empieza el turno.", `
             <div class="filas" id="g-frs">${n.franjas.map(filaFr).join("")}</div>
             <p class="field__err" id="g-frs-err" hidden></p>
@@ -2358,6 +2378,8 @@
       if (serv) sincroChips();
       $("input", c.lastElementChild).select(); programar(0);
     });
+    const bDep = $("#g-rec-dep");
+    if (bDep) bDep.addEventListener("click", () => { $("#g-recs").classList.add("ver-dep"); bDep.hidden = true; $("#g-recs select.fila__dep").focus(); });
     // Servicios: los chips de cada profesional siguen a la lista de servicios (un servicio nuevo viene tildado para todos)
     const svsForm = () => $$("#g-svs .fila").map((fila) => { const [a, b, c] = $$("input, select", fila); return { id: fila.dataset.id, nombre: a.value.trim(), min: +b.value, precio: Math.max(0, Math.round(+c.value || 0)) }; });
     const sincroChips = () => {
@@ -2444,7 +2466,12 @@
           // todos tildados = hace todos (también los que se agreguen después); vacío lo frena la revisión de abajo
           return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: $(".fila--pro__top input", fila).value.trim() || `${U} ${i + 1}`, detalle: fila.dataset.detalle || "", servicios: marcados.length === svs.length ? [] : marcados, ninguno: !marcados.length };
         })
-        : $$("#g-recs .fila").map((fila, i) => { const [a, b] = $$("input", fila); return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: a.value.trim() || `${U} ${i + 1}`, detalle: b.value.trim() }; });
+        : $$("#g-recs .fila").map((fila, i) => {
+          const [a, b] = $$("input", fila), sd = $("select.fila__dep", fila), dep = sd ? sd.value : "";
+          // el deporte se guarda solo si no es el del negocio (así un negocio de un solo deporte queda igual que siempre)
+          return { id: fila.dataset.id || `r${Date.now().toString(36)}${i}`, nombre: a.value.trim() || `${U} ${i + 1}`, detalle: b.value.trim(),
+            ...(dep && dep !== deporteBase($("#g-rubro").value) ? { deporte: dep } : {}) };
+        });
       const frs = serv ? n.franjas : $$("#g-frs .fila").map((fila) => { const [a, b, c] = $$("select, input", fila); return { desde: a.value, hasta: b.value, precio: Math.max(0, Math.round(+c.value || 0)) }; });
       const hoy = ahora().fecha;
       const quitados = n.recursos.filter((r) => !recs.some((x) => x.id === r.id));

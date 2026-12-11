@@ -772,6 +772,16 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .ng .filas--hr { gap: 6px; }
   .pa .ng .fila select { padding-right: 26px; background-position: right 6px center; }
 }
+/* Canchas de varios deportes (11/12): con un solo deporte, la fila de siempre (el deporte no se ve); con "Canchas de
+   otro deporte" o con canchas de más de uno: nombre, deporte, detalle y quitar, y en una tarjeta angosta el detalle abajo */
+#g-recs:not(.ver-dep) .fila__dep { display: none; }
+.ng .ver-dep > .fila--rec.con-dep { grid-template-columns: minmax(0, 1fr) minmax(96px, 0.8fr) minmax(0, 1fr) 42px; }
+@media (hover: hover) and (pointer: fine) { .ng .ver-dep > .fila--rec.con-dep { grid-template-columns: minmax(0, 1fr) minmax(92px, 0.8fr) minmax(0, 1fr) 38px; } }
+@container (max-width: 419px) {
+  .ng .ver-dep > .fila--rec.con-dep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; padding-bottom: 8px; border-bottom: 1px solid var(--regla); } /* taste-skill-ignore: separa canchas */
+  .ver-dep > .fila--rec.con-dep > input:nth-of-type(2) { grid-column: 1 / 3; grid-row: 2; }
+  .ver-dep > .fila--rec.con-dep .quitar { grid-column: 3; grid-row: 1; }
+}
 /* Las tarjetas angostas (celular o columnas chicas) acomodan sus filas */
 @container (max-width: 319px) {
   .ng .fila--fr { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 42px; padding-bottom: 8px; border-bottom: 1px solid var(--regla); } /* taste-skill-ignore: separa franjas */
