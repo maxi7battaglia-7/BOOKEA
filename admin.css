@@ -1220,7 +1220,7 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
    (gráfico, tabla, rótulos) toma sola sus colores.
    ========================================================================== */
 .pa { --r-caja: 16px; --noche-2: #1d232d; --noche-tx2: #b4bac3; --noche-linea: rgba(255, 255, 255, 0.1); }
-:is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .card.ng-card--prev, .prox1, .card.tor-dest, .card.tor-sigue) {
+:is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .card.ng-card--prev, .prox1, .card.tor-dest, .card.tor-sigue, .card.alu-hoy) {
   background: var(--ink); border-color: var(--ink); color: #fff;
   --tx: #fff; --tx-2: var(--noche-tx2); --tx-3: #949ca6; --regla: var(--noche-linea); --control: rgba(255, 255, 255, 0.24);
   --v50: var(--noche-2); --v-tinta: var(--teal-200); --n-tinta: #ff9f82;
@@ -1658,4 +1658,119 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .tor-tabla th, .tor-tabla td { padding-inline: 4px; }
   .tor-tabla .num { width: 36px; }
   .tor-zona { padding: 10px; }
+}
+
+/* ==========================================================================
+   Alumnos (clases de pádel; pedido del dueño, 21/12): arriba, en noche, las clases de hoy para marcar quién vino; abajo,
+   cada alumno con cuántas clases le quedan (verde agua), si le quedan pocas (naranja claro) o si debe (naranja), y su
+   último pago. Al tocarlo, su ficha con todo lo que pagó y las clases que tomó.
+   ========================================================================== */
+.alu-hoy { margin-top: 20px; display: grid; gap: 20px 40px; padding: 22px 24px; }
+@media (min-width: 980px) { .alu-hoy { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); align-items: start; } }
+.alu-hoy__top, .alu-hoy__k { font-size: 13px; font-weight: 600; color: var(--tx-2); }
+.alu-hoy__k { margin-bottom: 8px; }
+.card .alu-hoy__n { font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.03em; line-height: 1.05; margin-top: 10px; }
+.alu-hoy__sub { margin-top: 10px; color: var(--tx-2); font-size: 15px; max-width: 46ch; }
+.alu-hoy__cifras { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 18px; font-size: 13px; color: var(--tx-2); }
+.alu-hoy__cifras b { display: block; font-family: var(--f-display); font-stretch: var(--display-ancho); font-weight: 600; font-size: 26px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.alu-hoy__l { display: grid; border-top: 1px solid var(--regla); }
+.alu-hoy__c { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 8px 4px; border-bottom: 1px solid var(--regla); }
+.alu-hoy__h { font-size: 15px; font-weight: 600; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.alu-hoy__q { min-width: 0; display: grid; gap: 1px; padding: 6px; margin: -6px; border: 0; border-radius: 6px; background: none; color: var(--tx); text-align: left; font: inherit; }
+.alu-hoy__q b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alu-hoy__q small { font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .alu-hoy__q:hover { background: var(--noche-2); } }
+.alu-marca { display: inline-flex; gap: 6px; }
+.alu-marca button { min-height: 38px; padding: 0 12px; border: 1px solid var(--control); border-radius: 999px; background: none; color: var(--tx-2); font: inherit; font-size: 13px; font-weight: 700; transition: background-color var(--t-ui) ease, color var(--t-ui) ease, border-color var(--t-ui) ease; }
+.alu-marca button:disabled { opacity: 0.5; }
+.alu-marca [data-marca="vino"][aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--ink); }
+.alu-marca [data-marca="aviso"][aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+.alu-marca [data-marca="falto"][aria-pressed="true"] { background: var(--orange-strong); border-color: var(--orange-strong); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .alu-marca button[aria-pressed="false"]:hover { border-color: #fff; color: #fff; } }
+.alu-hoy__q:focus-visible, .alu-marca button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+.alu-card { margin-top: 20px; }
+.alu-card .herr { margin-bottom: 4px; }
+.seg__n { margin-left: 2px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.alu-lista { display: grid; }
+.alu { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--regla); }
+.alu:first-child { border-top: 0; }
+.alu__b { flex: 1; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 2px 14px; padding: 12px 8px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--tx); text-align: left; font: inherit; }
+.alu__b .pro-av { width: 36px; height: 36px; font-size: 13px; }
+.alu.is-baja .pro-av { background: var(--raised-2); color: var(--tx-2); }
+.alu__n { min-width: 0; display: grid; gap: 2px; }
+.alu__n b { font-size: 16px; }
+.alu.is-baja .alu__n b { color: var(--tx-2); }
+.alu__n small, .alu__pago small { font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alu__pago { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.alu__pago b { font-size: 15px; }
+.alu-saldo { justify-self: end; padding: 4px 11px; border-radius: 999px; background: var(--v100); color: var(--v-tinta); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.alu-saldo.is-poca { background: var(--n50); color: var(--n-tinta); }
+.alu-saldo.is-debe { background: var(--orange-strong); color: #fff; }
+.alu-saldo.is-baja { background: var(--raised); color: var(--tx-2); }
+.alu__cobrar { flex: none; }
+@media (hover: hover) and (pointer: fine) { .alu__b:hover { background: var(--v50); } }
+.alu__b:focus-visible { outline: 3px solid var(--v); outline-offset: 2px; }
+
+/* la ficha */
+.alu-f__saldo { font-size: 18px; font-weight: 600; color: var(--tx); }
+.alu-f__saldo b { font-family: var(--f-display); font-stretch: var(--display-ancho); font-size: 40px; line-height: 1; letter-spacing: -0.02em; color: var(--v-tinta); font-variant-numeric: tabular-nums; }
+.alu-f__saldo:is(.is-poca, .is-debe) b { color: var(--n-tinta); }
+.alu-f__baja { margin-top: 6px; font-size: 14px; color: var(--tx-2); }
+.alu-f__datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 16px; padding: 14px 16px; border-radius: var(--r-ctl); background: var(--fondo); }
+.alu-f__datos div { display: grid; gap: 2px; min-width: 0; }
+.alu-f__datos dt { font-size: 13px; color: var(--tx-2); }
+.alu-f__datos dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.alu-f__datos small { font-size: 13px; font-weight: 500; color: var(--tx-2); }
+.alu-f__nota { margin-top: 12px; font-size: 15px; color: var(--tx-2); }
+.alu-f__acc { margin-top: 16px; }
+.alu-f__h { font-size: 16px; margin: 24px 0 6px; }
+.alu-h { display: grid; border-top: 1px solid var(--regla); }
+.alu-h__i { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--regla); }
+.alu-h__f { font-size: 13px; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.alu-h__t { min-width: 0; display: grid; gap: 1px; }
+.alu-h__t b { font-size: 15px; }
+.alu-h__t small { font-size: 13px; color: var(--tx-2); }
+.alu-h__i.is-pago b { color: var(--v-tinta); }
+.alu-h__i .quitar { width: 36px; height: 36px; background: none; }
+.alu-h__i .quitar .ico { width: 16px; height: 16px; }
+.alu-h__conf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.alu-e { font-weight: 700; }
+.alu-e.is-vino { color: var(--tx); }
+.alu-e.is-aviso { color: var(--tx-2); }
+.alu-e.is-falto { color: var(--n-tinta); }
+.alu-f__pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.alu-f__borrar { color: var(--n-tinta); }
+.alu-f__conf { flex-basis: 100%; font-size: 14px; font-weight: 600; }
+
+/* los formularios */
+.alu-hs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.alu-hs legend { padding: 0; font-size: 14px; font-weight: 600; }
+.alu-hs__ayuda, .alu-p__ayuda { font-size: 13px; color: var(--tx-2); margin-top: 4px; }
+.alu-hr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--regla); }
+.alu-hr__d { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.alu-hr .dia-chip { min-height: 38px; padding: 0 9px; gap: 6px; }
+.pa .alu-hr .dia-chip input { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; border: 0; box-shadow: none; accent-color: var(--v-tinta); }
+.alu-hr select { width: 100%; max-width: 200px; }
+.alu-hr .quitar { width: 38px; height: 38px; }
+.alu-hs__mas { margin-top: 8px; }
+.alu-p__saldo { font-size: 15px; font-weight: 600; color: var(--v-tinta); }
+.alu-p__saldo:is(.is-poca, .is-debe) { color: var(--n-tinta); }
+.alu-cant { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pa .alu-cant input { width: 96px; }
+.alu-cant__at { display: inline-flex; gap: 6px; }
+.alu-cant__at .btn { min-width: 48px; padding-inline: 12px; }
+
+@media (max-width: 720px) {
+  .alu-hoy { padding: 18px; }
+  .alu-hoy__c { grid-template-columns: 46px minmax(0, 1fr); }
+  .alu-marca { grid-column: 2; }
+  .alu__b { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 4px; }
+  .alu__pago { grid-column: 2; grid-row: 2; display: block; text-align: left; font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .alu__pago b { font-size: 13px; font-weight: 600; color: var(--tx); }
+  .alu__pago b + small::before { content: " · "; }
+  .alu-saldo { grid-column: 3; grid-row: 1 / 3; }
+  .alu__cobrar { display: none; }
+  .alu-f__datos { grid-template-columns: minmax(0, 1fr); }
+  .alu-h__i { grid-template-columns: 62px minmax(0, 1fr) auto; }
 }

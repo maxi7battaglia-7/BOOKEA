@@ -1962,4 +1962,150 @@ do $$ begin
 end $$;
 reset role;
 
+-- =============== Clases de pádel: los alumnos de cada profe (21/12) ===============
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000a1', 'mati@prueba.com', '{"nombre":"Mati","negocio":"Clases con Mati","rubro":"Clases de pádel"}'),
+  ('00000000-0000-0000-0000-0000000000a2', 'lu@prueba.com',   '{"nombre":"Lu"}'),
+  ('00000000-0000-0000-0000-0000000000a3', 'santi@prueba.com', '{"nombre":"Santi"}');
+select set_config('prueba.neg_profe', (select n.id::text from public.negocios n join public.miembros m on m.negocio_id = n.id
+  where m.user_id = '00000000-0000-0000-0000-0000000000a1'), false) \g /dev/null
+update public.negocios set estado = 'aprobado' where id = current_setting('prueba.neg_profe')::uuid;
+-- Lu es profe con su propia agenda (r2) y puede ver alumnos; Santi solo ve la agenda
+insert into public.miembros (negocio_id, user_id, rol, permisos, recurso) values
+  (current_setting('prueba.neg_profe')::uuid, '00000000-0000-0000-0000-0000000000a2', 'encargado', array['agenda', 'clientes'], 'r2'),
+  (current_setting('prueba.neg_profe')::uuid, '00000000-0000-0000-0000-0000000000a3', 'encargado', array['agenda'], '');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false) \g /dev/null
+set role authenticated;
+do $$
+declare a uuid; b uuid; n int; neg uuid;
+begin
+  insert into public.alumnos (negocio_id, nombre, celular, nivel, horario)
+    values (current_setting('prueba.neg_profe')::uuid, 'Juli Pérez', '261 555 0201', '6ta', '[{"dia":2,"hora":"19:00"}]')
+    returning id into a;
+  insert into public.alumnos (negocio_id, recurso, nombre) values (current_setting('prueba.neg_profe')::uuid, 'r2', 'Caro Díaz')
+    returning id into b;
+  perform set_config('prueba.alumno_a', a::text, false);
+  perform set_config('prueba.alumno_b', b::text, false);
+  -- el negocio del pago lo pone la base, aunque el panel mande otro
+  insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, clases, monto, medio)
+    values (a, current_setting('prueba.neg_a')::uuid, 'pago', '2026-12-01', 8, 96000, 'transferencia');
+  insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, hora, estado)
+    values (a, current_setting('prueba.neg_profe')::uuid, 'clase', '2026-12-02', '19:00', 'vino');
+  insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, hora, estado)
+    values (a, current_setting('prueba.neg_profe')::uuid, 'clase', '2026-12-09', '19:00', 'aviso');
+  select count(*) into n from public.alumno_movs where negocio_id = current_setting('prueba.neg_profe')::uuid;
+  assert n = 3, 'los movimientos quedan en el negocio del alumno: ' || n;
+  -- un pago con estado o una clase con plata no entran
+  begin
+    insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, clases, estado)
+      values (a, current_setting('prueba.neg_profe')::uuid, 'pago', '2026-12-01', 4, 'vino');
+    raise exception 'FALLA: entró un pago con estado';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, monto, estado)
+      values (a, current_setting('prueba.neg_profe')::uuid, 'clase', '2026-12-01', 12000, 'vino');
+    raise exception 'FALLA: entró una clase con plata';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha)
+      values (a, current_setting('prueba.neg_profe')::uuid, 'pago', '2026-12-01');
+    raise exception 'FALLA: entró un pago vacío';
+  exception when check_violation then null;
+  end;
+  select count(*) into n from public.alumnos;
+  assert n = 2, 'el profe ve a todos sus alumnos: ' || n;
+  update public.alumnos set nota = 'Le cuesta el revés' where id = a;
+  raise notice 'OK  alumnos: el profe suma alumnos, pagos y clases (en su negocio, y sin pagos ni clases mal armados)';
+end $$;
+reset role;
+
+-- Lu (profe con su agenda) ve y carga solo a sus alumnos
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  assert n = 1, 'Lu ve solo a su alumna: ' || n;
+  select count(*) into n from public.alumno_movs;
+  assert n = 0, 'Lu no ve los pagos de los alumnos de otro profe: ' || n;
+  insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, clases, monto, medio)
+    values (current_setting('prueba.alumno_b')::uuid, current_setting('prueba.neg_profe')::uuid, 'pago', '2026-12-03', 4, 50000, 'efectivo');
+  begin
+    insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, estado)
+      values (current_setting('prueba.alumno_a')::uuid, current_setting('prueba.neg_profe')::uuid, 'clase', '2026-12-03', 'falto');
+    raise exception 'FALLA: Lu cargó una clase a un alumno de otro profe';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.alumnos (negocio_id, recurso, nombre) values (current_setting('prueba.neg_profe')::uuid, '', 'Otro');
+    raise exception 'FALLA: Lu sumó un alumno que no es suyo';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.alumnos set recurso = '' where id = current_setting('prueba.alumno_b')::uuid;
+    raise exception 'FALLA: Lu pasó su alumna a otro profe';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK  alumnos: un profe con su propia agenda ve y carga solo a sus alumnos';
+end $$;
+reset role;
+
+-- Santi (sin el permiso "clientes"), otro negocio y alguien sin cuenta: nada
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  assert n = 0, 'Santi no tiene el permiso de clientes y ve alumnos: ' || n;
+  begin
+    insert into public.alumnos (negocio_id, nombre) values (current_setting('prueba.neg_profe')::uuid, 'Colado');
+    raise exception 'FALLA: Santi sumó un alumno';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK  alumnos: sin el permiso "clientes" no se ven ni se cargan';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false) \g /dev/null
+set role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  assert n = 0, 'otro negocio ve los alumnos del profe: ' || n;
+  select count(*) into n from public.alumno_movs;
+  assert n = 0, 'otro negocio ve los pagos del profe: ' || n;
+  update public.alumnos set nombre = 'Hackeado';
+  delete from public.alumno_movs;
+  begin
+    insert into public.alumno_movs (alumno_id, negocio_id, tipo, fecha, clases)
+      values (current_setting('prueba.alumno_a')::uuid, current_setting('prueba.neg_a')::uuid, 'pago', '2026-12-01', 100);
+    raise exception 'FALLA: otro negocio le cargó clases a un alumno del profe';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.alumnos;
+    raise exception 'FALLA: alguien sin cuenta leyó alumnos';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$
+declare n int; nm text;
+begin
+  select count(*) into n from public.alumno_movs;
+  assert n = 4, 'otro negocio borró pagos o clases: ' || n;
+  select nombre into nm from public.alumnos where id = current_setting('prueba.alumno_a')::uuid;
+  assert nm = 'Juli Pérez', 'otro negocio cambió el nombre: ' || nm;
+  raise notice 'OK  alumnos: otro negocio y alguien sin cuenta no ven ni tocan los alumnos de un profe';
+end $$;
+
 \echo 'Todas las pruebas del esquema pasaron.'

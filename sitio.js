@@ -89,7 +89,16 @@
     futbol: { n: "Fútbol", img: "futbol", un: "Cancha", uns: "canchas" },
     tenis: { n: "Tenis", img: "tenis", un: "Cancha", uns: "canchas" },
     barberia: { n: "Barbería", img: "barberia", un: "Barbero", uns: "barberos" },
+    // Clases de pádel (pedido del dueño, 21/12: "que aparezca en pádel y se puedan elegir clases… primero los turnos de
+    // canchas y que tengas que apretar para seleccionar clases"): no tiene foto propia en el buscador; está dentro de Pádel
+    // ("de"), con "Canchas | Clases" para pasar de uno a otro. Se reserva como en una barbería: la clase, el día, la hora y el profe.
+    clases: { n: "Clases de pádel", corto: "Clases", img: "padel", un: "Profe", uns: "profes", sec: "deportes", de: "padel",
+      vacio: "Todavía no hay profes de pádel en Bookea", vacioP: "Se van sumando de a uno. Si das clases de pádel, sumate y aparecé acá." },
   };
+  // El rubro cuya foto queda elegida en el buscador (las clases de pádel, en Pádel)
+  const fotoDe = (k) => (RUBROS[k] && RUBROS[k].de) || k;
+  // Pádel y sus clases: "Canchas | Clases"
+  const conClases = (k) => k === "padel" || k === "clases";
   // ---------- Secciones: Deportes y Servicios (pedido del dueño, 19/11) ----------
   // Dos pestañas arriba del buscador que cambian toda la página: rubros, fotos, "Libres ahora", lugares y resultados.
   const SECCIONES = {
@@ -107,6 +116,11 @@
     { id: "corte-barba", n: "Corte y barba", min: 45, p: P(b, b, b) },
     { id: "barba", n: "Barba", min: 20, p: P(c, c, c) },
   ];
+  const CLAS = (a, b, c) => [
+    { id: "individual", n: "Clase individual", min: 60, p: P(a, a, a) },
+    { id: "de-a-2", n: "Clase de a 2", min: 60, p: P(b, b, b) },
+    { id: "grupal", n: "Clase grupal (hasta 4)", min: 90, p: P(c, c, c) },
+  ];
   const REG = { "Valle de Uco": ["tunuyan", "tupungato", "san-carlos"] };
   const AM = { vest: "Vestuarios", est: "Estacionamiento", palas: "Alquiler de paletas", buf: "Buffet", led: "Iluminación LED", cesped: "Césped sintético", luz: "Iluminación nocturna", parr: "Parrilla", polvo: "Polvo de ladrillo", raq: "Alquiler de raquetas", wifi: "Wi-Fi", mate: "Café y mate", qr: "Pago con QR", aire: "Aire acondicionado", cuen: "Mercado Pago", tv: "TV y música", duchas: "Duchas", clases: "Clases", torneos: "Torneos", cumple: "Cumpleaños", pileta: "Pileta", quincho: "Quincho" };
   const VENUES = [
@@ -122,6 +136,8 @@
     { id: "donruiz", rubro: "barberia", name: "Barbería Don Ruiz", zona: "tunuyan", fotos: ["barberia", "barbero", "peine"], dur: 45, bloques: [["10:00", "13:00"], ["17:00", "21:00"]], units: ["Ruiz", "Nahuel", "Fede"], svcs: BARB(14000, 18000, 10000), ocup: 38, cancel: 6, desc: "Barbería clásica con tres sillones. De 13 a 17 cerramos por la siesta.", ame: ["wifi", "mate", "qr", "aire"] },
     { id: "navaja", rubro: "barberia", name: "Corte & Navaja", zona: "san-carlos", fotos: ["barbero", "peine", "barberia"], dur: 45, bloques: [["10:00", "13:00"], ["17:00", "21:00"]], units: ["Lucho", "Gabi"], svcs: BARB(12000, 16000, 9000), ocup: 36, cancel: 6, desc: "Dos barberos, turnos de 45 minutos y afeitado con navaja.", ame: ["mate", "qr", "tv", "aire"] },
     { id: "gaucho", rubro: "barberia", name: "Barbería El Gaucho", zona: "tupungato", fotos: ["peine", "barberia", "barbero"], dur: 45, bloques: [["10:00", "13:00"], ["17:00", "21:00"]], units: ["Tomás", "Beto"], svcs: BARB(11000, 15000, 8000), ocup: 30, cancel: 6, desc: "Barbería de barrio en el Valle de Uco. Reservá y no esperes.", ame: ["wifi", "mate", "qr"] },
+    { id: "clasesmati", rubro: "clases", name: "Clases con Mati", zona: "tunuyan", fotos: ["reves", "paletas", "espera"], dur: 60, bloques: [["08:00", "12:00"], ["16:00", "22:00"]], units: ["Mati", "Lu"], svcs: CLAS(22000, 30000, 40000), ocup: 46, cancel: 12, desc: "Clases de pádel para todos los niveles, en las canchas de Aconcagua Pádel Club. Individuales, de a 2 o en grupos de hasta 4. Si no tenés paleta, te presto una.", ame: ["palas", "vest", "est"] },
+    { id: "academiauco", rubro: "clases", name: "Academia Pádel Uco", zona: "tupungato", fotos: ["salto", "saque", "padel2"], dur: 60, bloques: [["09:00", "12:00"], ["17:00", "22:00"]], units: ["Caro", "Santi", "Joaco"], svcs: CLAS(20000, 28000, 36000), ocup: 40, cancel: 6, desc: "Escuela de pádel con tres profes, para chicos y grandes. Clases sueltas, de a 2 o en grupo, con la cancha incluida.", ame: ["palas", "buf", "led"] },
   ];
   VENUES.forEach((v) => { v.svcs = v.svcs || [{ id: "turno", n: `Turno de ${v.dur} min`, min: v.dur, p: v.p }]; });
   // SOLO_LINK: negocios de verdad que se abren con su link (bookea.ar/su-link) pero todavía no van en la lista
@@ -135,14 +151,14 @@
   // se abre aunque no esté en la lista. Sus horarios, precios, seña y cancelación son los de su panel, y los horarios ocupados
   // son los de su agenda (la base los manda sin decir de quién son).
   const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  const RUBRO_BASE = (t) => { const x = sinTildes(t); return /padel/.test(x) ? "padel" : /futbol|\bf5\b/.test(x) ? "futbol" : /tenis/.test(x) ? "tenis" : /barber/.test(x) ? "barberia" : ""; };
+  const RUBRO_BASE = (t) => { const x = sinTildes(t); return /clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela/.test(x) ? (/padel/.test(x) ? "clases" : "") : /padel/.test(x) ? "padel" : /futbol|\bf5\b/.test(x) ? "futbol" : /tenis/.test(x) ? "tenis" : /barber/.test(x) ? "barberia" : ""; };
   // Un rubro que no está en el buscador (por ejemplo, peluquería) se muestra con su nombre, sin sumarse al buscador
   const rubroDe = (t) => {
     const k = RUBRO_BASE(t); if (k) return k;
     const x = sinTildes(t) || "turnos", key = "x-" + x.replace(/[^a-z0-9]+/g, "-").slice(0, 24), dep = /cancha|voley|basquet|hockey|squash|golf|deport/.test(x);
     // los que atienden personas (peluquería, estética, uñas, consultorios…) tienen profesionales, no lugares: la misma
     // regla que el panel (unidad() en admin.js)
-    const pro = !dep && /barber|peluq|estetic|unas|belleza|spa\b|masaj|consultorio|medic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|podolog|veterin/.test(x);
+    const pro = !dep && /clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela|barber|peluq|estetic|unas|belleza|spa\b|masaj|consultorio|medic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|podolog|veterin/.test(x);
     if (!RUBROS[key]) RUBROS[key] = { n: cap(String(t || "Turnos").trim()), img: dep ? "canchas" : "peine", un: dep ? "Cancha" : pro ? "Profesional" : "Lugar", uns: dep ? "canchas" : pro ? "profesionales" : "lugares", sec: dep ? "deportes" : "servicios" };
     return key;
   };
@@ -364,7 +380,7 @@
   // En los de verdad, libres son las canchas sin turno en su agenda; en los de ejemplo, un cupo inventado fijo por horario
   // Se reserva por servicio (cada turno dura lo que su servicio y se elige con quién): los de verdad con su lista de
   // servicios y las barberías de ejemplo
-  const porServicio = (v) => !!v.servicio || v.rubro === "barberia";
+  const porServicio = (v) => !!v.servicio || v.rubro === "barberia" || v.rubro === "clases";
   // Lo que dura un turno, para leer (30 min, 1 h, 1 h 30), y "Turnos de 30 min"; en los que trabajan por servicio, cada
   // uno dura lo suyo: "Turnos de 30 min a 3 h"
   const durTxt = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`);
@@ -525,15 +541,16 @@
     fr.dataset.n = rs.length;
     // la fila de fotos mide siempre lo mismo: con menos de cuatro rubros, un molde invisible (una foto común) fija el
     // alto y las fotos se reparten el ancho en partes iguales (con tres, las tres del mismo tamaño: pedido del dueño, 26/11)
-    fr.innerHTML = rs.map((k) => `<button type="button" class="rubro" data-act="tile" data-k="${k}" aria-pressed="${k === S.rubro}">${img(RUBROS[k].img, "")}<span class="rubro__n">${RUBROS[k].n}</span></button>`).join("")
+    fr.innerHTML = rs.map((k) => `<button type="button" class="rubro" data-act="tile" data-k="${k}" aria-pressed="${k === fotoDe(S.rubro)}">${img(RUBROS[k].img, "")}<span class="rubro__n">${RUBROS[k].n}</span></button>`).join("")
       + (rs.length <= 3 ? `<span class="rubro rubro--molde" aria-hidden="true"></span>` : "");
     if (cambia) { fr.classList.remove("rubros--entra"); void fr.offsetWidth; fr.classList.add("rubros--entra"); }
     pintarSecs();
     $("#f-zona").innerHTML = zonaOpts(S.rubro); $("#f-zona").value = S.zona;
     $("#f-dia-t").textContent = dayFull(S.dia); abrirCal(false);
     $("#f-franja").innerHTML = franjaOpts(S.rubro); $("#f-franja").value = S.franja;
-    const tamL = $("#f-tam-l"), conTam = S.rubro === "futbol";
-    if (tamL) { tamL.hidden = !conTam; tamL.parentElement.classList.toggle("con-tam", conTam); $("#f-tam").value = S.tam; }
+    const tamL = $("#f-tam-l"), conTam = S.rubro === "futbol", queL = $("#f-que-l"), conQue = conClases(S.rubro);
+    if (tamL) { tamL.hidden = !conTam; tamL.parentElement.classList.toggle("con-tam", conTam || conQue); $("#f-tam").value = S.tam; }
+    if (queL) { queL.hidden = !conQue; $("#f-que").value = S.rubro === "clases" ? "clases" : "padel"; }
     pintarCollage();
   }
   // Las tres fotos de al lado del buscador son de la sección elegida
@@ -665,18 +682,26 @@
   function listaResultados() {
     const R = RUBROS[S.rubro], vs0 = VENUES.filter((v) => v.rubro === S.rubro);
     pintarSecs();
-    $("#r-rubros").innerHTML = SECCIONES[S.sec].rubros.map((k) => `<button type="button" class="pill" data-act="tile" data-k="${k}" aria-pressed="${k === S.rubro}">${RUBROS[k].n}</button>`).join("")
+    $("#r-rubros").innerHTML = SECCIONES[S.sec].rubros.map((k) => `<button type="button" class="pill" data-act="tile" data-k="${k}" aria-pressed="${k === fotoDe(S.rubro)}">${RUBROS[k].n}</button>`).join("")
       + (extraHTML() ? `<span class="sep" aria-hidden="true"></span>${extraHTML().replace(/chipx/g, "pill")}` : "");
+    // Pádel: "Canchas | Clases" al lado del título, a la vista también en el celular (el fondo blanco se desliza al elegido)
+    const rq = $("#r-que"), iq = S.rubro === "clases" ? 1 : 0;
+    rq.hidden = !conClases(S.rubro);
+    if (!rq.hidden) {
+      if (!rq.firstElementChild) rq.innerHTML = `<div class="secs secs--n" role="group" aria-label="Qué querés reservar" style="--n:2">${[["padel", "Canchas"], ["clases", "Clases"]].map(([k, t]) => `<button type="button" data-act="tile" data-k="${k}">${t}</button>`).join("")}</div>`;
+      const sw = rq.firstElementChild; sw.style.setProperty("--i", iq);
+      $$("button", sw).forEach((b, i) => b.setAttribute("aria-pressed", String(i === iq)));
+    }
     $("#r-dias").innerHTML = Array.from({ length: 7 }, (_, i) => { const d = dayInfo(i); return `<button type="button" class="day${i === S.dia ? " is-on" : ""}" data-act="dia-h" data-i="${i}" aria-pressed="${i === S.dia}"><span>${dayShort(i)}</span><b>${d.d}</b></button>`; }).join("");
     $("#r-franjas").innerHTML = franjasHTML(S.rubro).replace(/chipx/g, "pill");
     const zs = $("#r-zona"); zs.innerHTML = zonaOpts(S.rubro); zs.value = S.zona;
 
     const lista = vs0.filter(matchV).map((v) => ({ v, sl: libresF(v, S.dia) })).sort((a, b) => b.sl.length - a.sl.length);
     const con = lista.filter((x) => x.sl.length).length;
-    $("#r-t").textContent = `Turnos de ${R.n.toLowerCase()}${S.zona ? " en " + ZONAS[S.zona] : ""}`;
+    $("#r-t").textContent = `${S.rubro === "clases" ? R.n : `Turnos de ${R.n.toLowerCase()}`}${S.zona ? " en " + ZONAS[S.zona] : ""}`;
     $("#r-s").textContent = `${dayFull(S.dia)}${S.franja ? " · " + FRANJAS[S.franja].toLowerCase() : ""} · ${con} ${con === 1 ? "lugar con turnos libres" : "lugares con turnos libres"}`;
     const box = $("#r-list");
-    if (!vs0.length) { box.innerHTML = `<div class="empty"><h3>Todavía no hay lugares de ${esc(R.n.toLowerCase())} en Bookea</h3><p>Se van sumando de a uno. Si tenés uno, sumalo y aparecé acá.</p><a class="btn btn--primary" href="#sumate">Sumá tu negocio</a></div>`; return; }
+    if (!vs0.length) { box.innerHTML = `<div class="empty"><h3>${esc(R.vacio || `Todavía no hay lugares de ${R.n.toLowerCase()} en Bookea`)}</h3><p>${esc(R.vacioP || "Se van sumando de a uno. Si tenés uno, sumalo y aparecé acá.")}</p><a class="btn btn--primary" href="#sumate">Sumá tu negocio</a></div>`; return; }
     if (!lista.length) { box.innerHTML = `<div class="empty"><h3>No hay lugares con esos filtros</h3><p>Probá con otra zona o quitá los filtros.</p><button type="button" class="btn btn--ink" data-act="reset-f">Quitar filtros</button></div>`; return; }
     if (!con) {
       let sig = -1;
@@ -741,7 +766,7 @@
         <div class="ficha__head">
           <div${v.real ? ` class="ficha__quien"><span class="ficha__av" aria-hidden="true">${IMG[v.id] ? `<img src="${IMG[v.id]}" alt="" />` : esc(iniciales(v.name))}</span><div` : ""}><p class="eyebrow">${SECCIONES[secDe(v.rubro)].n} · ${R.n}</p><h1>${esc(v.name)}</h1>
           <div class="facts"><span><svg class="icon"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</span><span><svg class="icon"><use href="#i-clock"/></svg>${turnosTxt(v)}</span><span><svg class="icon"><use href="#i-shield"/></svg>${pideSena(v) ? `Seña ${pctDe(v)} %` : "Sin seña"}</span></div></div>${v.real ? "</div>" : ""}
-          <p class="ficha__desde"><small>desde</small><b>${money(minPrecio(v))}</b><span>por turno</span></p>
+          <p class="ficha__desde"><small>desde</small><b>${money(minPrecio(v))}</b><span>${v.rubro === "clases" ? "por clase" : "por turno"}</span></p>
         </div>
         ${v.real ? "" /* su foto es la de perfil (chica): va al lado del nombre, y los horarios suben */ : `<div class="gal${fotos.length < 2 ? " is-solo" : fotos.length === 2 ? " is-duo" : ""}">${fotos.map((k) => `<figure>${img(k, "")}</figure>`).join("")}</div>`}
         <section class="reserva" id="book" aria-labelledby="book-t"></section>
@@ -883,7 +908,7 @@
     const servs = (pg.servicios || []).filter((k) => AM[k]);
     // con canchas de varios deportes (11/12), todas las del negocio: "5 canchas" y "3 de pádel y 2 de fútbol"
     const gr = grupoDe(v), unidades = gr.flatMap((x) => x.units);
-    const esDep = secDe(v.rubro) === "deportes", nU = unidades.length;
+    const esDep = secDe(v.rubro) === "deportes" && !porServicio(v), nU = unidades.length;
     const porDep = gr.length > 1 ? gr.map((x) => `${x.units.length} de ${RUBROS[x.rubro].n.toLowerCase()}`) : [];
     const deDeps = porDep.length ? `${porDep.slice(0, -1).join(", ")} y ${porDep[porDep.length - 1]}` : "";
     // el detalle de las canchas: si todas lo tienen, solo el detalle ("Techada"); si no, cuáles ("Cancha 3: techada")
@@ -1812,6 +1837,7 @@
     if (e.target.id === "f-zona") S.zona = e.target.value;
     if (e.target.id === "f-franja") S.franja = e.target.value; if (e.target.id === "f-svc") { S.f.svc = e.target.value; renderBook(); }
     if (e.target.id === "f-tam") S.tam = e.target.value;
+    if (e.target.id === "f-que") elegirRubro(e.target.value);
     if (e.target.id === "b-tam") { S.tam = e.target.value; renderBook(); } });
   // El aviso de un campo se va apenas se corrige
   document.addEventListener("input", (e) => {

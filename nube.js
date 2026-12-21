@@ -57,6 +57,11 @@
   // Torneos (4/12): la fila de la base, como la usa el panel (las parejas, con "torneo" y "cat")
   const torDeFila = (f) => ({ id: f.id, link: f.link, nombre: f.nombre, descripcion: f.descripcion || "", desde: f.desde || "", hasta: f.hasta || "",
     publicado: !!f.publicado, inscripcion: !!f.inscripcion, categorias: Array.isArray(f.categorias) ? f.categorias : [] });
+  // Alumnos (clases, 21/12): cada alumno y sus pagos y clases (alumno_movs)
+  const aluDeFila = (f) => ({ id: f.id, recurso: f.recurso || "", nombre: f.nombre, celular: f.celular || "", nivel: f.nivel || "",
+    horario: Array.isArray(f.horario) ? f.horario : [], nota: f.nota || "", activo: f.activo !== false, creado: f.creado });
+  const movDeFila = (f) => ({ id: f.id, alumno: f.alumno_id, tipo: f.tipo, fecha: f.fecha, hora: f.hora || "", clases: f.clases || 0, monto: f.monto || 0,
+    medio: f.medio || "", estado: f.estado || "", nota: f.nota || "", creado: f.creado });
   const parDeFila = (f) => ({ id: f.id, torneo: f.torneo_id, cat: f.categoria, j1: f.j1, j2: f.j2, celular: f.celular || "", origen: f.origen || "panel", creado: f.creado });
 
   // ---------- Errores, en palabras del panel ----------
@@ -495,6 +500,45 @@
           if (error) return error.code === "23505" ? { ok: false, error: "link-ocupado" } : fallo(error);
           return { ok: true, torneo: torDeFila(data) };
         } catch (e) { return fallo(e); }
+      },
+      // ---------- Alumnos (21/12): la base deja ver y cargar solo a los alumnos de esta cuenta (ve_alumnos) ----------
+      async alumnos() {
+        if (!sb || !negId) return { ok: false, error: "sesion" };
+        try {
+          const [a, m] = await Promise.all([
+            sb.from("alumnos").select("*").eq("negocio_id", negId).order("nombre", { ascending: true }).range(0, 1999),
+            sb.from("alumno_movs").select("*").eq("negocio_id", negId).order("fecha", { ascending: false }).range(0, 9999),
+          ]);
+          if (a.error) return fallo(a.error);
+          if (m.error) return fallo(m.error);
+          return { ok: true, alumnos: a.data.map(aluDeFila), movs: m.data.map(movDeFila) };
+        } catch (e) { return fallo(e); }
+      },
+      async guardarAlumno(x) {
+        if (!sb || !negId) return { ok: false, error: "sesion" };
+        try {
+          const fila = { id: x.id, negocio_id: negId, recurso: x.recurso || "", nombre: String(x.nombre || "").trim(), celular: x.celular || "", nivel: x.nivel || "",
+            horario: x.horario || [], nota: x.nota || "", activo: x.activo !== false };
+          const { data, error } = await sb.from("alumnos").upsert(fila).select("*").single();
+          return error ? fallo(error) : { ok: true, alumno: aluDeFila(data) };
+        } catch (e) { return fallo(e); }
+      },
+      async borrarAlumno(id) {
+        if (!sb) return { ok: false, error: "sesion" };
+        try { const { error } = await sb.from("alumnos").delete().eq("id", id); return error ? fallo(error) : { ok: true }; } catch (e) { return fallo(e); }
+      },
+      async guardarMov(x) {
+        if (!sb || !negId) return { ok: false, error: "sesion" };
+        try {
+          const fila = { id: x.id, alumno_id: x.alumno, negocio_id: negId, tipo: x.tipo, fecha: x.fecha, hora: x.hora || "", clases: +x.clases || 0, monto: +x.monto || 0,
+            medio: x.medio || "", estado: x.estado || "", nota: x.nota || "" };
+          const { data, error } = await sb.from("alumno_movs").upsert(fila).select("*").single();
+          return error ? fallo(error) : { ok: true, mov: movDeFila(data) };
+        } catch (e) { return fallo(e); }
+      },
+      async borrarMov(id) {
+        if (!sb) return { ok: false, error: "sesion" };
+        try { const { error } = await sb.from("alumno_movs").delete().eq("id", id); return error ? fallo(error) : { ok: true }; } catch (e) { return fallo(e); }
       },
       async borrarTorneo(id) {
         if (!sb) return { ok: false, error: "sesion" };

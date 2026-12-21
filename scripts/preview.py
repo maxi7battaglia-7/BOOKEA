@@ -71,13 +71,15 @@ for archivo in ("styles.css", "admin.css", "nube.js", "torneos.js", "admin.js", 
 adm = adentro(adm, "config.js", "window.BOOKEA_CONFIG = {};")
 # ...y lo dice claro: con tu cuenta real se entra al panel publicado, no acá
 PANEL = "https://bookea.ar/admin.html"
-demo_viejo = ('<p class="caja__demo solo-local"><b>Para probar:</b> email <code>demo@example.com</code> (canchas) o <code>barberia@example.com</code> '
-              '(servicios; <code>nahuel@example.com</code> ve solo su agenda), contraseña <code>bookea2026</code>.</p>')
+demo_viejo = ('<p class="caja__demo solo-local"><b>Para probar:</b> email <code>demo@example.com</code> (canchas), <code>barberia@example.com</code> '
+              '(servicios; <code>nahuel@example.com</code> ve solo su agenda) o <code>profe@example.com</code> (clases de pádel, con sus '
+              'alumnos), contraseña <code>bookea2026</code>.</p>')
 assert demo_viejo in adm, "cambió el aviso de la cuenta de prueba en admin.html"
 adm = adm.replace(demo_viejo, '<p class="caja__demo solo-local"><b>Esto es una vista de prueba:</b> tu cuenta real no entra acá. '
                   f'Para entrar con tu email abrí <a href="{PANEL}" target="_blank" rel="noopener">el panel publicado</a>. '
-                  'Para mirar: <code>demo@example.com</code> (canchas) o <code>barberia@example.com</code> (servicios; '
-                  '<code>nahuel@example.com</code> ve solo su agenda), contraseña <code>bookea2026</code>.</p>')
+                  'Para mirar: <code>demo@example.com</code> (canchas), <code>barberia@example.com</code> (servicios; '
+                  '<code>nahuel@example.com</code> ve solo su agenda) o <code>profe@example.com</code> (clases de pádel), '
+                  'contraseña <code>bookea2026</code>.</p>')
 adm = sin_iconos(adm)
 adm = adm.replace('href="index.html"', 'href="./"')
 (dist / "admin.html").write_text(adm, encoding="utf-8")

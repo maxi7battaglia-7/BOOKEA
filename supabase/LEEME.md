@@ -430,6 +430,23 @@ cancha ("" = el del negocio), y la página muestra el negocio en cada deporte qu
 igual, pero la página toma todas las canchas como del deporte del negocio. Prueba:
 `node supabase/pruebas/e2e/deportes-e2e.js`.
 
+## Clases de pádel y Alumnos (21/12)
+
+Un profe (o una escuela) de pádel se registra con el rubro "Clases de pádel": es un negocio de servicios donde cada
+profe es un profesional (con su agenda propia si se lo suma desde Equipo con "Atiende clientes") y las clases son los
+servicios. En la página aparece en Pádel → Clases. En el panel tiene la vista **Alumnos**, para llevar a cada alumno:
+lo que pagó, cuántas clases le quedan o debe, y si vino a cada clase.
+
+- Tablas `alumnos` (el alumno, su profe en `recurso`, su horario fijo, nivel y nota) y `alumno_movs` (cada pago o
+  clase; la base le pone el negocio del alumno y revisa que un pago tenga clases o plata y una clase no tenga plata).
+- `ve_alumnos(negocio, recurso)`: los ve y los carga quien tiene el permiso "clientes"; un profe con agenda propia,
+  solo los suyos (no puede cambiar el profe de un alumno ni cargarle nada a uno de otro). Nada de esto llega a la
+  página: `lugares_publicos` no cambió.
+
+**Para que ande en bookea.ar: correr de nuevo `supabase/esquema.sql`** en el SQL Editor. Sin eso, la vista Alumnos
+avisa que falta actualizar la base. Pruebas: `node pruebas/clases.js` (modo de prueba) y
+`node supabase/pruebas/e2e/clases-e2e.js` (con la base).
+
 ## Que Supabase no pause el proyecto (25/11)
 
 En el plan gratis, Supabase pausa un proyecto que pasa 7 días casi sin uso (avisa por mail antes). Pausado, bookea.ar

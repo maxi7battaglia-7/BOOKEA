@@ -1889,3 +1889,110 @@ grant execute on function public.inscribir_pareja(uuid, text, text, text, text) 
 revoke all on function public.torneos_publicos(text, text) from public;
 grant execute on function public.torneos_publicos(text, text) to anon, authenticated;
 grant select, insert, update, delete on public.torneos, public.torneo_parejas to authenticated;
+
+-- ---------- Clases de pádel: los alumnos de cada profe (pedido del dueño, 21/12) ----------
+-- "Que pueda ver a cada alumno que tiene, cuántas clases le quedan, cuánto ha pagado, cuándo pagó… todo un seguimiento".
+-- Un profe (o una academia) se registra con el rubro "Clases de pádel": tiene el panel de los negocios de servicios (sus
+-- clases, con lo que duran y lo que salen, y sus profes) y además Alumnos. Cada alumno con sus datos y su horario fijo
+-- (los días y la hora de su clase de todas las semanas: [{"dia": 0-6, "hora": "19:00"}], 0 = domingo), lo que pagó
+-- (cuándo, cuánto, cómo y cuántas clases suma) y las clases que tomó: vino, avisó que no venía o faltó sin avisar.
+-- Le quedan = las clases que pagó − las que vino − las que faltó sin avisar (la que avisó no se descuenta).
+-- Lo ve y lo carga quien tiene el permiso "clientes"; un profe con su propia agenda (miembros.recurso), solo sus alumnos.
+create table if not exists public.alumnos (
+  id          uuid primary key default gen_random_uuid(),
+  negocio_id  uuid not null references public.negocios(id) on delete cascade,
+  recurso     text not null default '' check (char_length(recurso) <= 40),   -- su profe ('' = del negocio)
+  nombre      text not null check (char_length(btrim(nombre)) between 2 and 80),
+  celular     text not null default '' check (char_length(celular) <= 30),
+  nivel       text not null default '' check (char_length(nivel) <= 40),
+  horario     jsonb not null default '[]'::jsonb check (jsonb_typeof(horario) = 'array' and octet_length(horario::text) <= 2000),
+  nota        text not null default '' check (char_length(nota) <= 500),
+  activo      boolean not null default true,
+  creado      timestamptz not null default now(),
+  cambiado    timestamptz not null default now()
+);
+create index if not exists alumnos_negocio on public.alumnos (negocio_id);
+
+create table if not exists public.alumno_movs (
+  id          uuid primary key default gen_random_uuid(),
+  alumno_id   uuid not null references public.alumnos(id) on delete cascade,
+  negocio_id  uuid not null references public.negocios(id) on delete cascade,  -- lo pone la base: el de su alumno
+  tipo        text not null check (tipo in ('pago', 'clase')),
+  fecha       date not null,
+  hora        text not null default '' check (hora = '' or hora ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  clases      int not null default 0 check (clases between 0 and 100),          -- un pago: cuántas clases suma
+  monto       int not null default 0 check (monto between 0 and 50000000),     -- un pago: cuánto
+  medio       text not null default '' check (medio in ('', 'efectivo', 'transferencia', 'mercadopago', 'otro')),
+  estado      text not null default '' check (estado in ('', 'vino', 'aviso', 'falto')),  -- una clase
+  nota        text not null default '' check (char_length(nota) <= 300),
+  creado      timestamptz not null default now(),
+  -- un pago suma clases o plata (o las dos) y no tiene estado; una clase tiene estado y nada de plata
+  check (case when tipo = 'pago' then estado = '' and (clases > 0 or monto > 0)
+              else estado <> '' and clases = 0 and monto = 0 and medio = '' end)
+);
+create index if not exists alumno_movs_negocio on public.alumno_movs (negocio_id);
+create index if not exists alumno_movs_alumno on public.alumno_movs (alumno_id);
+
+alter table public.alumnos enable row level security;
+alter table public.alumno_movs enable row level security;
+
+create or replace function public.alumno_cambiado() returns trigger
+language plpgsql set search_path = '' as $$
+begin new.cambiado := now(); return new; end $$;
+drop trigger if exists alumno_cambiado on public.alumnos;
+create trigger alumno_cambiado before update on public.alumnos for each row execute function public.alumno_cambiado();
+
+-- Un pago o una clase es del negocio de su alumno (no del que mande el panel)
+create or replace function public.alumno_mov_negocio() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  select a.negocio_id into new.negocio_id from public.alumnos a where a.id = new.alumno_id;
+  return new;
+end $$;
+drop trigger if exists alumno_mov_negocio on public.alumno_movs;
+create trigger alumno_mov_negocio before insert or update on public.alumno_movs for each row execute function public.alumno_mov_negocio();
+
+-- ¿Esta cuenta ve (y carga) a los alumnos de ese profe? Quien tiene el permiso "clientes"; un profe con su propia
+-- agenda, solo los suyos (como sus turnos: ve_recurso).
+create or replace function public.ve_alumnos(n uuid, rec text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.tiene_permiso(n, 'clientes') and public.ve_recurso(n, rec)
+$$;
+create or replace function public.puede_alumno(a uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.alumnos x where x.id = a and public.ve_alumnos(x.negocio_id, x.recurso))
+$$;
+
+drop policy if exists "alumnos: ver los míos" on public.alumnos;
+create policy "alumnos: ver los míos" on public.alumnos
+  for select to authenticated using (public.ve_alumnos(negocio_id, recurso));
+drop policy if exists "alumnos: sumar" on public.alumnos;
+create policy "alumnos: sumar" on public.alumnos
+  for insert to authenticated with check (public.ve_alumnos(negocio_id, recurso));
+drop policy if exists "alumnos: cambiar los míos" on public.alumnos;
+create policy "alumnos: cambiar los míos" on public.alumnos
+  for update to authenticated using (public.ve_alumnos(negocio_id, recurso)) with check (public.ve_alumnos(negocio_id, recurso));
+drop policy if exists "alumnos: borrar los míos" on public.alumnos;
+create policy "alumnos: borrar los míos" on public.alumnos
+  for delete to authenticated using (public.ve_alumnos(negocio_id, recurso));
+
+drop policy if exists "pagos y clases: ver los de mis alumnos" on public.alumno_movs;
+create policy "pagos y clases: ver los de mis alumnos" on public.alumno_movs
+  for select to authenticated using (public.puede_alumno(alumno_id));
+drop policy if exists "pagos y clases: cargar a mis alumnos" on public.alumno_movs;
+create policy "pagos y clases: cargar a mis alumnos" on public.alumno_movs
+  for insert to authenticated with check (public.puede_alumno(alumno_id));
+drop policy if exists "pagos y clases: cambiar los de mis alumnos" on public.alumno_movs;
+create policy "pagos y clases: cambiar los de mis alumnos" on public.alumno_movs
+  for update to authenticated using (public.puede_alumno(alumno_id)) with check (public.puede_alumno(alumno_id));
+drop policy if exists "pagos y clases: borrar los de mis alumnos" on public.alumno_movs;
+create policy "pagos y clases: borrar los de mis alumnos" on public.alumno_movs
+  for delete to authenticated using (public.puede_alumno(alumno_id));
+
+revoke all on function public.alumno_cambiado() from public, anon, authenticated;
+revoke all on function public.alumno_mov_negocio() from public, anon, authenticated;
+revoke all on function public.ve_alumnos(uuid, text) from public, anon;
+grant execute on function public.ve_alumnos(uuid, text) to authenticated;
+revoke all on function public.puede_alumno(uuid) from public, anon;
+grant execute on function public.puede_alumno(uuid) to authenticated;
+grant select, insert, update, delete on public.alumnos, public.alumno_movs to authenticated;

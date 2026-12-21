@@ -34,9 +34,9 @@ const lit = (v) => {
   return `'${String(v).replace(/'/g, "''")}'`;
 };
 const id = (c) => { if (!/^[a-z_][a-z0-9_]*$/.test(c)) throw new Error('columna'); return `"${c}"`; }; // j1, j2: las parejas de los torneos
-const TABLAS = new Set(['negocios', 'miembros', 'reservas', 'admins_bookea', 'invitaciones', 'clientes', 'turnos', 'torneos', 'torneo_parejas']);
+const TABLAS = new Set(['negocios', 'miembros', 'reservas', 'admins_bookea', 'invitaciones', 'clientes', 'turnos', 'torneos', 'torneo_parejas', 'alumnos', 'alumno_movs']); // alumnos: las clases de pádel (21/12)
 // columnas jsonb: van como jsonb aunque sean una lista (una lista vacía de otra forma saldría como text[])
-const JSONB = new Set(['categorias', 'ajustes', 'pagina']);
+const JSONB = new Set(['categorias', 'ajustes', 'pagina', 'horario']); // horario: el de cada alumno
 const litCol = (c, v) => (JSONB.has(c) && v !== null && v !== undefined ? `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb` : lit(v));
 
 const comoCuenta = (uid, consulta) => `

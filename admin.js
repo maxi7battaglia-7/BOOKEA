@@ -88,13 +88,18 @@
   const ORIGEN = { link: "por el link", telefono: "por teléfono", fijo: "turno fijo" };
   // Qué es cada columna de la agenda: una cancha (deportes), un profesional (servicios: pedido del dueño, 30/11, la guía
   // para negocios de servicios) o un lugar (lo demás, como una sala de ensayo)
-  const unidad = (neg) => (/p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha"
+  // Las clases (pedido del dueño, 21/12: "un apartado para las clases de pádel") son de servicios aunque digan "pádel":
+  // el profe es la columna de la agenda, como un barbero.
+  const unidad = (neg) => (/clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela/i.test(neg.rubro) ? "Profesional"
+    : /p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha"
     : /barber|peluq|est[eé]tic|u[ñn]as|belleza|spa\b|masaj|consultorio|m[eé]dic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|pod[oó]log|veterin/i.test(neg.rubro) ? "Profesional" : "Lugar");
   const cadaUno = (U) => (U === "Cancha" ? "cada una" : "cada uno");
   // Negocio de servicios (barbería, peluquería, estética…; pedido del dueño, 1/12): tiene su lista de servicios, cada uno
   // con su duración y su precio, cada profesional hace los que tiene tildados y cada turno dura lo que su servicio.
   // Las canchas siguen igual: todos los turnos duran lo mismo y el precio va por horario.
   const esServicio = (neg) => unidad(neg) === "Profesional";
+  // Un profe o una academia de clases (21/12): además tiene Alumnos (cada alumno con sus clases, lo que pagó y cuántas le quedan)
+  const esClases = (neg) => !!neg && /clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela/i.test(neg.rubro || "");
   // Canchas de varios deportes (pedido del dueño, 11/12: "que un negocio pueda tener canchas de fútbol y pádel a la vez"):
   // en un negocio de pádel, fútbol o tenis, cada cancha elige su deporte (recursos[].deporte; sin él, el del negocio).
   // En bookea.ar el negocio aparece en cada deporte que tiene y su ficha deja elegir cuál. Horario, precios y duración
@@ -110,7 +115,8 @@
     const dn = variosDeportes(neg) ? (DEPORTES.find(([k]) => k === deporteDe(neg, r)) || [])[1] : "";
     return [dn && !sinTilde(r.detalle).includes(sinTilde(dn)) ? dn : "", r.detalle].filter(Boolean).join(" · ");
   };
-  const SERVICIOS_DE = (rubro) => (/barber/i.test(rubro) ? [["Corte", 30, 12000], ["Corte y barba", 45, 16000], ["Barba", 20, 8000]]
+  const SERVICIOS_DE = (rubro) => (/clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela/i.test(rubro) ? [["Clase individual", 60, 22000], ["Clase de a 2", 60, 30000], ["Clase grupal (hasta 4)", 90, 40000]]
+    : /barber/i.test(rubro) ? [["Corte", 30, 12000], ["Corte y barba", 45, 16000], ["Barba", 20, 8000]]
     : /peluq/i.test(rubro) ? [["Corte", 45, 15000], ["Color", 90, 30000], ["Peinado", 30, 10000]]
     : /u[ñn]as/i.test(rubro) ? [["Esmaltado semipermanente", 60, 12000], ["Kapping", 90, 18000]]
     : [["Turno", 30, 10000]]).map(([nombre, min, precio], i) => ({ id: `s${i + 1}`, nombre, min, precio }));
@@ -241,6 +247,103 @@
     return true;
   };
 
+  // Un profe de pádel de ejemplo (modo de prueba, 21/12): da clases en Los Álamos Pádel, con sus alumnos, lo que pagaron
+  // y las clases que tomaron. Mati es el dueño (profe@example.com) y Lu, la otra profe, ve solo a sus alumnos (lu@example.com).
+  const negocioDemoClases = () => ({
+    id: "n3", nombre: "Clases con Mati", rubro: "Clases de pádel", ciudad: "Tunuyán", direccion: "Av. San Martín 1450 (en Los Álamos Pádel)",
+    whatsapp: "2622 50 3344", slug: "clasesconmati", foto: "", mapa: "",
+    descripcion: "Clases de pádel para todos los niveles, en las canchas de Los Álamos Pádel. Individuales, de a 2 o en grupos de hasta 4. Si no tenés paleta, te presto una.",
+    servicios: [{ id: "s1", nombre: "Clase individual", min: 60, precio: 22000 }, { id: "s2", nombre: "Clase de a 2", min: 60, precio: 30000 },
+      { id: "s3", nombre: "Clase grupal (hasta 4)", min: 90, precio: 40000 }],
+    recursos: [{ id: "p1", nombre: "Mati", detalle: "", servicios: [] }, { id: "p2", nombre: "Lu", detalle: "", servicios: ["s1", "s2"] }],
+    duracion: 60,
+    horario: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ abre: d === 6 ? "09:00" : "08:00", cierra: d === 6 ? "13:00" : "22:00", cerrado: d === 0 })),
+    franjas: [{ desde: "08:00", hasta: "22:00", precio: 22000 }],
+    senaPct: 25, cancelarHoras: 12, devolverSena: true,
+  });
+  // nombre, WhatsApp, nivel, horario fijo [día (0 = domingo), hora], profe, clases que paga cada vez, ¿dejó de pagar?
+  // y, a algunos, cuántas clases les quedan hoy (recuperaron alguna), para que el ejemplo tenga de todo
+  const ALUMNOS_DEMO = [
+    ["Juli Pérez", "2622 51 0141", "6ta", [[2, "19:00"], [4, "19:00"]], "p1", 8, false],
+    ["Nico Ferreyra", "2622 51 0277", "7ma", [[1, "18:00"]], "p1", 4, false],
+    ["Sofi Lucero", "2622 51 0390", "5ta", [[3, "20:00"], [5, "20:00"]], "p1", 8, true],
+    ["Martín Ojeda", "2622 51 0412", "Principiante", [[6, "10:00"]], "p1", 4, false, 1],
+    ["Fer Quiroga", "2622 51 0538", "6ta", [[1, "09:00"], [3, "09:00"]], "p1", 8, false],
+    ["Lucas Vera", "2622 51 0655", "4ta", [[6, "11:00"]], "p1", 4, true],
+    ["Pau Giménez", "2622 51 0763", "7ma", [[2, "20:00"]], "p1", 4, false, 0],
+    ["Valen Sosa", "2622 51 0819", "Principiante", [], "p1", 4, false],
+    ["Caro Díaz", "2622 51 0924", "6ta", [[2, "18:00"], [4, "18:00"]], "p2", 8, false],
+    ["Agus Molina", "2622 51 1046", "8va", [[4, "17:00"]], "p2", 4, true],
+    ["Emi Castro", "2622 51 1152", "5ta", [[5, "18:00"]], "p2", 4, false, 1],
+  ];
+  // Las clases de las últimas semanas, con su pago cada vez que se terminan las pagadas (salvo los que dejaron de pagar,
+  // que deben las últimas). Las de hoy quedan sin marcar, para marcarlas en "Hoy".
+  const alumnosDemo = () => {
+    const r = azar(20261221), hoy = ahora().fecha, alumnos = [], movs = [], t0 = Date.now();
+    const medio = () => { const y = r(); return y < 0.5 ? "transferencia" : y < 0.8 ? "efectivo" : "mercadopago"; };
+    ALUMNOS_DEMO.forEach(([nombre, celular, nivel, hs, recurso, pack, dejo, queda], i) => {
+      const id = "a" + (i + 1), precio = pack >= 8 ? 20000 : 22000, horario = hs.map(([dia, hora]) => ({ dia, hora }));
+      const nota = i === 0 ? "Trabajando la bandeja y la salida de pared." : i === 3 ? "Empezó hace poco. Le presto paleta." : "";
+      alumnos.push({ id, recurso, nombre, celular, nivel, horario, nota, activo: true, creado: t0 - (60 - i) * 864e5 });
+      let pagadas = 0, usadas = 0, k = 0;
+      const mov = (m) => movs.push({ id: `${id}-${k++}`, alumno: id, hora: "", clases: 0, monto: 0, medio: "", estado: "", nota: "", creado: t0 - (400 - k) * 6e4, ...m });
+      const pagar = (fecha) => { mov({ tipo: "pago", fecha, clases: pack, monto: pack * precio, medio: medio() }); pagadas += pack; };
+      const clase = (fecha, hora, estado) => { mov({ tipo: "clase", fecha, hora, estado }); if (estado !== "aviso") usadas++; };
+      if (!horario.length) { pagar(sumar(hoy, -20)); clase(sumar(hoy, -16), "17:00", "vino"); clase(sumar(hoy, -9), "17:00", "vino"); return; }
+      for (let f = sumar(hoy, -42 + (i % 5)); f < hoy; f = sumar(f, 1)) {
+        for (const h of horario.filter((x) => x.dia === dow(f))) {
+          if (usadas >= pagadas && (!dejo || diasEntre(f, hoy) > 21)) pagar(f);
+          const y = r();
+          clase(f, h.hora, y < 0.84 ? "vino" : y < 0.95 ? "aviso" : "falto");
+        }
+      }
+      // las que recuperó (una clase suelta cada tanto) hasta que le quedan las que dice la lista
+      for (let d = 3; queda != null && pagadas - usadas > queda && d < 40; d += 5) {
+        mov({ tipo: "clase", fecha: sumar(hoy, -d), hora: "17:00", estado: "vino", nota: "Recuperó una clase" }); usadas++;
+      }
+    });
+    return { alumnos, movs };
+  };
+  // En la agenda, la clase de cada alumno con horario fijo, y alguna clase de prueba reservada por el link
+  const reservasDemoClases = (neg, alumnos) => {
+    const hoy = ahora(), out = [];
+    let n = 1;
+    for (let d = -14; d <= 14; d++) {
+      const f = sumar(hoy.fecha, d);
+      for (const a of alumnos.filter((x) => x.activo)) for (const h of (a.horario || []).filter((x) => x.dia === dow(f))) {
+        const t = aMin(h.hora), pasado = f < hoy.fecha || (f === hoy.fecha && t + 60 <= hoy.min);
+        out.push({ id: "k" + n++, recurso: a.recurso || "p1", fecha: f, hora: t, minutos: 60, servicio: "Clase individual", cliente: a.nombre, wa: a.celular,
+          precio: 22000, sena: 0, estado: pasado ? "jugada" : "confirmada", retenida: false, origen: "fijo", nota: "" });
+      }
+      if (d > 0 && d % 4 === 2) {
+        const cli = CLIENTES[(d * 3) % CLIENTES.length];
+        out.push({ id: "k" + n++, recurso: d % 8 === 2 ? "p2" : "p1", fecha: f, hora: 16 * 60, minutos: 60, servicio: "Clase individual", cliente: cli.nombre, wa: cli.wa,
+          precio: 22000, sena: senaDe(neg, 22000), estado: "confirmada", retenida: false, origen: "link", nota: "Clase de prueba" });
+      }
+    }
+    return out;
+  };
+  const sumarClases = async () => {
+    if (DB.negocios.n3) return false;
+    const neg = negocioDemoClases(), sal = nuevaSal(), hash = await hashear("bookea2026", sal), e = alumnosDemo();
+    DB.negocios.n3 = neg; DB.reservas.n3 = reservasDemoClases(neg, e.alumnos);
+    DB.alumnos = DB.alumnos || {}; DB.alumnoMovs = DB.alumnoMovs || {};
+    DB.alumnos.n3 = e.alumnos; DB.alumnoMovs.n3 = e.movs; DB.alumnosSemilla = ahora().fecha;
+    if (!DB.cuentas.some((c) => c.email === "profe@example.com")) DB.cuentas.push({ email: "profe@example.com", nombre: "Mati", negocio: "n3", rol: "dueno", permisos: [], recurso: "p1", sal, hash });
+    if (!DB.cuentas.some((c) => c.email === "lu@example.com")) DB.cuentas.push({ email: "lu@example.com", nombre: "Lu", negocio: "n3", rol: "encargado", permisos: ["agenda", "clientes", "turnos"], recurso: "p2", sal, hash });
+    return true;
+  };
+  // Los alumnos de ejemplo se corren al día de hoy mientras nadie los toque (con la agenda, si tampoco se tocó)
+  const resembrarAlumnos = () => {
+    const hoy = ahora().fecha, n = DB.negocios.n3;
+    if (!n || n.slug !== "clasesconmati" || DB.alumnosTocado || DB.alumnosSemilla === hoy) return false;
+    const e = alumnosDemo();
+    DB.alumnos = DB.alumnos || {}; DB.alumnoMovs = DB.alumnoMovs || {};
+    DB.alumnos.n3 = e.alumnos; DB.alumnoMovs.n3 = e.movs; DB.alumnosSemilla = hoy;
+    if (!DB.demoTocado3) DB.reservas.n3 = reservasDemoClases(n, e.alumnos);
+    return true;
+  };
+
   // ---------- Contraseñas ----------
   const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const nuevaSal = () => hex(crypto.getRandomValues(new Uint8Array(12)));
@@ -272,6 +375,8 @@
       DB.semilla = hoy; guardar();
     }
     if (await sumarBarberia()) guardar();
+    if (await sumarClases()) guardar();
+    if (resembrarAlumnos()) guardar();
     // cuentas de antes, creadas con usuario: entran con el usuario o con el email de ejemplo
     for (const c of DB.cuentas) if (!c.email) c.email = c.usuario === "losalamos" ? "demo@example.com" : c.usuario;
     if (completarCuentas(DB)) guardar();
@@ -325,6 +430,9 @@
     let yo = null, sinNegocio = null;
     // Un profesional con agenda propia recibe solo sus turnos (una copia; al guardar se juntan con los de los demás)
     const propia = (c) => !!(c && c.recurso && c.rol !== "dueno");
+    // Alumnos (21/12): con el permiso "clientes"; un profe con su propia agenda, solo los suyos (como ve_recurso en la base)
+    const verAlumnos = () => !!yo && (yo.rol === "dueno" || (yo.permisos || []).includes("clientes"));
+    const esMioAlumno = (a) => !propia(yo) || (a.recurso || "") === yo.recurso;
     const datosDe = (c) => {
       if (!c.rol) c.rol = "dueno";
       if (!Array.isArray(c.permisos)) c.permisos = [];
@@ -370,6 +478,7 @@
         if (Object.values(DB.negocios).some((o) => o.id !== neg.id && o.slug === neg.slug)) return { ok: false, error: "slug" };
         if (neg.id === "n1") DB.demoTocado = true;
         if (neg.id === "n2") DB.demoTocado2 = true;
+        if (neg.id === "n3") DB.demoTocado3 = true;
         if (propia(yo) && reservas) DB.reservas[neg.id] = (DB.reservas[neg.id] || []).filter((r) => r.recurso !== yo.recurso).concat(reservas.filter((r) => r.recurso === yo.recurso));
         guardar();
         return { ok: true };
@@ -487,6 +596,58 @@
         DB.torneoTocado = true; guardar();
         return { ok: true, torneo: JSON.parse(JSON.stringify(x)) };
       },
+      // ---------- Alumnos (clases, 21/12): en este navegador (DB.alumnos y DB.alumnoMovs por negocio). Como la base: los ve
+      // quien tiene el permiso "clientes"; un profe con su propia agenda, solo los suyos.
+      async alumnos() {
+        if (!yo) return { ok: false, error: "sesion" };
+        if (!verAlumnos()) return { ok: false, error: "permiso" };
+        if (resembrarAlumnos()) guardar();
+        const als = ((DB.alumnos || {})[yo.negocio] || []).filter(esMioAlumno), ids = new Set(als.map((a) => a.id));
+        return { ok: true, alumnos: JSON.parse(JSON.stringify(als)), movs: JSON.parse(JSON.stringify(((DB.alumnoMovs || {})[yo.negocio] || []).filter((m) => ids.has(m.alumno)))) };
+      },
+      async guardarAlumno(a) {
+        if (!yo) return { ok: false, error: "sesion" };
+        const x = { id: a.id, recurso: a.recurso || "", nombre: String(a.nombre || "").trim(), celular: a.celular || "", nivel: a.nivel || "",
+          horario: a.horario || [], nota: a.nota || "", activo: a.activo !== false, creado: a.creado || Date.now() };
+        if (!verAlumnos() || !esMioAlumno(x)) return { ok: false, error: "permiso" };
+        if (x.nombre.length < 2) return { ok: false, error: "invalido" };
+        DB.alumnos = DB.alumnos || {};
+        const l = DB.alumnos[yo.negocio] || (DB.alumnos[yo.negocio] = []), i = l.findIndex((y) => y.id === x.id);
+        if (i >= 0 && !esMioAlumno(l[i])) return { ok: false, error: "permiso" };
+        if (i >= 0) l[i] = x; else l.push(x);
+        DB.alumnosTocado = true; guardar();
+        return { ok: true, alumno: JSON.parse(JSON.stringify(x)) };
+      },
+      async borrarAlumno(id) {
+        if (!yo) return { ok: false, error: "sesion" };
+        const l = (DB.alumnos || {})[yo.negocio] || [], a = l.find((y) => y.id === id);
+        if (!verAlumnos() || (a && !esMioAlumno(a))) return { ok: false, error: "permiso" };
+        DB.alumnos[yo.negocio] = l.filter((y) => y.id !== id);
+        DB.alumnoMovs[yo.negocio] = ((DB.alumnoMovs || {})[yo.negocio] || []).filter((m) => m.alumno !== id);
+        DB.alumnosTocado = true; guardar();
+        return { ok: true };
+      },
+      async guardarMov(m) {
+        if (!yo) return { ok: false, error: "sesion" };
+        const a = ((DB.alumnos || {})[yo.negocio] || []).find((y) => y.id === m.alumno);
+        if (!verAlumnos() || !a || !esMioAlumno(a)) return { ok: false, error: "permiso" };
+        const x = { id: m.id, alumno: m.alumno, tipo: m.tipo, fecha: m.fecha, hora: m.hora || "", clases: +m.clases || 0, monto: +m.monto || 0,
+          medio: m.medio || "", estado: m.estado || "", nota: m.nota || "", creado: m.creado || Date.now() };
+        if (x.tipo === "pago" ? x.estado || !(x.clases > 0 || x.monto > 0) : !x.estado || x.clases || x.monto || x.medio) return { ok: false, error: "invalido" };
+        DB.alumnoMovs = DB.alumnoMovs || {};
+        const l = DB.alumnoMovs[yo.negocio] || (DB.alumnoMovs[yo.negocio] = []), i = l.findIndex((y) => y.id === x.id);
+        if (i >= 0) l[i] = x; else l.push(x);
+        DB.alumnosTocado = true; guardar();
+        return { ok: true, mov: { ...x } };
+      },
+      async borrarMov(id) {
+        if (!yo) return { ok: false, error: "sesion" };
+        const l = (DB.alumnoMovs || {})[yo.negocio] || [], m = l.find((y) => y.id === id), a = m && ((DB.alumnos || {})[yo.negocio] || []).find((y) => y.id === m.alumno);
+        if (!verAlumnos() || (a && !esMioAlumno(a))) return { ok: false, error: "permiso" };
+        DB.alumnoMovs[yo.negocio] = l.filter((y) => y.id !== id);
+        DB.alumnosTocado = true; guardar();
+        return { ok: true };
+      },
       async borrarTorneo(id) {
         if (!yo) return { ok: false, error: "sesion" };
         DB.torneos[yo.negocio] = (DB.torneos[yo.negocio] || []).filter((x) => x.id !== id);
@@ -549,6 +710,7 @@
     "mp-no-anda": "No pudimos hablar con Mercado Pago. Probá de nuevo en un rato.",
     "mp-ocupado": "Hay un cliente pagando una seña (o una seña por devolver). Probá de nuevo en unos minutos.",
     "link-ocupado": "Ya tenés otro torneo con ese link.",
+    invalido: "Hay un dato mal cargado. Revisalo y probá de nuevo.",
   };
   const ocupado = (btn, si, txt) => {
     if (si) { btn.dataset.txt = btn.textContent; btn.textContent = txt; btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -916,7 +1078,7 @@
   // ¿Puede hacer "p"? El dueño, todo.
   const puede = (p) => !!YO && (YO.rol === "dueno" || (YO.permisos || []).includes(p));
   const esDueno = () => !!YO && YO.rol === "dueno";
-  const VISTA_PERMISO = { agenda: "agenda", finanzas: "finanzas", clientes: "clientes", negocio: "negocio", torneos: "negocio" };
+  const VISTA_PERMISO = { agenda: "agenda", finanzas: "finanzas", clientes: "clientes", alumnos: "clientes", negocio: "negocio", torneos: "negocio" };
   const puedeVer = (v) => {
     if (v === "cuenta") return true;
     if (v === "equipo") return esDueno();
@@ -926,6 +1088,8 @@
     if (v === "pagina") return false;
     // torneos (4/12): los clubes (no los negocios de servicios), con el permiso de cambiar el negocio
     if (v === "torneos") return !!NEG && !esServicio(NEG) && puede("negocio");
+    // alumnos (21/12): los profes y las academias de clases, con el permiso de ver los clientes
+    if (v === "alumnos") return !!NEG && esClases(NEG) && puede("clientes");
     return puede(VISTA_PERMISO[v]);
   };
   const primeraVista = (pref) => [pref, "agenda", "clientes", "finanzas", "negocio", "cuenta"].find((v) => v && VISTAS[v] && puedeVer(v));
@@ -3202,6 +3366,367 @@
   // ---------- Solicitudes (solo el equipo de Bookea) ----------
   const fechaCorta = (ts) => { if (!ts) return ""; const d = new Date(ts); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
   const ESTADO_SOL = { pendiente: ["Pendiente", "ausente"], aprobado: ["Aprobado", "confirmada"], rechazado: ["Rechazado", "cancelada"] };
+  // ---------- Alumnos (clases de pádel; pedido del dueño, 21/12) ----------
+  // "Que pueda ver a cada alumno que tiene, cuántas clases le quedan, cuánto ha pagado, cuándo pagó… todo un seguimiento".
+  // Arriba, en noche, las clases de hoy (según el horario fijo de cada alumno) para marcar con un toque quién vino. Abajo,
+  // todos los alumnos con cuántas clases les quedan y su último pago; al tocar uno, su ficha con todo lo que pagó y las
+  // clases que tomó. Le quedan = las pagadas − las que vino − las que faltó sin avisar (la que avisó no se descuenta).
+  const AL = { datos: null, q: "", filtro: "todos", rec: "" };
+  const ESTADO_CLASE = { vino: "Vino", aviso: "Avisó que no venía", falto: "Faltó sin avisar" };
+  const MEDIOS = { efectivo: "Efectivo", transferencia: "Transferencia", mercadopago: "Mercado Pago", otro: "Otro" };
+  const NIVELES = ["Principiante", "8va", "7ma", "6ta", "5ta", "4ta", "3ra", "2da", "1ra"];
+  const SEMANA = [1, 2, 3, 4, 5, 6, 0];
+  const recienPrimero = (x, y) => y.fecha.localeCompare(x.fecha) || (y.hora || "").localeCompare(x.hora || "") || String(y.creado).localeCompare(String(x.creado));
+  const cuentaAlumno = (a) => {
+    const ms = AL.datos.movs.filter((m) => m.alumno === a.id), pagos = ms.filter((m) => m.tipo === "pago").sort(recienPrimero);
+    const clases = ms.filter((m) => m.tipo === "clase");
+    const pagadas = pagos.reduce((s, m) => s + (+m.clases || 0), 0), usadas = clases.filter((m) => m.estado !== "aviso").length;
+    return { ms, pagos, saldo: pagadas - usadas, pagado: pagos.reduce((s, m) => s + (+m.monto || 0), 0), ult: pagos[0] || null,
+      vino: clases.filter((m) => m.estado === "vino").length, falto: clases.filter((m) => m.estado === "falto").length };
+  };
+  const saldoTexto = (s) => (s < 0 ? `Debe ${plural(-s, "clase", "clases")}` : s === 0 ? "Sin clases" : s === 1 ? "Le queda 1" : `Le quedan ${s}`);
+  const saldoClase = (s) => (s < 0 ? " is-debe" : s <= 1 ? " is-poca" : "");
+  // "Mar y Jue 19:00 · Sáb 10:00"
+  const horarioTexto = (hs) => {
+    const g = new Map();
+    (hs || []).slice().sort((x, y) => SEMANA.indexOf(x.dia) - SEMANA.indexOf(y.dia)).forEach((h) => { if (!g.has(h.hora)) g.set(h.hora, []); g.get(h.hora).push(DIAS_C[h.dia]); });
+    return [...g].sort(([x], [y]) => x.localeCompare(y)).map(([hora, ds]) => `${ds.length > 1 ? `${ds.slice(0, -1).join(", ")} y ${ds[ds.length - 1]}` : ds[0]} ${hora}`).join(" · ");
+  };
+  // Lo que sale una clase: la del último pago de ese alumno; si no pagó nunca, la primera clase de Mi negocio
+  const precioClase = (a) => {
+    const p = cuentaAlumno(a).pagos.find((m) => m.clases > 0 && m.monto > 0);
+    if (p) return Math.round(p.monto / p.clases / 100) * 100;
+    const sv = (NEG.servicios || [])[0];
+    return sv ? +sv.precio || 0 : 0;
+  };
+  // ¿Ve a los profes de todos? (el dueño, o alguien del equipo sin agenda propia), y ¿hay más de uno para elegir?
+  const variosProfes = () => !agendaPropia() && NEG.recursos.length > 1;
+  // Las clases de un día: las del horario fijo de cada alumno y las cargadas a mano ese día
+  const clasesDelDia = (f, als) => {
+    const d = dow(f), out = [], movs = AL.datos.movs.filter((m) => m.tipo === "clase" && m.fecha === f);
+    als.filter((a) => a.activo).forEach((a) => (a.horario || []).filter((h) => h.dia === d).forEach((h) => out.push({ a, hora: h.hora })));
+    movs.forEach((m) => { const a = als.find((y) => y.id === m.alumno); if (a && !out.some((x) => x.a.id === a.id && x.hora === m.hora)) out.push({ a, hora: m.hora }); });
+    return out.map((x) => ({ ...x, mov: movs.find((m) => m.alumno === x.a.id && m.hora === x.hora) || null }))
+      .sort((x, y) => (x.hora || "99").localeCompare(y.hora || "99") || x.a.nombre.localeCompare(y.a.nombre));
+  };
+  const alumnosVista = () => AL.datos.alumnos.filter((a) => !AL.rec || (a.recurso || "") === AL.rec);
+
+  VISTAS.alumnos = async (soloPintar) => {
+    const v = $("#vista");
+    if (soloPintar !== true || !AL.datos) {
+      if (!AL.datos) v.innerHTML = `<header class="vhead"><div><h1>Alumnos</h1><p class="vhead__frase">Cargando…</p></div></header>`;
+      const r = await store.alumnos();
+      if (vistaActual !== "alumnos") return;
+      if (!r.ok) { v.innerHTML = `<header class="vhead"><div><h1>Alumnos</h1></div></header><section class="card"><p class="vacio-p">No pudimos traer tus alumnos. ${motivo(r)}</p></section>`; return; }
+      AL.datos = { alumnos: r.alumnos, movs: r.movs };
+    }
+    if (AL.rec && !NEG.recursos.some((x) => x.id === AL.rec)) AL.rec = "";
+    pintarAlumnos();
+  };
+
+  const htmlHoy = (als) => {
+    const hoy = ahora().fecha, l = clasesDelDia(hoy, als), mes = hoy.slice(0, 7);
+    let prox = null;
+    for (let i = 1; i <= 7 && !l.length && !prox; i++) { const f = sumar(hoy, i), x = clasesDelDia(f, als); if (x.length) prox = [f, x]; }
+    const act = als.filter((a) => a.activo), cuentas = new Map(act.map((a) => [a.id, cuentaAlumno(a)]));
+    const deben = act.filter((a) => cuentas.get(a.id).saldo < 0).length;
+    const ids = new Set(als.map((a) => a.id));
+    const cobrado = AL.datos.movs.filter((m) => m.tipo === "pago" && ids.has(m.alumno) && m.fecha.slice(0, 7) === mes).reduce((s, m) => s + (+m.monto || 0), 0);
+    const faltan = l.filter((x) => !x.mov).length;
+    const fila = (x, marcar) => {
+      const c = cuentas.get(x.a.id) || cuentaAlumno(x.a);
+      return `<li class="alu-hoy__c"><span class="alu-hoy__h">${esc(x.hora || "—")}</span>
+        <button type="button" class="alu-hoy__q" data-alu="${esc(x.a.id)}"><b>${esc(x.a.nombre)}</b><small>${esc([saldoTexto(c.saldo), x.a.nivel, variosProfes() ? nombreRec(x.a.recurso) : ""].filter(Boolean).join(" · "))}</small></button>
+        ${marcar ? `<span class="alu-marca" role="group" aria-label="¿Vino ${esc(x.a.nombre)}?">${["vino", "aviso", "falto"].map((e) =>
+          `<button type="button" data-marca="${e}" data-alu-id="${esc(x.a.id)}" data-hora="${esc(x.hora)}" aria-pressed="${x.mov && x.mov.estado === e ? "true" : "false"}" title="${ESTADO_CLASE[e]}">${{ vino: "Vino", aviso: "Avisó", falto: "Faltó" }[e]}</button>`).join("")}</span>` : ""}</li>`;
+    };
+    return `<section class="card alu-hoy" aria-labelledby="ah-t">
+      <div class="alu-hoy__a">
+        <p class="alu-hoy__top">${esc(largo(hoy))}</p>
+        <h2 id="ah-t" class="alu-hoy__n">${l.length ? `${plural(l.length, "clase", "clases")} hoy` : "Hoy no tenés clases"}</h2>
+        <p class="alu-hoy__sub">${l.length ? (faltan ? "Marcá quién vino: se descuenta solo de sus clases. Si avisó que no venía, no se descuenta." : "Ya marcaste todas las clases de hoy.")
+          : prox ? `La próxima es el ${esc(largo(prox[0]).toLowerCase())}.` : "Cargá el horario fijo de tus alumnos y acá vas a ver las clases de cada día."}</p>
+        <p class="alu-hoy__cifras"><span><b>${act.length}</b>${act.length === 1 ? "alumno" : "alumnos"}</span><span><b>${deben}</b>${deben === 1 ? "debe clases" : "deben clases"}</span><span><b>${plata(cobrado)}</b>cobrado en ${MESES[+mes.slice(5) - 1]}</span></p>
+      </div>
+      ${l.length ? `<ul class="alu-hoy__l">${l.map((x) => fila(x, true)).join("")}</ul>`
+        : prox ? `<div><p class="alu-hoy__k">${esc(largo(prox[0]))}</p><ul class="alu-hoy__l">${prox[1].map((x) => fila(x, false)).join("")}</ul></div>` : ""}
+    </section>`;
+  };
+
+  const pintarAlumnos = () => {
+    const todos = AL.datos.alumnos, als = alumnosVista(), puedeElegir = variosProfes();
+    $("#vista").innerHTML = `
+      <header class="vhead"><div><h1>Alumnos</h1><p class="vhead__frase">Cada alumno con sus clases, lo que pagó y cuántas le quedan. Marcá quién vino y cargá cada pago: el resto se cuenta solo.</p></div>
+        <div class="vhead__acc"><button type="button" class="btn btn--naranja" data-alu-nuevo>${ico("mas", "ico-mas")}Sumar alumno</button></div></header>
+      ${todos.length ? htmlHoy(als) : ""}
+      ${todos.length ? `<section class="card alu-card" aria-labelledby="al-t">
+        <div class="card__head"><div><h2 id="al-t">Tus alumnos</h2><p class="card__sub">Tocá un alumno para ver todos sus pagos y sus clases.</p></div></div>
+        <div class="herr">
+          <div class="buscar-w">${ico("buscar")}<label class="sr-only" for="al-q">Buscar alumno</label><input class="buscar" id="al-q" type="search" placeholder="Buscar por nombre o WhatsApp…" value="${esc(AL.q)}" autocomplete="off" /></div>
+          <div class="seg" data-seg="alu" role="group" aria-label="Mostrar" id="al-filtro"></div>
+          ${puedeElegir ? `<label class="sr-only" for="al-rec">Profe</label><select class="buscar" id="al-rec"><option value="">Todos los profes</option>${NEG.recursos.map((x) => `<option value="${esc(x.id)}"${x.id === AL.rec ? " selected" : ""}>${esc(x.nombre)}</option>`).join("")}</select>` : ""}
+          <p class="herr__cuenta" id="al-cuenta" aria-live="polite"></p>
+        </div>
+        <ul class="alu-lista" id="al-lista"></ul>
+      </section>` : `<section class="card tor-vacio"><h2>Todavía no sumaste alumnos</h2><ol class="tor-pasos">
+          <li><b>Sumá a cada alumno</b> con su WhatsApp, su nivel y el día y la hora de su clase de todas las semanas.</li>
+          <li><b>Cargá lo que te paga:</b> cuánto, cuándo, cómo y cuántas clases suma (una, un pack de 4 o de 8, el mes).</li>
+          <li><b>Marcá quién vino</b> en las clases de cada día. Se descuentan solas y ves a quién le quedan pocas y quién debe.</li></ol>
+          <button type="button" class="btn btn--naranja btn--lg" data-alu-nuevo>${ico("mas", "ico-mas")}Sumar mi primer alumno</button></section>`}`;
+    $$("[data-alu-nuevo]").forEach((b) => b.addEventListener("click", () => dlgFormAlumno()));
+    $$(".alu-hoy [data-alu]").forEach((b) => b.addEventListener("click", () => dlgAlumno(b.dataset.alu)));
+    $$("[data-marca]").forEach((b) => b.addEventListener("click", () => marcarClase(b)));
+    if (!todos.length) return;
+    const pintarLista = () => {
+      const q = AL.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
+      const filas = als.map((a) => ({ a, c: cuentaAlumno(a) }));
+      const cuenta = { todos: filas.filter((x) => x.a.activo).length, deben: filas.filter((x) => x.a.activo && x.c.saldo < 0).length, pocas: filas.filter((x) => x.a.activo && x.c.saldo >= 0 && x.c.saldo <= 1).length };
+      $("#al-filtro").innerHTML = [["todos", "Todos"], ["deben", "Deben"], ["pocas", "Les quedan pocas"]].map(([k, t]) =>
+        `<button type="button" data-filtro="${k}" aria-pressed="${AL.filtro === k}">${t} <span class="seg__n">${cuenta[k]}</span></button>`).join("");
+      $$("#al-filtro [data-filtro]").forEach((b) => b.addEventListener("click", () => { AL.filtro = b.dataset.filtro; pintarLista(); }));
+      animarSegs();
+      const l = filas.filter(({ a, c }) => (!q || a.nombre.toLowerCase().includes(q) || (qd && String(a.celular).replace(/\D/g, "").includes(qd)))
+        && (AL.filtro === "todos" || (a.activo && (AL.filtro === "deben" ? c.saldo < 0 : c.saldo >= 0 && c.saldo <= 1))))
+        .sort((x, y) => (y.a.activo - x.a.activo) || x.a.nombre.localeCompare(y.a.nombre, "es"));
+      $("#al-cuenta").textContent = q || AL.filtro !== "todos" ? `${plural(l.length, "alumno", "alumnos")} de ${als.length}` : plural(als.length, "alumno", "alumnos");
+      $("#al-lista").innerHTML = l.length ? l.map(({ a, c }) => `<li class="alu${a.activo ? "" : " is-baja"}">
+          <button type="button" class="alu__b" data-alu="${esc(a.id)}">
+            <span class="pro-av" aria-hidden="true">${esc(iniciales(a.nombre))}</span>
+            <span class="alu__n"><b>${esc(a.nombre)}</b><small>${esc([a.nivel, horarioTexto(a.horario) || "Sin horario fijo", puedeElegir ? nombreRec(a.recurso) : ""].filter(Boolean).join(" · "))}</small></span>
+            <span class="alu__pago">${c.ult ? `<b>${plata(c.ult.monto)}</b><small>Pagó el ${corto(c.ult.fecha)}${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : `<small>Todavía no pagó</small>`}</span>
+            <span class="alu-saldo${a.activo ? saldoClase(c.saldo) : " is-baja"}">${a.activo ? saldoTexto(c.saldo) : "No viene más"}</span>
+          </button>
+          <button type="button" class="btn btn--line alu__cobrar" data-cobrar="${esc(a.id)}" aria-label="Cobrarle a ${esc(a.nombre)}">Cobrar</button></li>`).join("")
+        : `<li class="vacio-p">${AL.filtro === "deben" && !q ? "Nadie debe clases." : AL.filtro === "pocas" && !q ? "A nadie le quedan pocas clases." : "No hay alumnos con ese nombre o número."}</li>`;
+      $$("#al-lista [data-alu]").forEach((b) => b.addEventListener("click", () => dlgAlumno(b.dataset.alu)));
+      $$("#al-lista [data-cobrar]").forEach((b) => b.addEventListener("click", () => dlgPago(b.dataset.cobrar)));
+    };
+    pintarLista();
+    $("#al-q").addEventListener("input", (e) => { AL.q = e.target.value; pintarLista(); });
+    const sr = $("#al-rec"); if (sr) sr.addEventListener("change", () => { AL.rec = sr.value; pintarAlumnos(); });
+  };
+
+  // Marcar una clase de hoy con un toque (y, si se toca de nuevo lo mismo, se desmarca)
+  const marcarClase = async (b) => {
+    const a = AL.datos.alumnos.find((x) => x.id === b.dataset.aluId); if (!a) return;
+    const hoy = ahora().fecha, hora = b.dataset.hora, estado = b.dataset.marca;
+    const ya = AL.datos.movs.find((m) => m.tipo === "clase" && m.alumno === a.id && m.fecha === hoy && m.hora === hora);
+    $$(`[data-alu-id="${CSS.escape(a.id)}"][data-hora="${CSS.escape(hora)}"]`).forEach((x) => (x.disabled = true));
+    const r = ya && ya.estado === estado ? await store.borrarMov(ya.id)
+      : await store.guardarMov({ ...(ya || { id: nuevoId(), alumno: a.id, tipo: "clase", fecha: hoy, hora, clases: 0, monto: 0, medio: "", nota: "" }), estado });
+    if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); pintarAlumnos(); return; }
+    AL.datos.movs = AL.datos.movs.filter((m) => m !== ya);
+    if (r.mov) AL.datos.movs.push(r.mov);
+    pintarAlumnos();
+    const c = cuentaAlumno(a);
+    aviso(r.mov ? `${primerNombre(a.nombre)}: ${ESTADO_CLASE[estado].toLowerCase()}. ${saldoTexto(c.saldo)}${c.saldo > 1 ? " clases" : c.saldo === 1 ? " clase" : ""}.` : `Listo: la clase de ${primerNombre(a.nombre)} quedó sin marcar.`);
+  };
+
+  // La ficha del alumno: cuántas le quedan, lo que pagó, las clases que tomó y su historial
+  const dlgAlumno = (id) => {
+    const a = AL.datos.alumnos.find((x) => x.id === id); if (!a) return;
+    const c = cuentaAlumno(a), nom = primerNombre(a.nombre);
+    const texto = c.saldo < 0 ? `Hola ${nom}, te escribo de ${NEG.nombre}. Tenés ${plural(-c.saldo, "clase", "clases")} por pagar. ¿Me pasás el pago cuando puedas? ¡Gracias!`
+      : c.saldo <= 1 ? `Hola ${nom}, te escribo de ${NEG.nombre}. ${c.saldo === 1 ? "Te queda 1 clase" : "Ya usaste todas tus clases"}. ¿Querés que te cargue las próximas?`
+      : `Hola ${nom}, te escribo de ${NEG.nombre}.`;
+    const wa = waLink({ wa: a.celular }, texto);
+    const grande = c.saldo < 0 ? `Debe <b>${-c.saldo}</b> ${-c.saldo === 1 ? "clase" : "clases"}` : c.saldo === 0 ? `No le quedan clases` : c.saldo === 1 ? `Le queda <b>1</b> clase` : `Le quedan <b>${c.saldo}</b> clases`;
+    const hist = c.ms.slice().sort(recienPrimero);
+    abrirDlg(`${cabezaDlg([a.nivel, horarioTexto(a.horario), variosProfes() ? `con ${nombreRec(a.recurso)}` : ""].filter(Boolean).join(" · ") || "Alumno", a.nombre)}
+      <div class="alu-f">
+        <p class="alu-f__saldo${saldoClase(c.saldo)}">${grande}</p>
+        ${a.activo ? "" : `<p class="alu-f__baja">No viene más: no aparece en las clases de cada día.</p>`}
+        <dl class="alu-f__datos">
+          <div><dt>Pagó en total</dt><dd>${plata(c.pagado)}<small>${c.pagos.length ? ` en ${plural(c.pagos.length, "pago", "pagos")}` : ""}</small></dd></div>
+          <div><dt>Último pago</dt><dd>${c.ult ? `${corto(c.ult.fecha)}<small>${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : "Todavía no pagó"}</dd></div>
+          <div><dt>Clases que vino</dt><dd>${c.vino}<small>${c.falto ? ` · faltó sin avisar ${c.falto === 1 ? "1 vez" : `${c.falto} veces`}` : ""}</small></dd></div>
+          <div><dt>WhatsApp</dt><dd>${a.celular ? esc(a.celular) : "<small>Sin cargar</small>"}</dd></div>
+        </dl>
+        ${a.nota ? `<p class="alu-f__nota">${esc(a.nota)}</p>` : ""}
+        <div class="acciones alu-f__acc">
+          <button type="button" class="btn btn--naranja" data-f="cobrar">${ico("plata")}Cobrar</button>
+          <button type="button" class="btn btn--line" data-f="clase">${ico("check")}Cargar clase</button>
+          ${wa ? `<a class="btn btn--line" href="${esc(wa)}" target="_blank" rel="noopener">${ico("chat")}WhatsApp</a>` : ""}
+          <button type="button" class="btn btn--ghost" data-f="editar">Cambiar datos</button>
+        </div>
+        <h3 class="alu-f__h">Pagos y clases</h3>
+        ${hist.length ? `<ul class="alu-h">${hist.map((m) => `<li class="alu-h__i${m.tipo === "pago" ? " is-pago" : ""}" data-mov="${esc(m.id)}">
+          <span class="alu-h__f">${esc(DIAS_C[dow(m.fecha)])} ${corto(m.fecha)}</span>
+          <span class="alu-h__t">${m.tipo === "pago" ? `<b>Pagó ${plata(m.monto)}</b><small>${esc([m.clases ? plural(m.clases, "clase", "clases") : "", MEDIOS[m.medio] || "", m.nota].filter(Boolean).join(" · "))}</small>`
+            : `<b><span class="alu-e is-${m.estado}">${ESTADO_CLASE[m.estado]}</span></b><small>${esc([m.hora ? `Clase de las ${m.hora}` : "Clase", m.nota].filter(Boolean).join(" · "))}</small>`}</span>
+          <button type="button" class="quitar" data-borrar-mov="${esc(m.id)}" aria-label="Borrar ${m.tipo === "pago" ? "este pago" : "esta clase"}">${ico("x")}</button></li>`).join("")}</ul>`
+          : `<p class="vacio-p">Todavía no tiene pagos ni clases cargadas.</p>`}
+        <div class="alu-f__pie" id="alu-pie"><button type="button" class="btn btn--warn" data-f="borrar">Borrar alumno</button></div>
+      </div>`);
+    $('[data-f="cobrar"]').addEventListener("click", () => dlgPago(a.id));
+    $('[data-f="clase"]').addEventListener("click", () => dlgClase(a.id));
+    $('[data-f="editar"]').addEventListener("click", () => dlgFormAlumno(a));
+    $('[data-f="borrar"]').addEventListener("click", () => {
+      $("#alu-pie").innerHTML = `<p class="alu-f__conf">Se borran también sus pagos y sus clases. ¿Borrar a ${esc(a.nombre)}?</p>
+        <button type="button" class="btn btn--warn" data-f="borrar-si">Sí, borrar</button><button type="button" class="btn btn--ghost" data-f="borrar-no">No</button>`;
+      $('[data-f="borrar-no"]').addEventListener("click", () => dlgAlumno(a.id));
+      $('[data-f="borrar-si"]').addEventListener("click", async (e) => {
+        ocupado(e.currentTarget, true, "Borrando…");
+        const r = await store.borrarAlumno(a.id);
+        if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); dlgAlumno(a.id); return; }
+        AL.datos.alumnos = AL.datos.alumnos.filter((x) => x.id !== a.id); AL.datos.movs = AL.datos.movs.filter((m) => m.alumno !== a.id);
+        cerrarDlg(); pintarAlumnos(); aviso(`Listo: ${a.nombre} ya no está en tus alumnos.`);
+      });
+    });
+    $$("[data-borrar-mov]").forEach((b) => b.addEventListener("click", () => {
+      const li = b.closest(".alu-h__i"), m = AL.datos.movs.find((x) => x.id === b.dataset.borrarMov); if (!m || li.querySelector(".alu-h__conf")) return;
+      li.insertAdjacentHTML("beforeend", `<span class="alu-h__conf">¿Borrar ${m.tipo === "pago" ? "este pago" : "esta clase"}? <button type="button" class="btn btn--warn" data-si>Sí, borrar</button><button type="button" class="btn btn--ghost" data-no>No</button></span>`);
+      li.querySelector("[data-no]").addEventListener("click", () => li.querySelector(".alu-h__conf").remove());
+      li.querySelector("[data-si]").addEventListener("click", async (e) => {
+        ocupado(e.currentTarget, true, "Borrando…");
+        const r = await store.borrarMov(m.id);
+        if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); dlgAlumno(a.id); return; }
+        AL.datos.movs = AL.datos.movs.filter((x) => x.id !== m.id);
+        pintarAlumnos(); dlgAlumno(a.id); aviso(m.tipo === "pago" ? "Listo: se borró el pago." : "Listo: se borró la clase.");
+      });
+    }));
+  };
+
+  // Sumar un alumno o cambiar sus datos (con su horario fijo: los días y la hora de su clase de todas las semanas)
+  const filaHorarioAlu = (dias, hora) => `<div class="alu-hr" data-hr>
+      <div class="alu-hr__d" role="group" aria-label="Días">${SEMANA.map((d) => `<label class="dia-chip"><input type="checkbox" value="${d}"${dias.includes(d) ? " checked" : ""} aria-label="${mayus(DIAS[d])}" /><span aria-hidden="true">${DIAS_C[d]}</span></label>`).join("")}</div>
+      <select aria-label="Hora">${opcHoras(hora || "19:00")}</select>
+      <button type="button" class="quitar" data-quitar-hr aria-label="Quitar este horario">${ico("x")}</button></div>`;
+  const dlgFormAlumno = (a) => {
+    const nuevo = !a, propio = agendaPropia(), recs = NEG.recursos;
+    // el horario, agrupado por hora: una fila por hora con sus días
+    const grupos = new Map(); (a ? a.horario : []).forEach((h) => { if (!grupos.has(h.hora)) grupos.set(h.hora, []); grupos.get(h.hora).push(h.dia); });
+    const filas = [...grupos].map(([hora, dias]) => filaHorarioAlu(dias, hora)).join("") || filaHorarioAlu([], "19:00");
+    const recDef = a ? a.recurso || "" : propio ? YO.recurso : AL.rec || (recs.length === 1 ? "" : YO.recurso && recs.some((x) => x.id === YO.recurso) ? YO.recurso : "");
+    abrirDlg(`${cabezaDlg(nuevo ? "Alumnos" : a.nombre, nuevo ? "Sumar alumno" : "Datos del alumno")}
+      <form class="nuevo" id="f-alu" novalidate>
+        <div class="field"><label for="a-nom">Nombre y apellido</label><input id="a-nom" maxlength="80" value="${esc(a ? a.nombre : "")}" autocomplete="off" required aria-describedby="a-nom-err" /><p class="field__err" id="a-nom-err" hidden>Escribí el nombre del alumno.</p></div>
+        <div class="field-row">
+          <div class="field"><label for="a-cel">WhatsApp (opcional)</label><input id="a-cel" type="tel" inputmode="tel" maxlength="30" value="${esc(a ? a.celular : "")}" placeholder="Por ejemplo, 2622 51 0000" autocomplete="off" /></div>
+          <div class="field"><label for="a-niv">Nivel (opcional)</label><input id="a-niv" maxlength="40" list="a-niveles" value="${esc(a ? a.nivel : "")}" placeholder="Por ejemplo, 6ta" autocomplete="off" /><datalist id="a-niveles">${NIVELES.map((x) => `<option value="${x}"></option>`).join("")}</datalist></div>
+        </div>
+        ${!propio && recs.length > 1 ? `<div class="field"><label for="a-rec">Profe</label><select id="a-rec"><option value="">Cualquiera del equipo</option>${recs.map((x) => `<option value="${esc(x.id)}"${x.id === recDef ? " selected" : ""}>${esc(x.nombre)}</option>`).join("")}</select></div>` : ""}
+        <fieldset class="field alu-hs"><legend>Horario fijo (opcional)</legend>
+          <p class="alu-hs__ayuda">El día y la hora de su clase de todas las semanas. Así aparece en las clases de cada día para marcar si vino.</p>
+          <div id="a-hs">${filas}</div>
+          <button type="button" class="btn btn--ghost alu-hs__mas" id="a-hs-mas">${ico("mas", "ico-mas")}Otro horario</button></fieldset>
+        <div class="field"><label for="a-nota">Nota (opcional)</label><textarea id="a-nota" rows="2" maxlength="500" placeholder="Lo que quieras acordarte: qué está trabajando, con quién viene…">${esc(a ? a.nota : "")}</textarea></div>
+        ${nuevo ? "" : `<label class="chk"><input type="checkbox" id="a-baja"${a.activo ? "" : " checked"} /> <span>No viene más (deja de aparecer en las clases de cada día)</span></label>`}
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}${nuevo ? "Sumar alumno" : "Guardar"}</button><button type="button" class="btn btn--ghost btn--lg" data-volver>${nuevo ? "Cancelar" : "Volver"}</button></div>
+      </form>`);
+    const hs = $("#a-hs");
+    const atarQuitar = () => $$("[data-quitar-hr]", hs).forEach((b) => { b.onclick = () => { if ($$("[data-hr]", hs).length > 1) b.closest("[data-hr]").remove(); else $$("input", b.closest("[data-hr]")).forEach((i) => (i.checked = false)); }; });
+    atarQuitar();
+    $("#a-hs-mas").addEventListener("click", () => { hs.insertAdjacentHTML("beforeend", filaHorarioAlu([], "19:00")); atarQuitar(); });
+    $("[data-volver]").addEventListener("click", () => (a ? dlgAlumno(a.id) : cerrarDlg()));
+    $("#f-alu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nom = $("#a-nom").value.trim().replace(/\s+/g, " ");
+      $("#a-nom-err").hidden = nom.length >= 2;
+      if (nom.length < 2) { $("#a-nom").focus(); return; }
+      const horario = [];
+      $$("[data-hr]", hs).forEach((f) => { const hora = $("select", f).value; $$("input:checked", f).forEach((i) => { const dia = +i.value; if (!horario.some((h) => h.dia === dia && h.hora === hora)) horario.push({ dia, hora }); }); });
+      const sel = $("#a-rec");
+      const x = { ...(a || { id: nuevoId(), creado: Date.now() }), nombre: nom, celular: $("#a-cel").value.trim(), nivel: $("#a-niv").value.trim(), horario,
+        nota: $("#a-nota").value.trim(), recurso: propio ? YO.recurso : sel ? sel.value : recDef, activo: !($("#a-baja") && $("#a-baja").checked) };
+      const btn = e.submitter || $('#f-alu [type="submit"]');
+      ocupado(btn, true, "Guardando…");
+      const r = await store.guardarAlumno(x);
+      ocupado(btn, false);
+      if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
+      const i = AL.datos.alumnos.findIndex((y) => y.id === r.alumno.id);
+      if (i >= 0) AL.datos.alumnos[i] = r.alumno; else AL.datos.alumnos.push(r.alumno);
+      pintarAlumnos();
+      if (nuevo) { cerrarDlg(); aviso(`Listo: ${r.alumno.nombre} ya está en tus alumnos. Cargale su primer pago desde su ficha.`); dlgAlumno(r.alumno.id); }
+      else { dlgAlumno(r.alumno.id); aviso("Listo: se guardaron los datos."); }
+    });
+    if (nuevo) $("#a-nom").focus();
+  };
+
+  // Cargar un pago: cuánto, cuándo, cómo y cuántas clases suma
+  const dlgPago = (id) => {
+    const a = AL.datos.alumnos.find((x) => x.id === id); if (!a) return;
+    const c = cuentaAlumno(a), precio = precioClase(a), hoy = ahora().fecha;
+    const cant = c.ult && c.ult.clases ? c.ult.clases : 4;
+    abrirDlg(`${cabezaDlg(a.nombre, "Cargar un pago")}
+      <form class="nuevo" id="f-pago" novalidate>
+        <p class="alu-p__saldo${saldoClase(c.saldo)}">${c.saldo < 0 ? `Debe ${plural(-c.saldo, "clase", "clases")}: se descuentan de las que pague ahora.` : `${saldoTexto(c.saldo)}${c.saldo > 1 ? " clases" : c.saldo === 1 ? " clase" : ""}.`}</p>
+        <div class="field"><label for="p-clases">Cuántas clases paga</label>
+          <div class="alu-cant"><input id="p-clases" type="number" inputmode="numeric" min="0" max="100" value="${cant}" />
+            <span class="alu-cant__at" role="group" aria-label="Atajos">${[1, 4, 8].map((n) => `<button type="button" class="btn btn--line" data-cant="${n}">${n}</button>`).join("")}</span></div></div>
+        <div class="field"><label for="p-monto">Cuánto pagó</label><div class="pre"><span aria-hidden="true">$</span><input id="p-monto" type="number" inputmode="numeric" min="0" step="100" value="${cant * precio || ""}" aria-describedby="p-ayuda" /></div>
+          <p class="alu-p__ayuda" id="p-ayuda">${precio ? `A ${plata(precio)} la clase.` : "Escribí cuánto te pagó."}</p></div>
+        <div class="field-row">
+          <div class="field"><label for="p-fecha">Día</label><input id="p-fecha" type="date" value="${hoy}" /></div>
+          <div class="field"><label for="p-medio">Cómo pagó</label><select id="p-medio">${Object.entries(MEDIOS).map(([k, t]) => `<option value="${k}"${k === ((c.ult && c.ult.medio) || "transferencia") ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+        </div>
+        <div class="field"><label for="p-nota">Nota (opcional)</label><input id="p-nota" maxlength="300" placeholder="Por ejemplo, el pack de ${MESES[+hoy.slice(5, 7) - 1]}" autocomplete="off" /></div>
+        <p class="field__err" id="p-err" hidden>Poné cuántas clases paga o cuánto pagó.</p>
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}Guardar el pago</button><button type="button" class="btn btn--ghost btn--lg" data-volver>Volver</button></div>
+      </form>`);
+    const inC = $("#p-clases"), inM = $("#p-monto");
+    let montoTocado = false;
+    inM.addEventListener("input", () => (montoTocado = true));
+    const alCambiar = () => { if (!montoTocado && precio) inM.value = Math.max(0, +inC.value || 0) * precio || ""; };
+    inC.addEventListener("input", alCambiar);
+    $$("[data-cant]").forEach((b) => b.addEventListener("click", () => { inC.value = b.dataset.cant; alCambiar(); }));
+    $("[data-volver]").addEventListener("click", () => dlgAlumno(a.id));
+    $("#f-pago").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const clases = Math.min(100, Math.max(0, Math.round(+inC.value || 0))), monto = Math.min(50000000, Math.max(0, Math.round(+inM.value || 0)));
+      $("#p-err").hidden = clases > 0 || monto > 0;
+      if (!(clases > 0 || monto > 0)) { inC.focus(); return; }
+      const btn = e.submitter || $('#f-pago [type="submit"]');
+      ocupado(btn, true, "Guardando…");
+      const r = await store.guardarMov({ id: nuevoId(), alumno: a.id, tipo: "pago", fecha: $("#p-fecha").value || hoy, hora: "", clases, monto, medio: $("#p-medio").value, estado: "", nota: $("#p-nota").value.trim() });
+      ocupado(btn, false);
+      if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
+      AL.datos.movs.push(r.mov);
+      pintarAlumnos(); dlgAlumno(a.id);
+      const s = cuentaAlumno(a).saldo;
+      aviso(`Listo: ${primerNombre(a.nombre)} pagó ${plata(monto)}. ${saldoTexto(s)}${s > 1 ? " clases" : s === 1 ? " clase" : ""}.`);
+    });
+  };
+
+  // Cargar una clase a mano (otro día, o una clase fuera de su horario fijo)
+  const dlgClase = (id) => {
+    const a = AL.datos.alumnos.find((x) => x.id === id); if (!a) return;
+    const hoy = ahora().fecha, horaDe = (f) => ((a.horario || []).find((h) => h.dia === dow(f)) || {}).hora || "";
+    abrirDlg(`${cabezaDlg(a.nombre, "Cargar una clase")}
+      <form class="nuevo" id="f-clase" novalidate>
+        <div class="seg" data-seg="clase" role="radiogroup" aria-label="Cómo fue">${["vino", "aviso", "falto"].map((k, i) =>
+          `<button type="button" role="radio" data-estado="${k}" aria-checked="${i === 0}" aria-pressed="${i === 0}">${ESTADO_CLASE[k]}</button>`).join("")}</div>
+        <p class="alu-p__ayuda">Si vino o faltó sin avisar, se descuenta de sus clases. Si avisó que no venía, no.</p>
+        <div class="field-row">
+          <div class="field"><label for="c-fecha">Día</label><input id="c-fecha" type="date" value="${hoy}" max="${hoy}" /></div>
+          <div class="field"><label for="c-hora">Hora</label><select id="c-hora"><option value="">Sin hora</option>${opcHoras(horaDe(hoy) || "")}</select></div>
+        </div>
+        <div class="field"><label for="c-nota">Nota (opcional)</label><input id="c-nota" maxlength="300" placeholder="Por ejemplo, trabajamos la volea" autocomplete="off" /></div>
+        <div class="acciones"><button type="submit" class="btn btn--ink btn--lg">${ico("check")}Guardar la clase</button><button type="button" class="btn btn--ghost btn--lg" data-volver>Volver</button></div>
+      </form>`);
+    const selH = $("#c-hora");
+    if (!horaDe(hoy)) selH.value = "";
+    let est = "vino";
+    $$("[data-estado]").forEach((b) => b.addEventListener("click", () => { est = b.dataset.estado; $$("[data-estado]").forEach((x) => { const on = x === b; x.setAttribute("aria-checked", on); x.setAttribute("aria-pressed", on); }); animarSegs(); }));
+    animarSegs();
+    $("#c-fecha").addEventListener("change", (e) => { const h = horaDe(e.target.value); if (h) selH.value = h; });
+    $("[data-volver]").addEventListener("click", () => dlgAlumno(a.id));
+    $("#f-clase").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fecha = $("#c-fecha").value || hoy, hora = selH.value;
+      const ya = AL.datos.movs.find((m) => m.tipo === "clase" && m.alumno === a.id && m.fecha === fecha && m.hora === hora);
+      const btn = e.submitter || $('#f-clase [type="submit"]');
+      ocupado(btn, true, "Guardando…");
+      const r = await store.guardarMov({ ...(ya || { id: nuevoId(), alumno: a.id, tipo: "clase", clases: 0, monto: 0, medio: "" }), fecha, hora, estado: est, nota: $("#c-nota").value.trim() || (ya ? ya.nota : "") });
+      ocupado(btn, false);
+      if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
+      AL.datos.movs = AL.datos.movs.filter((m) => m !== ya); AL.datos.movs.push(r.mov);
+      pintarAlumnos(); dlgAlumno(a.id);
+      const s = cuentaAlumno(a).saldo;
+      aviso(`Listo: ${ya ? `se cambió la clase del ${corto(fecha)}` : "se cargó la clase"}. ${saldoTexto(s)}${s > 1 ? " clases" : s === 1 ? " clase" : ""}.`);
+    });
+  };
+
   VISTAS.solicitudes = async () => {
     if (!YO || !YO.admin) return VISTAS.agenda();
     const v = $("#vista");

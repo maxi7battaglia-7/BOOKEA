@@ -24,6 +24,10 @@ Prueba el panel real (`admin.html`) contra un Postgres local con `supabase/esque
 - `deportes-e2e.js` (11/12): un club de pádel suma una cancha de fútbol en Mi negocio (cada cancha elige su deporte), la
   base lo guarda y lo da a la página, y el club aparece en Pádel y en Fútbol; la ficha pregunta "¿Qué querés jugar?" y
   cada deporte muestra solo sus canchas; su página dice "2 de pádel y 1 de fútbol".
+- `clases-e2e.js` (21/12): un profe con su negocio de clases suma alumnos en Alumnos, les cobra, carga sus clases (la
+  misma fecha y hora corrige la anterior) y borra un movimiento; la base lo guarda con sus reglas. Lu, con su agenda
+  propia, ve y cobra solo a sus alumnos (y la base no la deja cargarle nada a uno de Mati). En la página, el profe
+  aparece en Pádel → Clases y su ficha ofrece las clases, "por clase".
 - `mp-e2e.js`: el cobro de la seña con Mercado Pago de punta a punta: conectar la cuenta, cobrar con la comisión, el
   aviso firmado (y uno mal firmado), pagos rechazados y tardíos, devoluciones (y sin saldo), renovar las llaves y
   reconectar; y en el navegador, la tarjeta de Mi negocio, la pestaña que vuelve de Mercado Pago, pagar desde la
@@ -35,5 +39,6 @@ Necesita Postgres (con `su postgres`), Node (22 o más nuevo, que lee TypeScript
     node supabase/pruebas/e2e/mp-e2e.js
     node supabase/pruebas/e2e/torneos-e2e.js
     node supabase/pruebas/e2e/deportes-e2e.js
+    node supabase/pruebas/e2e/clases-e2e.js
 
 Las capturas quedan en `supabase/pruebas/e2e/capturas/` (no se suben al repo).

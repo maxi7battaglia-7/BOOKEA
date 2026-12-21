@@ -13,8 +13,8 @@
   <link rel="icon" href="marca/isotipo.svg" type="image/svg+xml" />
   <link rel="icon" href="marca/isotipo-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="marca/isotipo-192.png" />
-  <link rel="stylesheet" href="styles.css?v=37" />
-  <link rel="stylesheet" href="admin.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="admin.css?v=38" />
 </head>
 <body class="pa">
   <a class="skip" href="#vista">Saltar al contenido</a>
@@ -40,6 +40,7 @@
     <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5z"/></symbol>
     <symbol id="i-ig" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17.1" cy="6.9" r=".6"/></symbol>
     <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2L9.3 4h5.4l1.6 2.5h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-alumnos" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="m15.5 12.5 2.3 2.3 4.2-4.4"/></symbol>
     <symbol id="i-equipo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></symbol>
     <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-bandeja" viewBox="0 0 24 24"><path d="M3.5 13.5 6 5.5h12l2.5 8v5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></symbol>
@@ -82,6 +83,7 @@
         <button type="button" class="menu__i" data-vista="agenda"><svg class="ico" aria-hidden="true"><use href="#i-agenda"/></svg><span>Agenda</span></button>
         <button type="button" class="menu__i" data-vista="finanzas"><svg class="ico" aria-hidden="true"><use href="#i-plata"/></svg><span>Finanzas</span></button>
         <button type="button" class="menu__i" data-vista="clientes"><svg class="ico" aria-hidden="true"><use href="#i-clientes"/></svg><span>Clientes</span></button>
+        <button type="button" class="menu__i" data-vista="alumnos" hidden><svg class="ico" aria-hidden="true"><use href="#i-alumnos"/></svg><span>Alumnos</span></button>
         <button type="button" class="menu__i" data-vista="negocio"><svg class="ico" aria-hidden="true"><use href="#i-negocio"/></svg><span><span class="menu__largo">Mi negocio</span><span class="menu__corto">Negocio</span></span></button>
         <button type="button" class="menu__i" data-vista="torneos" hidden><svg class="ico" aria-hidden="true"><use href="#i-copa"/></svg><span>Torneos</span></button>
         <button type="button" class="menu__i menu__i--pc" data-vista="equipo" hidden><svg class="ico" aria-hidden="true"><use href="#i-equipo"/></svg><span>Equipo</span></button>
@@ -156,7 +158,7 @@
           <p>¿Todavía no tenés cuenta? Creá la de tu negocio acá mismo.</p>
           <button type="button" class="btn btn--line btn--lg btn--block" data-ir="registro">Registrarse</button>
         </div>
-        <p class="caja__demo solo-local"><b>Para probar:</b> email <code>demo@example.com</code> (canchas) o <code>barberia@example.com</code> (servicios; <code>nahuel@example.com</code> ve solo su agenda), contraseña <code>bookea2026</code>.</p>
+        <p class="caja__demo solo-local"><b>Para probar:</b> email <code>demo@example.com</code> (canchas), <code>barberia@example.com</code> (servicios; <code>nahuel@example.com</code> ve solo su agenda) o <code>profe@example.com</code> (clases de pádel, con sus alumnos), contraseña <code>bookea2026</code>.</p>
       </form>
 
       <section class="caja" id="f-espera" aria-labelledby="t-espera" hidden>
@@ -282,7 +284,7 @@
   </div>
 
   <datalist id="rubros">
-    <option value="Pádel"></option><option value="Fútbol"></option><option value="Tenis"></option>
+    <option value="Pádel"></option><option value="Fútbol"></option><option value="Tenis"></option><option value="Clases de pádel"></option>
     <option value="Barbería"></option><option value="Peluquería"></option><option value="Estética"></option>
     <option value="Consultorio"></option><option value="Gimnasio"></option><option value="Sala de ensayo"></option>
   </datalist>
@@ -290,10 +292,10 @@
   <dialog class="dlg" id="dlg" aria-labelledby="dlg-t"><div class="dlg__in" id="dlg-in"></div></dialog>
   <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
 
-  <script src="config.js?v=37"></script>
-  <script src="nube.js?v=37"></script>
-  <script src="torneos.js?v=37"></script>
-  <script src="admin.js?v=37"></script>
-  <script src="toque.js?v=37"></script>
+  <script src="config.js?v=38"></script>
+  <script src="nube.js?v=38"></script>
+  <script src="torneos.js?v=38"></script>
+  <script src="admin.js?v=38"></script>
+  <script src="toque.js?v=38"></script>
 </body>
 </html>
