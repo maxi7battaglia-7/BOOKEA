@@ -294,7 +294,7 @@
         for (const h of horario.filter((x) => x.dia === dow(f))) {
           if (usadas >= pagadas && (!dejo || diasEntre(f, hoy) > 21)) pagar(f);
           const y = r();
-          clase(f, h.hora, y < 0.84 ? "vino" : y < 0.95 ? "aviso" : "falto");
+          clase(f, h.hora, y < 0.78 ? "vino" : y < 0.9 ? "aviso" : "falto");
         }
       }
       // las que recuperó (una clase suelta cada tanto) hasta que le quedan las que dice la lista
@@ -1338,7 +1338,7 @@
       </div>
       ${filtro}
       <div class="ag">
-        <section class="card ag__main" aria-labelledby="ag-t"><h2 id="ag-t" class="sr-only">${esDia ? "Turnos por horario" : "Turnos de la semana"}</h2>${esDia ? (serv ? htmlDiaServ(f, hoy) : htmlDia(f, hoy)) : (serv ? htmlSemanaServ(f, hoy) : htmlSemana(f, hoy))}</section>
+        <section class="card ag__main" aria-labelledby="ag-t"><h2 id="ag-t" class="sr-only">${esDia ? "Turnos por horario" : "Turnos de la semana"}</h2>${esDia ? (serv ? htmlDiaServ(f, hoy) : htmlDia(f, hoy)) : (serv ? (esClases(NEG) ? htmlSemanaClases(f, hoy) : htmlSemanaServ(f, hoy)) : htmlSemana(f, hoy))}</section>
         ${htmlRiel()}
       </div>`;
     const v = $("#vista");
@@ -1546,6 +1546,27 @@
       <span><i style="background:var(--v200)"></i>La mitad o más</span><span><i style="background:var(--v)"></i>Completo</span>
       <span>Cada cuadro dice cuántos turnos hay y cuánto tiempo queda libre. Tocalo para ver ese día.</span></div>`;
     return h;
+  };
+
+  // Clases: la semana como lista, cada día con sus clases (la hora y el alumno), no solo cuántas hay
+  // (pedido del dueño, 23/12: "su agenda con todos sus turnos")
+  const htmlSemanaClases = (f, hoy) => {
+    const L = lunesDe(f), dias = [0, 1, 2, 3, 4, 5, 6].map((i) => sumar(L, i)), recs = recsAgenda(), ids = new Set(recs.map((x) => x.id)), varios = recs.length > 1;
+    if (!dias.some((d) => abiertoDe(NEG, d))) return `<p class="vacio-p">Esta semana el negocio está cerrado.</p>`;
+    const quien = (id) => (NEG.recursos.find((x) => x.id === id) || {}).nombre || "";
+    let h = `<div class="semc">`;
+    for (const d of dias) {
+      const ab = abiertoDe(NEG, d), ts = RES.filter((r) => r.fecha === d && ids.has(r.recurso) && ocupa(r) && esTurno(r)).sort((x, y) => x.hora - y.hora);
+      h += `<section class="semc__d${d === hoy.fecha ? " es-hoy" : ""}" aria-label="${esc(`${mayus(DIAS[dow(d)])} ${corto(d)}`)}">
+        <button type="button" class="semc__h" data-ir-dia="${d}"><b>${DIAS_C[dow(d)]} <small>${corto(d)}</small></b><span>${ts.length ? plural(ts.length, "clase", "clases") : ab ? "Sin clases" : "Cerrado"}</span></button>`;
+      if (ts.length) h += `<ul>${ts.map((r) => {
+        const cerrar = r.estado === "confirmada" && terminado(r, hoy), est = cerrar ? "Marcá si pagó" : etiqueta(r);
+        return `<li><button type="button" class="slot semc__t slot--${r.estado}${r.estado === "confirmada" && !r.sena ? " sin-sena" : ""}${cerrar ? " slot--cerrar" : ""}" data-res="${r.id}" aria-label="${esc(`${r.cliente}, ${DIAS[dow(d)]} a las ${aHora(r.hora)}${varios ? ` con ${quien(r.recurso)}` : ""}: ${est}`)}">
+          <span class="semc__hora">${aHora(r.hora)}${varios ? ` · ${esc(quien(r.recurso))}` : ""}</span><b>${esc(r.cliente)}</b><small class="slot__e">${est}</small></button></li>`;
+      }).join("")}</ul>`;
+      h += `</section>`;
+    }
+    return h + `</div><p class="semc__pie">Tocá una clase para verla o cambiarla, o el día para verlo entero.</p>`;
   };
 
   const htmlSemana = (f, hoy) => {
@@ -3371,7 +3392,7 @@
   // Arriba, en noche, las clases de hoy (según el horario fijo de cada alumno) para marcar con un toque quién vino. Abajo,
   // todos los alumnos con cuántas clases les quedan y su último pago; al tocar uno, su ficha con todo lo que pagó y las
   // clases que tomó. Le quedan = las pagadas − las que vino − las que faltó sin avisar (la que avisó no se descuenta).
-  const AL = { datos: null, q: "", filtro: "todos", rec: "" };
+  const AL = { datos: null, q: "", filtro: "todos", rec: "", pagosN: 8 };
   const ESTADO_CLASE = { vino: "Vino", aviso: "Avisó que no venía", falto: "Faltó sin avisar" };
   const MEDIOS = { efectivo: "Efectivo", transferencia: "Transferencia", mercadopago: "Mercado Pago", otro: "Otro" };
   const NIVELES = ["Principiante", "8va", "7ma", "6ta", "5ta", "4ta", "3ra", "2da", "1ra"];
@@ -3382,9 +3403,18 @@
     const clases = ms.filter((m) => m.tipo === "clase");
     const pagadas = pagos.reduce((s, m) => s + (+m.clases || 0), 0), usadas = clases.filter((m) => m.estado !== "aviso").length;
     return { ms, pagos, saldo: pagadas - usadas, pagado: pagos.reduce((s, m) => s + (+m.monto || 0), 0), ult: pagos[0] || null,
-      vino: clases.filter((m) => m.estado === "vino").length, falto: clases.filter((m) => m.estado === "falto").length };
+      pagadas, vino: clases.filter((m) => m.estado === "vino").length, falto: clases.filter((m) => m.estado === "falto").length,
+      aviso: clases.filter((m) => m.estado === "aviso").length };
   };
   const saldoTexto = (s) => (s < 0 ? `Debe ${plural(-s, "clase", "clases")}` : s === 0 ? "Sin clases" : s === 1 ? "Le queda 1" : `Le quedan ${s}`);
+  // Asistencia (pedido del dueño, 23/12: "cuántas veces fue y cuántas faltó")
+  const veces = (n) => (n === 1 ? "1 vez" : `${n} veces`);
+  const fueTexto = (c) => (c.vino ? `Fue ${veces(c.vino)}` : "Todavía no vino");
+  const faltoTexto = (c) => {
+    const t = c.falto + c.aviso;
+    if (!t) return "No faltó nunca";
+    return `Faltó ${veces(t)}${c.aviso === t ? ", con aviso" : !c.aviso ? " sin avisar" : ` · avisó ${c.aviso}`}`;
+  };
   const saldoClase = (s) => (s < 0 ? " is-debe" : s <= 1 ? " is-poca" : "");
   // "Mar y Jue 19:00 · Sáb 10:00"
   const horarioTexto = (hs) => {
@@ -3468,6 +3498,11 @@
           <p class="herr__cuenta" id="al-cuenta" aria-live="polite"></p>
         </div>
         <ul class="alu-lista" id="al-lista"></ul>
+      </section>
+      <section class="card alu-pagos" aria-labelledby="ap-t">
+        <div class="card__head"><div><h2 id="ap-t">Últimos pagos</h2><p class="card__sub">Quién te pagó, cuándo y cómo. Tocá uno para ver al alumno.</p></div></div>
+        <ul class="alu-pagos__l" id="ap-lista"></ul>
+        <button type="button" class="btn btn--ghost alu-pagos__mas" id="ap-mas" hidden>Ver más pagos</button>
       </section>` : `<section class="card tor-vacio"><h2>Todavía no sumaste alumnos</h2><ol class="tor-pasos">
           <li><b>Sumá a cada alumno</b> con su WhatsApp, su nivel y el día y la hora de su clase de todas las semanas.</li>
           <li><b>Cargá lo que te paga:</b> cuánto, cuándo, cómo y cuántas clases suma (una, un pack de 4 o de 8, el mes).</li>
@@ -3477,6 +3512,22 @@
     $$(".alu-hoy [data-alu]").forEach((b) => b.addEventListener("click", () => dlgAlumno(b.dataset.alu)));
     $$("[data-marca]").forEach((b) => b.addEventListener("click", () => marcarClase(b)));
     if (!todos.length) return;
+    const pintarPagos = () => {
+      const ids = new Map(als.map((a) => [a.id, a]));
+      const ps = AL.datos.movs.filter((m) => m.tipo === "pago" && ids.has(m.alumno)).sort(recienPrimero);
+      // en la compu, de a dos columnas que se leen de arriba abajo (el más nuevo arriba a la izquierda)
+      $("#ap-lista").style.setProperty("--filas", Math.ceil(Math.min(ps.length, AL.pagosN) / 2) || 1);
+      $("#ap-lista").innerHTML = ps.length ? ps.slice(0, AL.pagosN).map((m) => { const a = ids.get(m.alumno); return `<li>
+          <button type="button" class="alu-pg" data-alu="${esc(a.id)}">
+            <span class="alu-pg__f">${mayus(DIAS_C[dow(m.fecha)])} ${corto(m.fecha)}</span>
+            <span class="alu-pg__n"><b>${esc(a.nombre)}</b><small>${esc([m.clases ? plural(m.clases, "clase", "clases") : "", MEDIOS[m.medio] || "", puedeElegir ? nombreRec(a.recurso) : ""].filter(Boolean).join(" · "))}</small></span>
+            <b class="alu-pg__m">${plata(m.monto)}</b></button></li>`; }).join("")
+        : `<li class="vacio-p">Todavía no cargaste ningún pago.</li>`;
+      $("#ap-mas").hidden = ps.length <= AL.pagosN;
+      $$("#ap-lista [data-alu]").forEach((b) => b.addEventListener("click", () => dlgAlumno(b.dataset.alu)));
+    };
+    pintarPagos();
+    $("#ap-mas").addEventListener("click", () => { AL.pagosN += 8; pintarPagos(); });
     const pintarLista = () => {
       const q = AL.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
       const filas = als.map((a) => ({ a, c: cuentaAlumno(a) }));
@@ -3493,6 +3544,7 @@
           <button type="button" class="alu__b" data-alu="${esc(a.id)}">
             <span class="pro-av" aria-hidden="true">${esc(iniciales(a.nombre))}</span>
             <span class="alu__n"><b>${esc(a.nombre)}</b><small>${esc([a.nivel, horarioTexto(a.horario) || "Sin horario fijo", puedeElegir ? nombreRec(a.recurso) : ""].filter(Boolean).join(" · "))}</small></span>
+            <span class="alu__asis"><b>${fueTexto(c)}</b><small${c.falto ? ' class="is-falto"' : ""}>${faltoTexto(c)}</small></span>
             <span class="alu__pago">${c.ult ? `<b>${plata(c.ult.monto)}</b><small>Pagó el ${corto(c.ult.fecha)}${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : `<small>Todavía no pagó</small>`}</span>
             <span class="alu-saldo${a.activo ? saldoClase(c.saldo) : " is-baja"}">${a.activo ? saldoTexto(c.saldo) : "No viene más"}</span>
           </button>
@@ -3538,8 +3590,10 @@
         ${a.activo ? "" : `<p class="alu-f__baja">No viene más: no aparece en las clases de cada día.</p>`}
         <dl class="alu-f__datos">
           <div><dt>Pagó en total</dt><dd>${plata(c.pagado)}<small>${c.pagos.length ? ` en ${plural(c.pagos.length, "pago", "pagos")}` : ""}</small></dd></div>
-          <div><dt>Último pago</dt><dd>${c.ult ? `${corto(c.ult.fecha)}<small>${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : "Todavía no pagó"}</dd></div>
-          <div><dt>Clases que vino</dt><dd>${c.vino}<small>${c.falto ? ` · faltó sin avisar ${c.falto === 1 ? "1 vez" : `${c.falto} veces`}` : ""}</small></dd></div>
+          <div><dt>Último pago</dt><dd>${c.ult ? `${corto(c.ult.fecha)}<small> · ${plata(c.ult.monto)}${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : "Todavía no pagó"}</dd></div>
+          <div><dt>Clases que pagó</dt><dd>${c.pagadas}<small>${c.pagadas ? ` · usó ${c.vino + c.falto}` : ""}</small></dd></div>
+          <div><dt>Fue a clase</dt><dd>${veces(c.vino)}</dd></div>
+          <div><dt>Faltó</dt><dd>${c.falto + c.aviso ? veces(c.falto + c.aviso) : "Nunca"}<small>${c.falto + c.aviso ? ` · ${[c.aviso ? `avisó ${c.aviso}` : "", c.falto ? `sin avisar ${c.falto}` : ""].filter(Boolean).join(", ")}` : ""}</small></dd></div>
           <div><dt>WhatsApp</dt><dd>${a.celular ? esc(a.celular) : "<small>Sin cargar</small>"}</dd></div>
         </dl>
         ${a.nota ? `<p class="alu-f__nota">${esc(a.nota)}</p>` : ""}

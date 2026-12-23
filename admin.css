@@ -1695,14 +1695,18 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .alu-lista { display: grid; }
 .alu { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--regla); }
 .alu:first-child { border-top: 0; }
-.alu__b { flex: 1; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 2px 14px; padding: 12px 8px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--tx); text-align: left; font: inherit; }
+.alu__b { flex: 1; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr) 172px 212px 124px; align-items: center; gap: 2px 14px; padding: 12px 8px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--tx); text-align: left; font: inherit; }
 .alu__b .pro-av { width: 36px; height: 36px; font-size: 13px; }
 .alu.is-baja .pro-av { background: var(--raised-2); color: var(--tx-2); }
 .alu__n { min-width: 0; display: grid; gap: 2px; }
 .alu__n b { font-size: 16px; }
 .alu.is-baja .alu__n b { color: var(--tx-2); }
-.alu__n small, .alu__pago small { font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alu__n small, .alu__pago small, .alu__asis small { font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .alu__pago { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+/* cuántas veces fue y cuántas faltó (23/12) */
+.alu__asis { display: grid; gap: 2px; min-width: 0; font-variant-numeric: tabular-nums; }
+.alu__asis b { font-size: 15px; font-weight: 600; }
+.alu__asis small.is-falto { color: var(--n-tinta); }
 .alu__pago b { font-size: 15px; }
 .alu-saldo { justify-self: end; padding: 4px 11px; border-radius: 999px; background: var(--v100); color: var(--v-tinta); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .alu-saldo.is-poca { background: var(--n50); color: var(--n-tinta); }
@@ -1773,4 +1777,52 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .alu__cobrar { display: none; }
   .alu-f__datos { grid-template-columns: minmax(0, 1fr); }
   .alu-h__i { grid-template-columns: 62px minmax(0, 1fr) auto; }
+}
+
+/* Alumnos: "Últimos pagos" (23/12, pedido del dueño: "quién le pagó, cuándo") */
+.alu-pagos__l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--filas, 1), auto); grid-auto-flow: column; column-gap: 32px; margin: 4px 0 0; padding: 0; list-style: none; }
+.alu-pagos__l > li { border-top: 1px solid var(--regla); }
+.alu-pagos__l > li.vacio-p { grid-column: 1 / -1; border: 0; }
+.alu-pg { width: 100%; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 6px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--tx); text-align: left; font: inherit; cursor: pointer; }
+.alu-pg__f { font-size: 13px; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.alu-pg__n { min-width: 0; display: grid; gap: 1px; }
+.alu-pg__n b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alu-pg__n small { font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alu-pg__m { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--v-tinta); }
+@media (hover: hover) and (pointer: fine) { .alu-pg:hover { background: var(--v50); } }
+.alu-pg:focus-visible { outline: 3px solid var(--v); outline-offset: 2px; }
+.alu-pagos__mas { margin-top: 10px; }
+@media (max-width: 900px) { .alu-pagos__l { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } }
+@media (max-width: 720px) {
+  .alu__asis { grid-column: 2 / 4; grid-row: 3; display: block; font-size: 13px; color: var(--tx-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .alu__asis b { font-size: 13px; font-weight: 600; color: var(--tx); }
+  .alu__asis b + small::before { content: " · "; }
+  .alu-pg { grid-template-columns: 70px minmax(0, 1fr) auto; padding: 10px 2px; }
+}
+
+/* Clases: la semana como lista, cada día con sus clases (23/12) */
+.semc { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.semc__d { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.semc__h { display: grid; gap: 1px; padding: 6px 4px 8px; border: 0; border-bottom: 1px solid var(--regla); border-radius: 0; background: none; color: var(--tx); text-align: left; font: inherit; cursor: pointer; }
+.semc__h b { font-size: 15px; }
+.semc__h b small { font-size: 13px; font-weight: 500; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.semc__h > span { font-size: 13px; color: var(--tx-2); }
+.semc__d.es-hoy .semc__h { border-bottom: 2px solid var(--v); }
+.semc__d.es-hoy .semc__h b, .semc__d.es-hoy .semc__h b small { color: var(--v-tinta); }
+@media (hover: hover) and (pointer: fine) { .semc__h:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.semc__h:focus-visible { outline: 3px solid var(--v); outline-offset: 2px; border-radius: var(--r-ctl); }
+.semc__d ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.slot.semc__t { width: 100%; min-height: 0; padding: 8px 10px; gap: 1px; }
+.semc__hora { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot.semc__t b { font-size: 14px; }
+.slot.semc__t .slot__e { font-size: 12px; }
+.semc__pie { margin: 14px 0 0; font-size: 13px; color: var(--tx-2); }
+@media (max-width: 1100px) {
+  .semc { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .semc__d { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--regla); }
+  .semc__d:first-child { border-top: 0; }
+  .semc__h { align-content: start; padding: 4px 0; border-bottom: 0; }
+  .semc__d.es-hoy .semc__h { border-bottom: 0; }
+  .semc__h b small { display: block; }
+  .semc__d > .semc__h:only-child { grid-column: 1 / -1; grid-template-columns: 76px auto; align-items: center; gap: 10px; }
 }

@@ -78,12 +78,34 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       const salir = async () => { await toca('#salir'); await p.waitForSelector('#f-ingresar:not([hidden])'); };
       await entrar('profe@example.com');
       ok(await p.isVisible('.menu__i[data-vista="alumnos"]'), `${w}: el profe ve Alumnos en el menú`);
+      // la agenda de la semana: cada clase con su hora y el alumno (23/12)
+      await toca('.menu__i[data-vista="agenda"]'); await p.waitForTimeout(500);
+      await toca('[data-modo="semana"]'); await p.waitForTimeout(500);
+      const sem = await p.$$eval('.semc__d', (l) => l.map((d) => [...d.querySelectorAll('.semc__t')].map((b) => b.querySelector('.semc__hora').textContent + ' ' + b.querySelector('b').textContent)));
+      ok(sem.length === 7 && sem.flat().length > 0 && sem.flat().every((t) => /^\d\d:\d\d · (Mati|Lu) \S+/.test(t)), `${w}: la semana del profe lista cada clase con la hora, el profe y el alumno (${sem.flat().length} clases, ej. ${sem.flat()[0]})`);
+      await toca('.semc__t >> nth=0'); await p.waitForTimeout(400);
+      ok(await p.isVisible('.dlg'), `${w}: tocando una clase de la semana se abre el turno`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      await toca('.semc__h >> nth=0'); await p.waitForTimeout(400);
+      ok((await p.getAttribute('[data-modo="dia"]', 'aria-pressed')) === 'true' && !(await p.$('.semc')), `${w}: tocando el día se ve ese día entero`);
       await toca('.menu__i[data-vista="alumnos"]'); await p.waitForTimeout(700);
       ok((await p.textContent('#vista h1')) === 'Alumnos' && await p.isVisible('.card.alu-hoy'), `${w}: Alumnos abre con el bloque de las clases de hoy`);
       const filas = await p.$$eval('#al-lista .alu', (l) => l.map((x) => ({ n: x.querySelector('.alu__n b').textContent, s: x.querySelector('.alu-saldo').textContent, pago: x.querySelector('.alu__pago').textContent })));
       ok(filas.length === 11, `${w}: el profe ve a sus 11 alumnos (${filas.length})`);
       ok(filas.every((f) => /^(Le quedan? \d+|Debe \d+ clases?|Sin clases)$/.test(f.s)), `${w}: cada alumno dice cuántas clases le quedan o cuántas debe`);
       ok(filas.every((f) => /\$\s?[\d.]+Pagó el \d{1,2}\/\d{1,2}/.test(f.pago)), `${w}: cada alumno dice cuánto pagó y cuándo`);
+      const asisT = await p.$$eval('#al-lista .alu__asis', (l) => l.map((x) => x.textContent));
+      ok(asisT.length === 11 && asisT.every((t) => /^(Fue (1 vez|\d+ veces)|Todavía no vino)(No faltó nunca|Faltó (1 vez|\d+ veces)(, con aviso| sin avisar| · avisó \d+))$/.test(t)), `${w}: cada alumno dice cuántas veces fue y cuántas faltó (ej. ${asisT[1]})`);
+      ok(asisT.some((t) => /Faltó/.test(t)), `${w}: se ve quién faltó`);
+      // los últimos pagos: quién pagó, cuándo y cuánto
+      const pgs = await p.$$eval('#ap-lista .alu-pg', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+      ok(pgs.length === 8 && pgs.every((t) => /^\S+ \d{1,2}\/\d{1,2} .+ \$\s?[\d.]+$/.test(t)), `${w}: "Últimos pagos" muestra los 8 más nuevos con el día y el monto (ej. ${pgs[0]})`);
+      await toca('#ap-mas'); await p.waitForTimeout(300);
+      ok((await p.$$eval('#ap-lista .alu-pg', (l) => l.length)) > 8, `${w}: "Ver más pagos" suma los anteriores`);
+      const quienPago = await p.$eval('#ap-lista .alu-pg', (b) => b.querySelector('.alu-pg__n b').textContent);
+      await toca('#ap-lista .alu-pg >> nth=0'); await p.waitForTimeout(400);
+      ok(await p.isVisible('.dlg') && (await p.textContent('.dlg h2, .dlg h1, .dlg')).includes(quienPago), `${w}: tocando un pago se abre la ficha de ${quienPago}`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       const deben = filas.filter((f) => /^Debe/.test(f.s)).length;
       await toca('#al-filtro [data-filtro="deben"]'); await p.waitForTimeout(300);
       ok((await p.$$eval('#al-lista .alu', (l) => l.length)) === deben && deben > 0, `${w}: el filtro Deben muestra a los ${deben} que deben clases`);
@@ -94,6 +116,10 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
 
       // la ficha de Agus: pagar y que le queden clases
       const fila = (n) => p.$$eval('#al-lista .alu', (l, n) => { const x = l.find((y) => y.querySelector('.alu__n b').textContent === n); return x ? x.querySelector('.alu-saldo').textContent : ''; }, n);
+      const asis = (n) => p.$$eval('#al-lista .alu', (l, n) => { const x = l.find((y) => y.querySelector('.alu__n b').textContent === n).querySelector('.alu__asis').textContent;
+        const num = (re) => { const m = x.match(re); return m ? (m[1] === '1 vez' ? 1 : parseInt(m[1], 10)) : 0; };
+        return { fue: num(/Fue (1 vez|\d+)/), falto: num(/Faltó (1 vez|\d+)/) }; }, n);
+      const asis0 = await asis('Agus Molina');
       const antes = await fila('Agus Molina');
       await p.$$eval('#al-lista .alu__b', (l) => l.find((x) => x.textContent.includes('Agus Molina')).click()); await p.waitForTimeout(400);
       ok(await p.isVisible('.dlg [data-f="cobrar"]') && /Pagó en total/.test(await p.textContent('.dlg')), `${w}: la ficha de Agus muestra lo que pagó (${antes})`);
@@ -111,9 +137,13 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       await toca('.dlg [data-f="clase"]'); await p.waitForSelector('#f-clase');
       await toca('[data-estado="aviso"]'); await toca('#f-clase button[type="submit"]'); await p.waitForTimeout(600);
       ok((await fila('Agus Molina')) === `Le quedan ${esperado}`, `${w}: una clase en la que avisó que no venía no se descuenta`);
+      const asis1 = await asis('Agus Molina');
+      ok(asis1.falto === asis0.falto + 1 && asis1.fue === asis0.fue, `${w}: la clase en que avisó suma una falta (faltó ${asis0.falto} → ${asis1.falto})`);
+      ok(/avis/.test(await p.$eval('.dlg', (d) => [...d.querySelectorAll('.alu-f__datos div')].find((x) => /Faltó/.test(x.textContent)).textContent)), `${w}: la ficha dice que avisó`);
       await toca('.dlg [data-f="clase"]'); await p.waitForSelector('#f-clase');
       await toca('[data-estado="vino"]'); await toca('#f-clase button[type="submit"]'); await p.waitForTimeout(600);
       ok((await fila('Agus Molina')) === `Le quedan ${esperado - 1}`, `${w}: una clase a la que vino se descuenta (${await fila('Agus Molina')})`);
+      ok((await asis('Agus Molina')).fue === asis0.fue + 1, `${w}: la clase a la que vino suma una vez que fue`);
       // borrar ese movimiento (el más reciente queda primero)
       await toca('.dlg [data-borrar-mov]'); await p.waitForSelector('.dlg [data-si]');
       await toca('.dlg [data-si]'); await p.waitForTimeout(600);
