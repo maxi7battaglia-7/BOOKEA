@@ -1349,7 +1349,7 @@
       return avisoCu(msj(res.error));
     }
     if (res.turno.estado === "pendiente") return irAMercadoPago(res.turno, ov, v, r); // el negocio cobra la seña de verdad
-    ov.innerHTML = `<div class="mpov__in"><div class="okc"><svg class="icon"><use href="#i-check"/></svg></div><h2>¡Turno confirmado!</h2><p>${sin ? "Este lugar no pide seña: lo pagás en el lugar." : v.real ? "Bookea está en prueba: no se cobró la seña." : "Es una demo: no se cobró nada."}</p></div>`;
+    ov.innerHTML = `<div class="mpov__in"><div class="okc"><svg class="icon tilde-dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>¡Turno confirmado!</h2><p>${sin ? "Este lugar no pide seña: lo pagás en el lugar." : v.real ? "Bookea está en prueba: no se cobró la seña." : "Es una demo: no se cobró nada."}</p></div>`;
     if (v.real) ocupar(v, r); // ya está en su agenda
     await espera(reduce ? 300 : 1200);
     S.turnos = S.turnos.concat(res.turno); S.res = null; S.vencida = null; guardar(); reloj();
@@ -1428,7 +1428,7 @@
     const enEspera = st.espera && lista.find((x) => x.id === st.espera && x.estado === "pendiente");
     const aviso = enEspera ? `<div class="okban okban--espera"><span class="okban__ic"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span><div><b>${st.pago === "error" ? "La seña todavía no se pagó" : "Tu pago se está procesando"}</b><span>${st.pago === "error" ? `Probá de nuevo antes de las ${horaDe(enEspera.vence)}: hasta entonces te guardamos el turno.` : "Cuando Mercado Pago lo acredite, el turno queda confirmado y te llega el mail. Si no se acredita, probá de nuevo desde acá."}</span></div><button type="button" class="btn btn--primary btn--s" data-act="mp-pagar" data-id="${enEspera.id}">Pagar seña</button></div>` : "";
     const nuevosSin = st.nuevos && lista.filter((x) => st.nuevos.includes(x.id)).every(sinSena);
-    const listo = st.nuevos ? `<div class="okban"><span class="okban__ic"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>¡Listo, tu turno está confirmado!</b><span>Te mandamos los datos por mail a ${esc(S.yo.email)}. ${nuevosSin ? "Lo pagás en el lugar." : "El resto lo pagás en el lugar."}</span></div><button type="button" class="btn btn--ink btn--s" data-go="home" data-focus="pick">Reservar otro turno</button></div>` : "";
+    const listo = st.nuevos ? `<div class="okban okban--listo"><span class="okban__ic"><svg class="icon tilde-dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>¡Listo, tu turno está confirmado!</b><span>Te mandamos los datos por mail a ${esc(S.yo.email)}. ${nuevosSin ? "Lo pagás en el lugar." : "El resto lo pagás en el lugar."}</span></div><button type="button" class="btn btn--ink btn--s" data-go="home" data-focus="pick">Reservar otro turno</button></div>` : "";
     root.innerHTML = `<h1>Mis turnos</h1><p class="sub">${esperan.length ? "Tus turnos: los confirmados y los que esperan el pago de la seña." : lista.some(sinSena) ? "Tus turnos confirmados." : "Tus turnos confirmados, con la seña ya paga."}</p>${aviso}${listo}<div class="mt"><div class="mt__lista">` + lista.map((it) => {
       const v = lugarDeTurno(it), R = RUBROS[v.rubro], svc = v.svcs.find((s) => s.id === it.svc) || v.svcs[0], pasado = cuando(it).getTime() + 3600e3 < ahora;
       if (it.estado === "pendiente") return `<article class="tcard tcard--espera"><div class="tcard__h"><span class="code">${it.code}</span><span class="status status--espera">Esperando el pago</span></div>
@@ -1541,7 +1541,7 @@
   const TT = window.BookeaTorneos;
   let TORNEOS = [];
   const cargaTorneos = TT && CU.torneos ? CU.torneos().then((r) => { if (r && r.ok) TORNEOS = r.lista || []; }).catch(() => {}) : Promise.resolve();
-  const TS = { club: "", link: "", t: null, cargado: false, cat: "", ok: "", timer: 0 };
+  const TS = { club: "", link: "", t: null, cargado: false, cat: "", ok: "", timer: 0, nueva: null };
   const parejasCat = (t, cat) => (t.parejas || []).filter((p) => p.cat === cat);
   const estadoTorneo = (t) => {
     const est = (t.categorias || []).map((c) => TT.estado(c, parejasCat(t, c.id)));
@@ -1633,6 +1633,9 @@
     : htmlPartidoT(p))).join("")}</ul></div>`;
   function htmlCategoria(t, cat) {
     const ps = parejasCat(t, cat.id), calc = TT.calcular(cat, ps), f = calc.formato;
+    // la pareja que se acaba de anotar llega a la lista (una vez, apenas se inscribe)
+    const tn = TS.nueva, fresca = !!tn && tn.cat === cat.id && Date.now() - tn.t < 6000;
+    const nueva = fresca ? ps.map((p) => p.j1 === tn.j1 && p.j2 === tn.j2).lastIndexOf(true) : -1;
     const nom = (id) => { const p = ps.find((x) => x.id === id); return p ? TT.nombre(p) : ""; };
     const fmt = f.tipo === "eliminacion" ? "Eliminación directa" : f.tipo === "liga" ? "Todos contra todos" : `Zonas de ${f.tam} y después cuadro`;
     if (!calc.sorteado) {
@@ -1640,9 +1643,9 @@
       return `<div class="trn-ins">
         <section class="trn-box" aria-labelledby="trn-l"><h2 id="trn-l">${esc(cat.nombre)} · ${ps.length === 1 ? "1 pareja anotada" : `${ps.length} parejas anotadas`}</h2>
           <p class="trn-sub">${fmt}${+cat.cupo > 0 ? ` · cupo de ${+cat.cupo} parejas` : ""}. El cuadro se arma con un sorteo cuando cierra la inscripción.</p>
-          ${ps.length ? `<ol class="trn-pars">${ps.map((p) => `<li>${esc(TT.nombre(p))}</li>`).join("")}</ol>` : `<p class="trn-sub trn-sub--vacio">Todavía no hay parejas anotadas en esta categoría.</p>`}</section>
+          ${ps.length ? `<ol class="trn-pars">${ps.map((p, i) => `<li${i === nueva ? ' class="is-nueva"' : ""}>${esc(TT.nombre(p))}</li>`).join("")}</ol>` : `<p class="trn-sub trn-sub--vacio">Todavía no hay parejas anotadas en esta categoría.</p>`}</section>
         <section class="trn-box trn-form" aria-labelledby="trn-f">
-          ${TS.ok ? `<div class="trn-ok" role="status">${TS.ok}</div>` : ""}
+          ${TS.ok ? `<div class="trn-ok${fresca ? " is-nueva" : ""}" role="status"><span class="trn-ok__ic"><svg class="icon tilde-dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div>${TS.ok}</div></div>` : ""}
           ${abierta ? `<h2 id="trn-f">Inscribí tu pareja</h2>
             <form id="f-insc" novalidate data-t="${esc(t.id)}" data-cat="${esc(cat.id)}">
               <label class="field"><span>Jugador o jugadora 1</span><input name="j1" maxlength="60" autocomplete="name" required /></label>
@@ -1710,6 +1713,7 @@
       if (r.error === "inscripcion-cerrada" || r.error === "cupo-lleno") traerTorneo();
       return;
     }
+    TS.nueva = { cat: f.dataset.cat, j1, j2, t: Date.now() };
     TS.ok = `<b>¡Listo! ${esc(j1)} y ${esc(j2)} quedaron anotados.</b> El sorteo se hace cuando cierra la inscripción: volvé a esta página para ver tu zona y los horarios.`;
     if (document.activeElement) document.activeElement.blur();
     await traerTorneo();

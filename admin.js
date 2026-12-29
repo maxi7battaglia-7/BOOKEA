@@ -3392,7 +3392,12 @@
   // Arriba, en noche, las clases de hoy (según el horario fijo de cada alumno) para marcar con un toque quién vino. Abajo,
   // todos los alumnos con cuántas clases les quedan y su último pago; al tocar uno, su ficha con todo lo que pagó y las
   // clases que tomó. Le quedan = las pagadas − las que vino − las que faltó sin avisar (la que avisó no se descuenta).
-  const AL = { datos: null, q: "", filtro: "todos", rec: "", pagosN: 8 };
+  const AL = { datos: null, q: "", filtro: "todos", rec: "", pagosN: 8, recien: null };
+  // lo que acaba de cambiar (una clase marcada, un pago, una clase cargada) se mueve una vez al volver a pintar
+  const RECIEN_MS = 1500;
+  const marcarRecien = (alumno, mov) => { AL.recien = { alumno, mov: mov || "", t: Date.now() }; };
+  const esRecien = (alumno) => !!AL.recien && AL.recien.alumno === alumno && Date.now() - AL.recien.t < RECIEN_MS;
+  const movRecien = (mov) => !!AL.recien && !!mov && AL.recien.mov === mov && Date.now() - AL.recien.t < RECIEN_MS;
   const ESTADO_CLASE = { vino: "Vino", aviso: "Avisó que no venía", falto: "Faltó sin avisar" };
   const MEDIOS = { efectivo: "Efectivo", transferencia: "Transferencia", mercadopago: "Mercado Pago", otro: "Otro" };
   const NIVELES = ["Principiante", "8va", "7ma", "6ta", "5ta", "4ta", "3ra", "2da", "1ra"];
@@ -3465,10 +3470,10 @@
     const faltan = l.filter((x) => !x.mov).length;
     const fila = (x, marcar) => {
       const c = cuentas.get(x.a.id) || cuentaAlumno(x.a);
-      return `<li class="alu-hoy__c"><span class="alu-hoy__h">${esc(x.hora || "—")}</span>
+      return `<li class="alu-hoy__c${esRecien(x.a.id) ? " recien" : ""}"><span class="alu-hoy__h">${esc(x.hora || "—")}</span>
         <button type="button" class="alu-hoy__q" data-alu="${esc(x.a.id)}"><b>${esc(x.a.nombre)}</b><small>${esc([saldoTexto(c.saldo), x.a.nivel, variosProfes() ? nombreRec(x.a.recurso) : ""].filter(Boolean).join(" · "))}</small></button>
         ${marcar ? `<span class="alu-marca" role="group" aria-label="¿Vino ${esc(x.a.nombre)}?">${["vino", "aviso", "falto"].map((e) =>
-          `<button type="button" data-marca="${e}" data-alu-id="${esc(x.a.id)}" data-hora="${esc(x.hora)}" aria-pressed="${x.mov && x.mov.estado === e ? "true" : "false"}" title="${ESTADO_CLASE[e]}">${{ vino: "Vino", aviso: "Avisó", falto: "Faltó" }[e]}</button>`).join("")}</span>` : ""}</li>`;
+          `<button type="button" data-marca="${e}" data-alu-id="${esc(x.a.id)}" data-hora="${esc(x.hora)}" aria-pressed="${x.mov && x.mov.estado === e ? "true" : "false"}"${x.mov && x.mov.estado === e && movRecien(x.mov.id) ? ' class="recien"' : ""} title="${ESTADO_CLASE[e]}">${{ vino: "Vino", aviso: "Avisó", falto: "Faltó" }[e]}</button>`).join("")}</span>` : ""}</li>`;
     };
     return `<section class="card alu-hoy" aria-labelledby="ah-t">
       <div class="alu-hoy__a">
@@ -3546,7 +3551,7 @@
             <span class="alu__n"><b>${esc(a.nombre)}</b><small>${esc([a.nivel, horarioTexto(a.horario) || "Sin horario fijo", puedeElegir ? nombreRec(a.recurso) : ""].filter(Boolean).join(" · "))}</small></span>
             <span class="alu__asis"><b>${fueTexto(c)}</b><small${c.falto ? ' class="is-falto"' : ""}>${faltoTexto(c)}</small></span>
             <span class="alu__pago">${c.ult ? `<b>${plata(c.ult.monto)}</b><small>Pagó el ${corto(c.ult.fecha)}${c.ult.medio ? ` · ${MEDIOS[c.ult.medio]}` : ""}</small>` : `<small>Todavía no pagó</small>`}</span>
-            <span class="alu-saldo${a.activo ? saldoClase(c.saldo) : " is-baja"}">${a.activo ? saldoTexto(c.saldo) : "No viene más"}</span>
+            <span class="alu-saldo${a.activo ? saldoClase(c.saldo) : " is-baja"}${esRecien(a.id) ? " recien" : ""}"><span>${a.activo ? saldoTexto(c.saldo) : "No viene más"}</span></span>
           </button>
           <button type="button" class="btn btn--line alu__cobrar" data-cobrar="${esc(a.id)}" aria-label="Cobrarle a ${esc(a.nombre)}">Cobrar</button></li>`).join("")
         : `<li class="vacio-p">${AL.filtro === "deben" && !q ? "Nadie debe clases." : AL.filtro === "pocas" && !q ? "A nadie le quedan pocas clases." : "No hay alumnos con ese nombre o número."}</li>`;
@@ -3569,6 +3574,7 @@
     if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); pintarAlumnos(); return; }
     AL.datos.movs = AL.datos.movs.filter((m) => m !== ya);
     if (r.mov) AL.datos.movs.push(r.mov);
+    marcarRecien(a.id, r.mov && r.mov.id);
     pintarAlumnos();
     const c = cuentaAlumno(a);
     aviso(r.mov ? `${primerNombre(a.nombre)}: ${ESTADO_CLASE[estado].toLowerCase()}. ${saldoTexto(c.saldo)}${c.saldo > 1 ? " clases" : c.saldo === 1 ? " clase" : ""}.` : `Listo: la clase de ${primerNombre(a.nombre)} quedó sin marcar.`);
@@ -3586,7 +3592,7 @@
     const hist = c.ms.slice().sort(recienPrimero);
     abrirDlg(`${cabezaDlg([a.nivel, horarioTexto(a.horario), variosProfes() ? `con ${nombreRec(a.recurso)}` : ""].filter(Boolean).join(" · ") || "Alumno", a.nombre)}
       <div class="alu-f">
-        <p class="alu-f__saldo${saldoClase(c.saldo)}">${grande}</p>
+        <p class="alu-f__saldo${saldoClase(c.saldo)}${esRecien(a.id) ? " recien" : ""}">${grande}</p>
         ${a.activo ? "" : `<p class="alu-f__baja">No viene más: no aparece en las clases de cada día.</p>`}
         <dl class="alu-f__datos">
           <div><dt>Pagó en total</dt><dd>${plata(c.pagado)}<small>${c.pagos.length ? ` en ${plural(c.pagos.length, "pago", "pagos")}` : ""}</small></dd></div>
@@ -3604,7 +3610,7 @@
           <button type="button" class="btn btn--ghost" data-f="editar">Cambiar datos</button>
         </div>
         <h3 class="alu-f__h">Pagos y clases</h3>
-        ${hist.length ? `<ul class="alu-h">${hist.map((m) => `<li class="alu-h__i${m.tipo === "pago" ? " is-pago" : ""}" data-mov="${esc(m.id)}">
+        ${hist.length ? `<ul class="alu-h">${hist.map((m) => `<li class="alu-h__i${m.tipo === "pago" ? " is-pago" : ""}${movRecien(m.id) ? " recien" : ""}" data-mov="${esc(m.id)}">
           <span class="alu-h__f">${esc(DIAS_C[dow(m.fecha)])} ${corto(m.fecha)}</span>
           <span class="alu-h__t">${m.tipo === "pago" ? `<b>Pagó ${plata(m.monto)}</b><small>${esc([m.clases ? plural(m.clases, "clase", "clases") : "", MEDIOS[m.medio] || "", m.nota].filter(Boolean).join(" · "))}</small>`
             : `<b><span class="alu-e is-${m.estado}">${ESTADO_CLASE[m.estado]}</span></b><small>${esc([m.hora ? `Clase de las ${m.hora}` : "Clase", m.nota].filter(Boolean).join(" · "))}</small>`}</span>
@@ -3736,6 +3742,7 @@
       ocupado(btn, false);
       if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
       AL.datos.movs.push(r.mov);
+      marcarRecien(a.id, r.mov.id);
       pintarAlumnos(); dlgAlumno(a.id);
       const s = cuentaAlumno(a).saldo;
       aviso(`Listo: ${primerNombre(a.nombre)} pagó ${plata(monto)}. ${saldoTexto(s)}${s > 1 ? " clases" : s === 1 ? " clase" : ""}.`);
@@ -3775,6 +3782,7 @@
       ocupado(btn, false);
       if (!r.ok) { aviso(MENSAJES[r.error] || MENSAJES.otro); return; }
       AL.datos.movs = AL.datos.movs.filter((m) => m !== ya); AL.datos.movs.push(r.mov);
+      marcarRecien(a.id, r.mov.id);
       pintarAlumnos(); dlgAlumno(a.id);
       const s = cuentaAlumno(a).saldo;
       aviso(`Listo: ${ya ? `se cambió la clase del ${corto(fecha)}` : "se cargó la clase"}. ${saldoTexto(s)}${s > 1 ? " clases" : s === 1 ? " clase" : ""}.`);

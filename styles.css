@@ -50,9 +50,13 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
-  --t-press: 140ms;
-  --t-hover: 180ms;
-  --t-ui: 240ms;
+  /* Escala de movimiento (la misma de la página, en sitio.css): cada animación usa un paso */
+  --t-press: 140ms;   /* apretar */
+  --t-hover: 180ms;   /* pasar el mouse: color, borde */
+  --t-ui: 240ms;      /* cambios de estado: pestañas, interruptores */
+  --t-panel: 360ms;   /* lo que se mueve: menús, avisos, ventanas */
+  --t-lento: 560ms;   /* lo que se destapa: fotos, acordeones */
+  --t-escena: 760ms;  /* entradas: subir a su lugar, la persiana */
   color-scheme: light;
 }
 
@@ -95,7 +99,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 12px 18px; border-radius: var(--r); border: 0;
   font-size: var(--s-s); font-weight: 600; text-decoration: none; white-space: nowrap;
-  transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, border-color var(--t-hover) ease, color 220ms ease;
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, border-color var(--t-hover) ease, color var(--t-ui) ease;
 }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.6; cursor: progress; transform: none; }
@@ -104,7 +108,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 .btn--ink { background: var(--ink); color: var(--ground); }
 .btn--ink::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--teal);
-  clip-path: inset(0 100% 0 0); transition: clip-path 380ms var(--ease-out);
+  clip-path: inset(0 100% 0 0); transition: clip-path var(--t-panel) var(--ease-out);
 }
 .btn--orange { background: var(--orange); color: var(--ink); }
 .btn--line { background: var(--ground); color: var(--ink); border: 1px solid var(--control); } /* taste-skill-ignore: botón secundario */
@@ -118,7 +122,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 @media (hover: hover) and (pointer: fine) {
   .btn--ink:hover, .btn--ink:active { color: var(--ink); }
   .btn--ink:hover::before { clip-path: inset(0 0 0 0); }
-  .btn--ink:active::before { clip-path: inset(0 0 0 0); transition-duration: 160ms; }
+  .btn--ink:active::before { clip-path: inset(0 0 0 0); transition-duration: var(--t-hover); }
   .btn--ink:disabled { color: var(--ground); }
   .btn--ink:disabled::before { clip-path: inset(0 100% 0 0); }
   .btn--orange:hover { background: var(--orange-strong); }
@@ -127,10 +131,10 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 /* Pantallas táctiles (clases que pone toque.js): sin barrido. Al tocar, el botón se aprieta; al soltar
    se agranda un poco, se levanta, y el verde agua queda un momento antes de apagarse despacio. */
 @media (hover: none), (pointer: coarse) {
-  .btn--ink::before { clip-path: none; opacity: 0; transition: opacity 360ms ease; }
+  .btn--ink::before { clip-path: none; opacity: 0; transition: opacity var(--t-panel) ease; }
   .btn:active, .mini:active, .call__copy:active { transform: none; }
   :is(.btn, .mini, .call__copy, .rubro, .hora) {
-    transition: scale 320ms var(--ease-rebote), translate 320ms var(--ease-rebote), background-color 360ms ease, border-color 360ms ease, color 360ms ease;
+    transition: scale var(--t-panel) var(--ease-rebote), translate var(--t-panel) var(--ease-rebote), background-color var(--t-panel) ease, border-color var(--t-panel) ease, color var(--t-panel) ease;
   }
   :is(.btn, .mini, .call__copy, .rubro, .hora).is-apreta { scale: 0.95; transition-duration: 90ms, 90ms, 60ms, 60ms, 60ms; }
   :is(.btn, .mini, .call__copy, .rubro, .hora).is-suelta { scale: 1.06; translate: 0 -2px; }
@@ -176,7 +180,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 }
 .mosaico > *::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  transition: background-color 280ms ease, box-shadow 280ms ease;
+  transition: background-color var(--t-ui) ease, box-shadow var(--t-ui) ease;
 }
 .m-vidrio::after {
   background: rgba(245, 247, 250, 0.14);
@@ -204,7 +208,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 .nav .btn--ink.nav__cta {
   background: rgba(255, 255, 255, 0.12); color: var(--ground);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3); /* taste-skill-ignore: canto del vidrio */
-  transition: opacity 600ms var(--ease-out), transform var(--t-press) var(--ease-out), color 260ms ease, box-shadow 260ms ease;
+  transition: opacity var(--t-lento) var(--ease-out), transform var(--t-press) var(--ease-out), color var(--t-ui) ease, box-shadow var(--t-ui) ease;
 }
 /* Al pasar el cursor (o al tocarlo en el celular), un fondo verde agua barre desde el logo hacia la palabra,
    la B se inclina con un rebote y la palabra pasa a noche. Al apretar, todo se achica un poco.
@@ -217,10 +221,10 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 .brand::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; background: var(--teal);
   clip-path: inset(0 100% 0 0 round 10px);
-  transition: clip-path 380ms var(--ease-out);
+  transition: clip-path var(--t-panel) var(--ease-out);
 }
 .brand__mark { width: 32px; height: 32px; transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.brand__word { transition: color 260ms ease; }
+.brand__word { transition: color var(--t-ui) ease; }
 .brand:active { scale: 0.96; }
 @media (hover: hover) and (pointer: fine) {
   .brand:hover::before { clip-path: inset(0 0 0 0 round 10px); }
@@ -228,7 +232,7 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
   .brand:hover .brand__word { color: var(--ink); }
 }
 @media (hover: hover) and (pointer: fine) {
-  .brand:active::before { clip-path: inset(0 0 0 0 round 10px); transition-duration: 200ms; }
+  .brand:active::before { clip-path: inset(0 0 0 0 round 10px); transition-duration: var(--t-hover); }
   .brand:active .brand__mark { transform: rotate(-8deg) scale(1.08); }
   .brand:active .brand__word { color: var(--ink); }
 }
@@ -243,14 +247,14 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 .nav__links a {
   font-size: var(--s-s); text-decoration: none; border-radius: var(--r);
   padding: 10px 14px; /* área de toque de 24px o más */
-  transition: color 260ms ease;
+  transition: color var(--t-ui) ease;
 }
 /* Links y "Sumá tu negocio": el verde agua barre de izquierda a derecha, como en el logo */
 .nav__links a, .nav .nav__cta { position: relative; isolation: isolate; }
 .nav__links a::before, .nav .nav__cta::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: var(--teal);
   clip-path: inset(0 100% 0 0 round var(--r));
-  transition: clip-path 380ms var(--ease-out);
+  transition: clip-path var(--t-panel) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .nav__links a:hover, .nav .btn--ink.nav__cta:hover { color: var(--ink); }
@@ -259,22 +263,22 @@ h1, h2, h3 { font-family: var(--f-display); font-stretch: var(--display-ancho); 
 }
 @media (hover: hover) and (pointer: fine) {
   .nav__links a:active, .nav .btn--ink.nav__cta:active { color: var(--ink); }
-  .nav__links a:active::before, .nav .nav__cta:active::before { clip-path: inset(0 0 0 0 round var(--r)); transition-duration: 200ms; }
+  .nav__links a:active::before, .nav .nav__cta:active::before { clip-path: inset(0 0 0 0 round var(--r)); transition-duration: var(--t-hover); }
 }
 /* Pantallas táctiles (pedido del dueño): el barrido no llegaba a completarse antes de cambiar de página.
    Al tocar (clases que pone script.js): se aprieta, al soltar se agranda un poco y se levanta,
    y el verde agua queda un momento antes de apagarse despacio. Sin barrido. */
 @media (hover: none), (pointer: coarse) {
   .brand::before, .nav__links a::before, .nav .nav__cta::before {
-    clip-path: none; opacity: 0; transition: opacity 360ms ease;
+    clip-path: none; opacity: 0; transition: opacity var(--t-panel) ease;
   }
   .js.nav-lista .nav > *, .nav__links a {
-    transition: opacity 600ms var(--ease-out), translate 320ms var(--ease-rebote), scale 320ms var(--ease-rebote), color 360ms ease, box-shadow 360ms ease;
+    transition: opacity var(--t-lento) var(--ease-out), translate var(--t-panel) var(--ease-rebote), scale var(--t-panel) var(--ease-rebote), color var(--t-panel) ease, box-shadow var(--t-panel) ease;
   }
   .brand:active { scale: 1; }
   :is(.brand, .nav__links a, .nav .nav__cta):is(.is-apreta, .is-suelta) { color: var(--ink); }
   :is(.brand, .nav__links a, .nav .nav__cta):is(.is-apreta, .is-suelta)::before { opacity: 1; transition-duration: 60ms; }
-  :is(.brand, .nav__links a, .nav .nav__cta).is-apreta { scale: 0.94; transition-duration: 600ms, 90ms, 90ms, 60ms, 60ms; }
+  :is(.brand, .nav__links a, .nav .nav__cta).is-apreta { scale: 0.94; transition-duration: var(--t-lento), 90ms, 90ms, 60ms, 60ms; }
   :is(.brand, .nav__links a, .nav .nav__cta).is-suelta { scale: 1.07; translate: 0 -2px; }
   .brand:is(.is-apreta, .is-suelta) .brand__word { color: var(--ink); }
   .nav .btn--ink.nav__cta:is(.is-apreta, .is-suelta) { box-shadow: inset 0 0 0 1px var(--teal); } /* taste-skill-ignore: canto del vidrio */
@@ -336,7 +340,7 @@ html:not(.js) .elegido { display: none; }
 .rubro {
   position: relative; display: grid; grid-template-rows: auto auto; width: 100%; padding: 0; border: 0; text-align: left;
   border-radius: var(--r); overflow: hidden; background: var(--raised); color: var(--ink);
-  transition: scale 320ms var(--ease-rebote), translate 320ms var(--ease-rebote);
+  transition: scale var(--t-panel) var(--ease-rebote), translate var(--t-panel) var(--ease-rebote);
 }
 .rubro__foto, .elegido__foto { position: relative; display: block; overflow: hidden; background: var(--raised-2); }
 .rubro__foto { aspect-ratio: 3 / 4; }
@@ -346,18 +350,18 @@ img[src*="r-barberia."] { object-position: 50% 0%; }
 img[src*="r-padel."] { object-position: 50% 30%; }
 .rubro__foto::after, .elegido__foto::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: rgba(31, 160, 140, 0); mix-blend-mode: color; transition: background-color 280ms ease;
+  background: rgba(31, 160, 140, 0); mix-blend-mode: color; transition: background-color var(--t-ui) ease;
 }
 .rubro__n {
   position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 44px; padding: 0 12px; font-size: 15px; font-weight: 600; white-space: nowrap;
-  transition: color 260ms ease;
+  transition: color var(--t-ui) ease;
 }
 .rubro__n::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--teal);
-  clip-path: inset(0 100% 0 0); transition: clip-path 380ms var(--ease-out);
+  clip-path: inset(0 100% 0 0); transition: clip-path var(--t-panel) var(--ease-out);
 }
-.rubro__n::after { content: "→"; color: var(--orange-strong); transition: transform var(--t-ui) var(--ease-out), color 260ms ease; }
+.rubro__n::after { content: "→"; color: var(--orange-strong); transition: transform var(--t-ui) var(--ease-out), color var(--t-ui) ease; }
 .rubro:focus-visible { outline-offset: 2px; }
 .rubro:focus-visible .rubro__foto::after { background: rgba(31, 160, 140, 1); }
 @media (hover: hover) and (pointer: fine) {
@@ -365,10 +369,10 @@ img[src*="r-padel."] { object-position: 50% 30%; }
   .rubro:hover .rubro__foto::after { background: rgba(31, 160, 140, 1); }
   .rubro:hover .rubro__n::before { clip-path: inset(0 0 0 0); }
   .rubro:hover .rubro__n::after { transform: translateX(3px); color: var(--ink); }
-  .rubro:active { scale: 1; transition-duration: 120ms; }
+  .rubro:active { scale: 1; transition-duration: var(--t-press); }
 }
 @media (hover: none), (pointer: coarse) {
-  .rubro__n::before { clip-path: none; opacity: 0; transition: opacity 360ms ease; }
+  .rubro__n::before { clip-path: none; opacity: 0; transition: opacity var(--t-panel) ease; }
   .rubro:is(.is-apreta, .is-suelta) { z-index: 1; }
   .rubro:is(.is-apreta, .is-suelta) .rubro__foto::after { background: rgba(31, 160, 140, 1); transition-duration: 60ms; }
   .rubro:is(.is-apreta, .is-suelta) .rubro__n::before { opacity: 1; transition-duration: 60ms; }
@@ -669,7 +673,7 @@ select {
   .js .m-vb { transition-delay: 350ms; }    .js .m-barbero { transition-delay: 395ms; }
   .js .m-tenis { transition-delay: 440ms; }    .js .m-paletas { transition-delay: 485ms; }
   /* 2) baja el menú */
-  .js .nav > * { opacity: 0.001; transform: translateY(-10px); transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out), scale var(--t-press) var(--ease-out); }
+  .js .nav > * { opacity: 0.001; transform: translateY(-10px); transition: opacity var(--t-lento) var(--ease-out), transform var(--t-lento) var(--ease-out), scale var(--t-press) var(--ease-out); }
   .js.is-ready .nav > * { opacity: 1; transform: none; }
   .js .nav > :nth-child(1) { transition-delay: 300ms; }
   .js .nav > :nth-child(2) { transition-delay: 360ms; }
@@ -679,13 +683,13 @@ select {
   .js .hero__title .w > span { transform: translateY(108%); transition: transform 900ms var(--ease-expo); transition-delay: calc(380ms + var(--i, 0) * 60ms); }
   .js .is-loaded .hero__title .w > span { transform: none; }
   /* 4) texto, botón y pista */
-  .js .hero__copy > * { opacity: 0.001; transform: translateY(18px); transition: opacity 800ms var(--ease-expo), transform 800ms var(--ease-expo); transition-delay: 620ms; }
+  .js .hero__copy > * { opacity: 0.001; transform: translateY(18px); transition: opacity var(--t-escena) var(--ease-expo), transform var(--t-escena) var(--ease-expo); transition-delay: 620ms; }
   .js .hero__copy > :nth-child(2) { transition-delay: 690ms; }
   .js .hero__copy > :nth-child(3) { transition-delay: 760ms; }
   .js .hero__copy > :nth-child(4) { transition-delay: 830ms; }
   .js .is-loaded .hero__copy > * { opacity: 1; transform: none; }
   /* las preguntas entran una tras otra */
-  .js .preguntas li { opacity: 0.001; transform: translateY(14px); transition: opacity 700ms var(--ease-expo), transform 700ms var(--ease-expo); }
+  .js .preguntas li { opacity: 0.001; transform: translateY(14px); transition: opacity var(--t-escena) var(--ease-expo), transform var(--t-escena) var(--ease-expo); }
   .js .is-loaded .preguntas li { opacity: 1; transform: none; }
   .js .preguntas li:nth-child(1) { transition-delay: 760ms; } .js .preguntas li:nth-child(2) { transition-delay: 830ms; }
   .js .preguntas li:nth-child(3) { transition-delay: 900ms; } .js .preguntas li:nth-child(4) { transition-delay: 970ms; }
@@ -697,7 +701,7 @@ select {
   .is-entra > :nth-child(4) { animation-delay: 150ms; }
   @keyframes paso-in { from { opacity: 0; transform: translateX(var(--desde, 18px)); } to { opacity: 1; transform: none; } }
 
-  .js .rise { opacity: 0.15; transform: translateY(24px); transition: opacity 800ms var(--ease-expo), transform 800ms var(--ease-expo); transition-delay: var(--d, 0ms); }
+  .js .rise { opacity: 0.15; transform: translateY(24px); transition: opacity var(--t-escena) var(--ease-expo), transform var(--t-escena) var(--ease-expo); transition-delay: var(--d, 0ms); }
   .js .rise.is-in { opacity: 1; transform: none; }
 
   .m-foto img { animation: asentar 2200ms var(--ease-soft) both; }
@@ -717,13 +721,13 @@ select {
 .splash__b { width: clamp(96px, 12vw, 132px); height: auto; overflow: hidden; }
 .splash__word { font-family: var(--f-display); font-stretch: var(--display-ancho); font-weight: 600; font-size: var(--s-l); letter-spacing: -0.03em; line-height: 1; }
 .sp-asta, .sp-verde, .sp-naranja { transform-box: fill-box; }
-.splash.is-out { opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 0s linear 300ms; }
+.splash.is-out { opacity: 0; visibility: hidden; transition: opacity var(--t-panel) ease, visibility 0s linear var(--t-panel); }
 @media (prefers-reduced-motion: no-preference) {
   /* 1) crece el asta  2) bajan el verde y sube el naranja hasta la diagonal  3) aparece el nombre */
-  .sp-asta { transform-origin: 50% 100%; animation: sp-asta 520ms var(--ease-expo) both; }
-  .sp-verde { animation: sp-verde 640ms var(--ease-expo) 260ms both; }
-  .sp-naranja { animation: sp-naranja 640ms var(--ease-expo) 360ms both; }
-  .splash__word { animation: sp-word 600ms var(--ease-expo) 720ms both; }
+  .sp-asta { transform-origin: 50% 100%; animation: sp-asta var(--t-lento) var(--ease-expo) both; }
+  .sp-verde { animation: sp-verde var(--t-lento) var(--ease-expo) 260ms both; }
+  .sp-naranja { animation: sp-naranja var(--t-lento) var(--ease-expo) 360ms both; }
+  .splash__word { animation: sp-word var(--t-lento) var(--ease-expo) 720ms both; }
   @keyframes sp-asta { from { transform: scaleY(0); } to { transform: none; } }
   @keyframes sp-verde { from { transform: translateY(-100%); } to { transform: none; } }
   @keyframes sp-naranja { from { transform: translateY(100%); } to { transform: none; } }
@@ -731,7 +735,7 @@ select {
   /* salida: la pantalla sube como una persiana */
   .splash.is-out {
     opacity: 1; visibility: hidden; clip-path: inset(0 0 100% 0);
-    transition: clip-path 760ms var(--ease-in-out), visibility 0s linear 760ms;
+    transition: clip-path var(--t-escena) var(--ease-in-out), visibility 0s linear var(--t-escena);
   }
   /* el mosaico espera a que suba la persiana */
   .js:not(.is-ready) .m-foto img { animation-play-state: paused; }
