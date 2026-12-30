@@ -48,6 +48,7 @@
 .pa .btn:active { transform: scale(0.97); }
 .pa .btn--lg { min-height: 48px; padding: 0 22px; font-size: 16px; }
 .pa .btn--sm { min-height: 34px; padding: 0 12px; font-size: 14px; }
+.pa .btn--ico { width: 34px; padding: 0; justify-content: center; }
 .pa .btn--ink { background: var(--tx); color: #fff; }
 .pa .btn--ink::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--v);
@@ -574,7 +575,7 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .fz-movs__pie { margin-top: auto; padding-top: 4px; }
 
 /* ---------- Tablas ---------- */
-.tabla-wrap { overflow-x: auto; }
+.tabla-wrap { overflow-x: auto; container: tabla / inline-size; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 .tabla th { text-align: left; font-weight: 500; color: var(--tx-2); font-size: 13px; padding: 8px 12px; white-space: nowrap; }
 .tabla td { padding: 12px; border-top: 1px solid var(--regla); vertical-align: middle; } /* taste-skill-ignore: tabla */
@@ -587,6 +588,34 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .tabla .cli small { display: block; font-weight: 400; font-size: 13px; color: var(--tx-2); }
 @media (hover: hover) and (pointer: fine) { .tabla tbody tr { transition: background-color var(--t-ui) ease; } .tabla tbody tr:hover { background: var(--v50); } }
 .chip-e { display: inline-block; vertical-align: 2px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--cream); color: var(--tx); margin-left: 6px; }
+/* Clientes (30/12, pedido del dueño: "hay demasiada separación, que quede más sofisticado y ordenado") */
+.tabla--cli { --cli-av: 32px; }
+.tabla--cli td { padding-block: 10px; }
+.cli__q { display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+.cli__q .pro-av { flex: none; width: var(--cli-av); height: var(--cli-av); background: var(--v100); color: var(--v-tinta); }
+.cli__n { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cli__nom { min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
+.cli__n .chip-e { flex: none; margin-left: 0; }
+.tabla--cli .cli-wa { width: 1%; text-align: right; }
+.tabla--cli .cli-wa .ico { color: var(--v-tinta); }
+/* Una tabla en tarjetas pasa a renglones cuando su caja es angosta (el celular, una tablet o una ventana chica), no solo
+   en el celular: así nunca se parte un nombre en dos ni queda algo cortado a la derecha (30/12) */
+@container tabla (max-width: 720px) {
+  .tabla--cards thead { display: none; }
+  .tabla--cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 4px; border-top: 1px solid var(--regla); } /* taste-skill-ignore: tabla */
+  .tabla--cards tr:first-child { border-top: 0; }
+  .tabla--cards td { border: 0; padding: 0; }
+  .tabla--cards td:first-child { grid-column: 1; }
+  .tabla--cards td.num:last-of-type, .tabla--cards .dato-1 { grid-column: 2; grid-row: 1; text-align: right; }
+  .tabla--cards .dato-2 { grid-column: 1 / -1; font-size: 13px; color: var(--tx-2); }
+  .tabla--cards .solo-pc { display: none; }
+  .tabla--cards .solo-cel { display: block; }
+  /* Clientes: arriba las iniciales, el nombre, lo que dejó y WhatsApp; abajo, a todo el ancho, lo que hizo */
+  .tabla--cli tr { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; }
+  .tabla--cli .cli-total { grid-column: 2; grid-row: 1; }
+  .tabla--cli .cli-wa { grid-column: 3; grid-row: 1; }
+  .tabla--cli .dato-2 { grid-column: 1 / -1; grid-row: 2; padding-left: calc(var(--cli-av) + 12px); }
+}
 .chip-n { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--n50); color: var(--n-tinta); }
 .herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
 .herr__cuenta { margin-left: auto; font-size: 14px; color: var(--tx-2); }
@@ -1004,15 +1033,6 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .dlg { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 92dvh; }
   .dlg__in { padding: 20px 16px max(20px, env(safe-area-inset-bottom, 0px)); }
   .pa .field-row { grid-template-columns: 1fr; }
-  .tabla--cards thead { display: none; }
-  .tabla--cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 4px; border-top: 1px solid var(--regla); } /* taste-skill-ignore: tabla */
-  .tabla--cards tr:first-child { border-top: 0; }
-  .tabla--cards td { border: 0; padding: 0; }
-  .tabla--cards td:first-child { grid-column: 1; }
-  .tabla--cards td.num:last-of-type, .tabla--cards .dato-1 { grid-column: 2; grid-row: 1; text-align: right; }
-  .tabla--cards .dato-2 { grid-column: 1 / -1; font-size: 13px; color: var(--tx-2); }
-  .tabla--cards .solo-pc { display: none; }
-  .tabla--cards .solo-cel { display: block; }
   .herr__cuenta { margin-left: 0; width: 100%; }
   .buscar-w { width: 100%; }
   .dia { grid-template-columns: 52px repeat(var(--n), minmax(118px, 1fr)); gap: 5px; }
@@ -1170,6 +1190,7 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .pa .btn, .pa .btn--sm, .seg button, .lado__salir, .nav-fecha button { min-height: 44px; }
   .pa .link, .pa summary.link { display: inline-flex; align-items: center; min-height: 44px; }
   .tabla a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pa .btn--ico { width: 44px; }
   .chk { min-height: 44px; }
 }
 

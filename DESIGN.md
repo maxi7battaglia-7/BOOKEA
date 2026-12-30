@@ -268,6 +268,13 @@ textos que se entiendan en cada cuadro.
   ("Ocupaste el 49 % de los horarios", "127 turnos de hoy en adelante, se cobran en el lugar"). En Clientes van en un solo
   contenedor dividido; en Finanzas, en tarjetas (abajo). "Cobrado" es la cifra más grande y su cambio dice contra qué días
   (naranja si baja, verde si sube).
+- **La lista de Clientes (30/12, pedido del dueño: "hay demasiada separación en este apartado, hacelo para que quede más
+  sofisticado y de manera más ordenada"):** cada cliente en un renglón: sus iniciales en un círculo verde agua pálido, el
+  nombre (sin partirse; si es muy largo, con "…"), la etiqueta "Fijo" al lado, las cifras alineadas y WhatsApp como un botón
+  chico de un solo ícono (`btn--ico`, con su nombre para los lectores de pantalla). Las tablas en tarjetas (`tabla--cards`:
+  Clientes y los cobros de Finanzas) pasan a renglones según el ancho de su caja (`@container tabla`, hasta 720 px), no
+  solo en el celular: en una tablet o una ventana angosta nada se corta ni se parte. En renglones, cada cliente va en dos:
+  arriba las iniciales, el nombre, lo que dejó y WhatsApp; abajo, a todo el ancho, lo que hizo.
 - **Finanzas en tarjetas (pedido del dueño, 19/11: "que ocupen menos espacio y se vean en una sola pantalla la mayoría",
   hecho con `anti-ui-slop` y `dataviz`).** A 1440×900 entra todo sin bajar:
   - Fila 1: **Cobrado** (8 de 12 columnas) con su gráfico adentro, "Un día promedio" y "Mejor día"; a la derecha **Últimos
