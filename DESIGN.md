@@ -803,6 +803,24 @@ Pedido del dueño a partir de un reel sobre transitions.dev ("las animaciones").
   - *Panel, Alumnos:* al marcar Vino / Avisó / Faltó, el botón tocado y el número de clases del alumno hacen "pop" (como el turno recién cambiado de la agenda) y el número nuevo sube a su lugar. Al cobrar o cargar una clase, en la ficha el número grande sube con un rebote y el pago o la clase nueva llega a "Pagos y clases" con un verde agua que se apaga (`AL.recien`, 1,5 s).
 
 
+## Las 13 animaciones (30/12, pedido del dueño)
+Pedido: "button press, tab indicator, number counter, expanding cards, magnetic buttons, mouse spotlight, icon morphing, expanding buttons, slide direction, animated sorting, drag and drop, interruptible animations, animated undo: quiero que tenga todo esto". Lo común está en `movimiento.js` y `movimiento.css` (los cargan la página y el panel, antes de `cuenta.js` y de `admin.js`); el toque, en `toque.js`; dónde va cada una, en `sitio.js` y `admin.js`. Reglas de todas: la escala de tiempos de arriba (`--t-*`), se pueden interrumpir (si la persona cambia de idea a mitad de camino, siguen desde donde están), se apagan con "reducir movimiento" y lo que se ve siempre es el dato de verdad (un número que cuenta tiene el valor final en el texto desde el primer momento; una ventana se cierra al instante y lo que vuelve es una copia).
+1. **Apretar:** con el mouse, todo lo que se toca se hunde un poco al apretar y vuelve con un rebote (en el celular ya lo hacía `toque.js`).
+2. **Indicador que viaja:** el fondo del elegido se desliza de uno a otro: días y rubros de los resultados, rubros del inicio, días de la ficha, la barra de abajo (una rayita naranja), el menú del panel y "Qué agenda ver". Se marca con `data-ind` y lo arma solo `movimiento.js`; los días y rubros de los resultados ya no se rehacen al elegir (`pintarGrupo`), así el color de las letras cambia con el fondo.
+3. **Números que cuentan:** la seña y el precio del aviso verde, los horarios libres de la agenda, lo cobrado en Finanzas, las cifras de Clientes y de Alumnos y "Le quedan" de la ficha del alumno. Cuentan desde el número que se veía antes (`data-contar`, `numVivo` en el panel).
+4. **Tarjeta que se abre:** en la página, la foto y el nombre de la tarjeta viajan a la ficha (View Transitions, donde el navegador lo tiene); en el panel, el turno se abre creciendo desde donde se lo tocó.
+5. **Imán:** con el mouse, el botón principal (Buscar turnos, Crear mi cuenta, Sumá tu negocio y el naranja del panel) se acerca un poco al cursor y vuelve con un rebote.
+6. **Luz del mouse:** en los bloques noche (Atención personalizada en la página; Próximo turno, Finanzas, las cifras y los otros bloques noche del panel) una luz crema muy suave sigue al cursor. Es la única excepción a "sin brillos" de la marca: al 7 %, solo con mouse.
+7. **Íconos que cambian:** "Copiar" pasa a una tilde dibujada; "Ver" la contraseña es un ojo que parpadea y se tacha (en la página y en el panel; los campos de contraseña sin botón lo reciben solos); el + de las preguntas gira.
+8. **Botones que se expanden:** las ventanas (cancelar un turno, mis datos, la contraseña, todas las del panel) crecen desde el botón que las abrió y vuelven a él al cerrarse, también con Escape.
+9. **Dirección:** el día siguiente o la semana siguiente entra desde la derecha y el anterior desde la izquierda (resultados, ficha, agenda, calendario del panel).
+10. **Ordenar con movimiento:** al filtrar los resultados, buscar u ordenar Clientes y filtrar Alumnos, cada fila viaja a su lugar nuevo y las nuevas aparecen de a una (`data-k`).
+11. **Arrastrar y soltar (panel, canchas, vista Día):** un turno se arrastra a un horario libre de una cancha del mismo deporte; con el mouse, al moverlo; en el celular, manteniéndolo apretado. Solo los turnos cargados en el panel que todavía no empezaron: los del link no (el cliente tiene ese turno en bookea.ar) ni los fijos. La forma sin arrastrar es **"Cambiar de horario"** en el turno: marca los horarios libres (también de otro día) y con un toque se mueve.
+12. **Interrumpibles:** las preguntas de la parte para negocios y los desplegables del panel se abren con su altura y, si se tocan a mitad de camino, vuelven desde donde están; abrir una pregunta cierra la otra.
+13. **Deshacer:** el aviso del panel trae "Deshacer" con una barra que se acorta (6 s) al mover un turno, al marcar Pagado o No vino y al marcar una clase de Alumnos; lo deshecho vuelve a su lugar con movimiento. Nunca para cancelar un turno (manda mails y devuelve señas).
+
+Prueba: `node pruebas/movimiento.js` (las 13 en la compu y en el celular, con mouse y con el dedo, y con "reducir movimiento").
+
 ## Revisión de seguridad y calidad del código (30/12)
 
 Pedido del dueño (29/12): "todas las programaciones deben cumplir la ISO 27001 y la 5055". Lo que cambia a la vista:
