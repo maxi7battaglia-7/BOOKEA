@@ -2108,4 +2108,20 @@ begin
   raise notice 'OK  alumnos: otro negocio y alguien sin cuenta no ven ni tocan los alumnos de un profe';
 end $$;
 
+-- =============== La foto de perfil solo puede ser una imagen (revisión de seguridad del 30/12) ===============
+-- (la regla es de la tabla: vale para cualquiera que guarde, también con el panel o la API directa)
+do $$
+declare f text;
+begin
+  update public.negocios set foto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' where id = current_setting('prueba.neg_a')::uuid;
+  select foto into f from public.negocios where id = current_setting('prueba.neg_a')::uuid;
+  assert f like 'data:image/jpeg;base64,%', 'la foto de verdad no se guardó: ' || coalesce(left(f, 30), 'nada');
+  begin
+    update public.negocios set foto = '"><img src=x onerror=alert(1)>' where id = current_setting('prueba.neg_a')::uuid;
+    raise exception 'FALLA: se guardó como foto algo que no es una imagen';
+  exception when check_violation then null;
+  end;
+  raise notice 'OK  la foto de perfil solo puede ser una imagen: lo demás la base no lo guarda';
+end $$;
+
 \echo 'Todas las pruebas del esquema pasaron.'

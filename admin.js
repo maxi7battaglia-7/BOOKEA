@@ -10,6 +10,9 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // La foto de perfil de un negocio es una imagen chica dentro del texto (achicarFoto): solo se muestra si es eso
+  const FOTO_PERFIL = /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i;
+  const fotoPerfil = (u) => (FOTO_PERFIL.test(u || "") ? u : "");
   const plata = (n) => "$ " + Math.round(n).toLocaleString("es-AR");
   const compacto = new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 });
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -882,7 +885,7 @@
   const pintarLado = () => {
     $("#lado-neg").textContent = NEG.nombre;
     $("#lado-det").textContent = [NEG.rubro, NEG.ciudad].filter(Boolean).join(" · ") || "Completá los datos en Mi negocio";
-    $("#lado-mono").innerHTML = NEG.foto ? `<img src="${NEG.foto}" alt="" />` : esc(iniciales(NEG.nombre));
+    $("#lado-mono").innerHTML = fotoPerfil(NEG.foto) ? `<img src="${fotoPerfil(NEG.foto)}" alt="" />` : esc(iniciales(NEG.nombre));
     $("#lado-av").textContent = iniciales(YO.nombre || YO.email).slice(0, 1);
     $("#lado-user").innerHTML = `<b>${esc(YO.nombre || "Tu cuenta")}</b>${esc(YO.email)}`;
   };
@@ -2450,7 +2453,7 @@
       <form class="ng" id="f-neg" novalidate>
           ${tarjeta("ng-0", "negocio", "Tu negocio", "Lo primero que ven tus clientes al reservar.", `
             <div class="perfil">
-              <div class="perfil__foto" id="g-foto-ver">${n.foto ? `<img src="${n.foto}" alt="Foto de perfil de ${esc(n.nombre)}" />` : `<span aria-hidden="true">${esc(iniciales(n.nombre))}</span>`}</div>
+              <div class="perfil__foto" id="g-foto-ver">${fotoPerfil(n.foto) ? `<img src="${fotoPerfil(n.foto)}" alt="Foto de perfil de ${esc(n.nombre)}" />` : `<span aria-hidden="true">${esc(iniciales(n.nombre))}</span>`}</div>
               <div class="perfil__acc">
                 <div class="perfil__bot">
                   <label class="btn btn--line btn--sm" for="g-foto">${ico("camara")}<span id="g-foto-l">${n.foto ? "Cambiar foto" : "Subir foto"}</span></label>
@@ -2516,7 +2519,7 @@
       setTimeout(() => { if (b.isConnected) b.innerHTML = ico("copiar") + "Copiar"; }, 2200);
     });
     // foto: se ve enseguida y se guarda sola
-    let foto = n.foto || "";
+    let foto = fotoPerfil(n.foto);
     const pintarFoto = () => {
       $("#g-foto-ver").innerHTML = foto ? `<img src="${foto}" alt="Foto de perfil de ${esc($("#g-nombre").value || n.nombre)}" />` : `<span aria-hidden="true">${esc(iniciales($("#g-nombre").value || n.nombre))}</span>`;
       $("#g-foto-l").textContent = foto ? "Cambiar foto" : "Subir foto";
@@ -4072,7 +4075,7 @@
         <section class="card cu-yo" aria-labelledby="cu-0">
           <div class="cu-yo__top"><span class="cu-yo__av" aria-hidden="true">${esc(iniciales(YO.nombre || YO.email))}</span>
             <div class="cu-yo__q"><h2 id="cu-0">${esc(YO.nombre || "Tu cuenta")}</h2><p>${esDueno() ? "Podés hacer todo y manejar el equipo" : "Parte del equipo"}</p></div></div>
-          <div class="cu-yo__neg"><span class="mono" aria-hidden="true">${NEG.foto ? `<img src="${NEG.foto}" alt="" />` : esc(iniciales(NEG.nombre))}</span>
+          <div class="cu-yo__neg"><span class="mono" aria-hidden="true">${fotoPerfil(NEG.foto) ? `<img src="${fotoPerfil(NEG.foto)}" alt="" />` : esc(iniciales(NEG.nombre))}</span>
             <div><p class="cu-yo__rol">${esDueno() ? "Dueño de" : "En el equipo de"}</p><b>${esc(NEG.nombre)}</b><small>${esc([NEG.rubro, NEG.ciudad].filter(Boolean).join(" · "))}</small></div></div>
           <a class="cu-yo__link" href="${linkWeb(NEG.slug)}" target="_blank" rel="noopener">${ico("afuera")}<span>bookea.ar/<b>${esc(NEG.slug)}</b></span></a>
           ${esDueno() ? `<div class="cu-yo__eq"><h3 id="cu-5">Tu equipo</h3><p>Sumá a las personas que te ayudan y elegí qué puede ver y hacer cada una.</p>

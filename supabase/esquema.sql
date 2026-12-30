@@ -57,6 +57,15 @@ do $$ begin
       check (jsonb_typeof(pagina) = 'object' and octet_length(pagina::text) <= 20000);
   end if;
 end $$;
+-- La foto de perfil es una imagen chica dentro del texto (el panel la achica a 320 px): solo eso, para que nadie guarde
+-- otra cosa en su lugar (por ejemplo, código que se ejecute al mostrarla). Revisión de seguridad del 30/12. "not valid":
+-- rige para lo que se guarde de ahora en más, sin frenar este archivo si ya hubiera una foto vieja distinta.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'negocios_foto_imagen') then
+    alter table public.negocios add constraint negocios_foto_imagen
+      check (foto = '' or foto ~ '^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$') not valid;
+  end if;
+end $$;
 
 -- ---------- Equipo de Bookea: quién aprueba los negocios nuevos ----------
 -- Se agrega a mano desde el SQL Editor (ver supabase/LEEME.md):
@@ -1888,6 +1897,9 @@ revoke all on function public.inscribir_pareja(uuid, text, text, text, text) fro
 grant execute on function public.inscribir_pareja(uuid, text, text, text, text) to anon, authenticated;
 revoke all on function public.torneos_publicos(text, text) from public;
 grant execute on function public.torneos_publicos(text, text) to anon, authenticated;
+-- sin cuenta, nada de las tablas: lo público sale solo por torneos_publicos e inscribir_pareja (revisión del 30/12;
+-- Supabase da permisos a anon en cada tabla nueva y las reglas ya lo frenaban, así queda dicho)
+revoke all on public.torneos, public.torneo_parejas from anon;
 grant select, insert, update, delete on public.torneos, public.torneo_parejas to authenticated;
 
 -- ---------- Clases de pádel: los alumnos de cada profe (pedido del dueño, 21/12) ----------
@@ -1995,4 +2007,5 @@ revoke all on function public.ve_alumnos(uuid, text) from public, anon;
 grant execute on function public.ve_alumnos(uuid, text) to authenticated;
 revoke all on function public.puede_alumno(uuid) from public, anon;
 grant execute on function public.puede_alumno(uuid) to authenticated;
+revoke all on public.alumnos, public.alumno_movs from anon; -- sin cuenta, nada (revisión del 30/12)
 grant select, insert, update, delete on public.alumnos, public.alumno_movs to authenticated;
