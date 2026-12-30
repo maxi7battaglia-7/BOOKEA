@@ -1394,3 +1394,26 @@ dialog .row { margin-top: 6px; }
   .trn-zona { padding: 14px; }
 }
 .trn-form .err { color: var(--accent-ink); font-size: 14px; font-weight: 500; }
+
+/* ---------- Las 13 animaciones (pedido del dueño, 30/12; movimiento.js y movimiento.css) ---------- */
+/* 02 · El fondo del elegido viaja de uno a otro: días y rubros de los resultados, rubros del inicio, días de la ficha y la
+   barra de abajo. Con el indicador puesto (.con-ind), el elegido deja su fondo y se ve el que viaja. */
+:is(#r-dias, #r-rubros, .hs-grupo) > .mov-ind { background: var(--ink-900); }
+#r-dias > .mov-ind { border-radius: var(--r-m); }
+:is(#r-rubros, .hs-grupo) > .mov-ind { border-radius: 999px; }
+#r-dias.con-ind > [aria-pressed="true"], :is(#r-rubros, .hs-grupo).con-ind > [data-act="tile"][aria-pressed="true"] { background: transparent; border-color: transparent; }
+:is(#r-dias, #r-rubros, .hs-grupo).con-ind > button { transition: color var(--t-ui) ease, border-color var(--t-hover) ease; }
+.cupos > .mov-ind { border-radius: var(--r-m); background: var(--accent-50); box-shadow: inset 0 0 0 1px var(--accent); }
+.cupos.con-ind > .cupo.is-on { background: transparent; border-color: transparent; }
+.tabbar > .mov-ind { height: 2px; width: calc(var(--w) * 0.36); translate: calc(var(--x) + var(--w) * 0.32) 0; border-radius: 0 0 2px 2px; background: var(--accent); }
+/* 04 · Mientras la tarjeta viaja a su ficha, la pantalla nueva no hace además su entrada */
+.en-transicion .page.is-in { animation: none; }
+/* 07 · Copiar con su ícono; el ojo de la contraseña */
+.copy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.clave input { padding-right: 56px; }
+.clave__ver { min-width: 44px; padding: 0; display: grid; place-items: center; }
+.clave__ver svg { width: 20px; height: 20px; }
+.clave__ver .ojo__ojo { transform-box: view-box; transform-origin: 12px 12px; }
+/* 12 · Preguntas: el + sigue lo que se pidió (abrir o cerrar), no el final de la animación */
+.faq details[data-estado="abierto"] summary::after { transform: rotate(45deg); color: var(--accent); }
+.faq details[data-estado="cerrado"] summary::after { transform: none; color: var(--ink-500); }

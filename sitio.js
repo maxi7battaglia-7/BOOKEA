@@ -496,11 +496,22 @@
     pintarHold();
     const el = $("#page-" + page); el.classList.remove("is-in"); void el.offsetWidth; el.classList.add("is-in");
     revelar(el);
-    $$(".tabbar [data-tab]").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === (page === "resultados" || page === "local" || page === "torneo" ? "home" : page)));
+    $$(".tabbar [data-tab]").forEach((b) => {
+      const on = b.dataset.tab === (page === "resultados" || page === "local" || page === "torneo" ? "home" : page);
+      b.classList.toggle("is-on", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
     const vt = (page === "ficha" || page === "local") && venue(st.v);
     document.title = vt && vt.real ? (page === "local" ? `${vt.name} · Bookea` : `Reservar en ${vt.name} · Bookea`)
       : page === "pago" && sinSena(vigente()) ? "Confirmá tu turno · Bookea" : page === "torneo" && TS.t ? `${TS.t.nombre} · ${TS.t.club.nombre} · Bookea` : TITLES[page];
     if (!st.keepScroll) window.scrollTo(0, st.restore ? S.ys[page] || 0 : 0);
+  }
+  // De una tarjeta (resultados, lugares del inicio, "Libres ahora") a su ficha: su foto y su nombre viajan a la ficha
+  function abrirFicha(t, ir) {
+    const card = t.closest(".rcard, .vcard, .now");
+    if (!card) return ir();
+    Mov.transicion(ir, [[$("img", card), "mov-foto"], [$("h3, .vcard__n, .now__name", card), "mov-nombre"]],
+      () => [[$("#ficha-root .gal img") || $("#ficha-root .ficha__av"), "mov-foto"], [$("#ficha-root .ficha__head h1"), "mov-nombre"]]);
   }
   window.addEventListener("popstate", (e) => { S.nav = Math.max(0, S.nav - 1); show({ ...(e.state || { page: "home" }), restore: true }); });
 
@@ -586,7 +597,7 @@
     const k = S.hs, R = RUBROS[k];
     pintarSecs();
     const hs = $("#hs-switch");
-    if (!hs.firstElementChild) hs.innerHTML = Object.entries(SECCIONES).map(([sk, s]) => `<div class="hs-grupo" data-sec="${sk}">${s.rubros.map((key) => `<button type="button" class="pill" data-act="hs" data-k="${key}">${RUBROS[key].n}</button>`).join("")}</div>`).join("");
+    if (!hs.firstElementChild) hs.innerHTML = Object.entries(SECCIONES).map(([sk, s]) => `<div class="hs-grupo" data-sec="${sk}" data-ind="hs-${sk}">${s.rubros.map((key) => `<button type="button" class="pill" data-act="hs" data-k="${key}">${RUBROS[key].n}</button>`).join("")}</div>`).join("");
     $$(".hs-grupo", hs).forEach((g) => { const on = g.dataset.sec === S.sec; g.classList.toggle("is-on", on); g.inert = !on; g.setAttribute("aria-hidden", String(!on)); });
     $$(".pill", hs).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
     const vs = VENUES.filter((v) => v.rubro === k);
@@ -684,13 +695,35 @@
     const x = $(`.cal__d[data-i="${i}"]`, cal); x && x.focus();
   });
 
+  Mov.formatos({ plata: money }); // los montos que cuentan solos (data-contar-f="plata") usan el formato de la página
   // ---------- Resultados: lugares con preview de horarios ----------
   function renderResultados() { listaResultados(); revelar($("#r-list")); }
+  // Un grupo de botones (rubros, días) se rehace solo si cambió lo que tiene; si es el mismo, cambia nada más cuál está
+  // elegido: así el fondo del elegido viaja de uno a otro y el color de las letras cambia con su transición (30/12)
+  function pintarGrupo(el, html) {
+    const tpl = document.createElement("template"); tpl.innerHTML = html;
+    const nuevos = [...tpl.content.children], viejos = [...el.children].filter((x) => !x.classList.contains("mov-ind"));
+    const igual = nuevos.length === viejos.length && nuevos.every((n, i) => n.outerHTML.replace(/ (class|aria-pressed)="[^"]*"/g, "") === viejos[i].outerHTML.replace(/ (class|aria-pressed)="[^"]*"/g, ""));
+    if (!igual) { el.innerHTML = html; return; }
+    nuevos.forEach((n, i) => {
+      const v = viejos[i];
+      v.classList.toggle("is-on", n.classList.contains("is-on"));
+      if (n.hasAttribute("aria-pressed") && v.getAttribute("aria-pressed") !== n.getAttribute("aria-pressed")) v.setAttribute("aria-pressed", n.getAttribute("aria-pressed"));
+    });
+  }
+  // Lo que cambia la lista de lugares: con un filtro, cada tarjeta viaja a su lugar nuevo (las que llegan, aparecen); con
+  // otro día, la lista entra del lado del día elegido. Las tarjetas ya no "suben" al verse: ya están a la vista.
+  function moverResultados(cambiar, dir) {
+    const quietas = () => $$("#r-list .rcard").forEach((el) => (el.dataset.subio = "1"));
+    if (S.page !== "resultados") return cambiar();
+    if (dir) { cambiar(); quietas(); Mov.deslizar($("#r-list"), dir); return; }
+    Mov.flip("#r-list", () => { cambiar(); quietas(); });
+  }
   function listaResultados() {
     const R = RUBROS[S.rubro], vs0 = VENUES.filter((v) => v.rubro === S.rubro);
     pintarSecs();
-    $("#r-rubros").innerHTML = SECCIONES[S.sec].rubros.map((k) => `<button type="button" class="pill" data-act="tile" data-k="${k}" aria-pressed="${k === fotoDe(S.rubro)}">${RUBROS[k].n}</button>`).join("")
-      + (extraHTML() ? `<span class="sep" aria-hidden="true"></span>${extraHTML().replace(/chipx/g, "pill")}` : "");
+    pintarGrupo($("#r-rubros"), SECCIONES[S.sec].rubros.map((k) => `<button type="button" class="pill" data-act="tile" data-k="${k}" aria-pressed="${k === fotoDe(S.rubro)}">${RUBROS[k].n}</button>`).join("")
+      + (extraHTML() ? `<span class="sep" aria-hidden="true"></span>${extraHTML().replace(/chipx/g, "pill")}` : ""));
     // Pádel: "Canchas | Clases" al lado del título, a la vista también en el celular (el fondo blanco se desliza al elegido)
     const rq = $("#r-que"), iq = S.rubro === "clases" ? 1 : 0;
     rq.hidden = !conClases(S.rubro);
@@ -699,7 +732,7 @@
       const sw = rq.firstElementChild; sw.style.setProperty("--i", iq);
       $$("button", sw).forEach((b, i) => b.setAttribute("aria-pressed", String(i === iq)));
     }
-    $("#r-dias").innerHTML = Array.from({ length: 7 }, (_, i) => { const d = dayInfo(i); return `<button type="button" class="day${i === S.dia ? " is-on" : ""}" data-act="dia-h" data-i="${i}" aria-pressed="${i === S.dia}"><span>${dayShort(i)}</span><b>${d.d}</b></button>`; }).join("");
+    pintarGrupo($("#r-dias"), Array.from({ length: 7 }, (_, i) => { const d = dayInfo(i); return `<button type="button" class="day${i === S.dia ? " is-on" : ""}" data-act="dia-h" data-i="${i}" aria-pressed="${i === S.dia}"><span>${dayShort(i)}</span><b>${d.d}</b></button>`; }).join(""));
     $("#r-franjas").innerHTML = franjasHTML(S.rubro).replace(/chipx/g, "pill");
     const zs = $("#r-zona"); zs.innerHTML = zonaOpts(S.rubro); zs.value = S.zona;
 
@@ -717,7 +750,7 @@
       box.innerHTML = `<div class="empty"><h3>No quedan turnos ${S.franja ? "en esa franja" : "ese día"}</h3><p>${sig >= 0 ? `El próximo día con lugar es ${dayFull(sig).toLowerCase()}.` : "Probá con otra franja o zona."}</p>${sig >= 0 ? `<button type="button" class="btn btn--primary" data-act="dia-h" data-i="${sig}">Ver ${dayFull(sig).toLowerCase()}</button>` : `<button type="button" class="btn btn--ink" data-act="reset-f">Quitar filtros</button>`}</div>`;
       return;
     }
-    box.innerHTML = lista.map(({ v, sl }) => `<article class="rcard${sl.length ? "" : " is-empty"}"><button type="button" class="rcard__ph" data-act="ficha" data-v="${v.id}" data-dia="${S.dia}" aria-label="Ver ${esc(v.name)}">${portada(v, "", 'loading="lazy"')}<span class="tag">${R.n}</span></button>
+    box.innerHTML = lista.map(({ v, sl }) => `<article class="rcard${sl.length ? "" : " is-empty"}" data-k="${esc(v.id)}"><button type="button" class="rcard__ph" data-act="ficha" data-v="${v.id}" data-dia="${S.dia}" aria-label="Ver ${esc(v.name)}">${portada(v, "", 'loading="lazy"')}<span class="tag">${R.n}</span></button>
         <div class="rcard__b"><div class="rcard__top"><div><h3>${esc(v.name)}</h3><p>${zonaN(v.zona)} · ${v.units.length} ${v.units.length === 1 ? R.un.toLowerCase() : R.uns}</p></div><div class="rcard__price"><small>desde</small>${money(precioCard(v))}</div></div>
         ${sl.length ? `<div class="qslots">${sl.slice(0, 6).map((s) => `<button type="button" class="qslot" data-act="open-slot" data-v="${v.id}" data-dia="${S.dia}" data-t="${s.t}">${s.t}<small class="${s.libres.length === 1 ? "last" : ""}">${quedan(s, v)}</small></button>`).join("")}</div>` : `<p style="color:var(--ink-500);font-size:14px"><span class="dot dot--off"></span>Sin turnos libres para este filtro</p>`}
         <div class="rcard__foot"><button type="button" class="link" data-act="ficha" data-v="${v.id}" data-dia="${S.dia}">${sl.length > 6 ? `Ver los ${sl.length} horarios` : "Ver el lugar"}</button></div></div></article>`).join("");
@@ -827,12 +860,12 @@
     const depSw = gr.length > 1 ? `<div class="reserva__dep"><p class="eyebrow" id="b-dep-t">¿Qué querés jugar?</p><div class="secs secs--n" role="group" aria-labelledby="b-dep-t" style="--i:${gr.indexOf(v)};--n:${gr.length}">${gr.map((x) => `<button type="button" data-act="f-dep" data-v="${x.id}" aria-pressed="${x === v}">${esc(RUBROS[x.rubro].n)}</button>`).join("")}</div></div>` : "";
     $("#book").innerHTML = `
       <div class="reserva__top"><div><p class="eyebrow">Reservá tu turno</p><h2 id="book-t">Elegí el día</h2></div><p class="reserva__nota">${pideSena(v) ? "Cada horario tiene su propio cupo. Al reservar, te lo guardamos 10 minutos para pagar la seña." : "Cada horario tiene su propio cupo. Este lugar no pide seña: elegís el horario, confirmás y listo."}</p></div>
-      ${depSw}<div class="cupos" role="group" aria-label="Día">${dias}</div>${panel}`;
+      ${depSw}<div class="cupos" role="group" aria-label="Día" data-ind="cupos">${dias}</div>${panel}`;
     // El aviso verde de abajo: aparece solo con un horario elegido y no tapa la lectura
     const ir = $("#ir-pagar");
     if (sel) {
       const unitTxt = f.unit === "any" ? sel.libres[0] : f.unit, precio = precioDe(svc, di, sel.start), sena = senaDe(precio, v, unitTxt);
-      ir.innerHTML = `<div class="irpagar__t"><b>${keyLabel(di.key)} · ${sel.t}</b><span>${esc(unitTxt)}${v.svcs.length > 1 ? " · " + esc(svc.n) : ""}${sena ? ` · seña ${money(sena)}` : " · sin seña"} · ${money(precio)} el turno · hasta las ${sel.end}</span></div><button type="button" class="btn irpagar__btn" data-act="reservar">${sena ? "Ir a pagar" : "Reservar"}<svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>`;
+      ir.innerHTML = `<div class="irpagar__t"><b>${keyLabel(di.key)} · ${sel.t}</b><span>${esc(unitTxt)}${v.svcs.length > 1 ? " · " + esc(svc.n) : ""}${sena ? ` · seña <span data-contar="${sena}" data-contar-k="ir-sena" data-contar-f="plata">${money(sena)}</span>` : " · sin seña"} · <span data-contar="${precio}" data-contar-k="ir-precio" data-contar-f="plata">${money(precio)}</span> el turno · hasta las ${sel.end}</span></div><button type="button" class="btn irpagar__btn" data-act="reservar">${sena ? "Ir a pagar" : "Reservar"}<svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>`;
       if (ir.hidden) { ir.hidden = false; void ir.offsetWidth; }
       ir.classList.add("is-on");
     } else { ir.hidden = true; ir.classList.remove("is-on"); }
@@ -1195,7 +1228,7 @@
   // Lo que pide la ley de datos personales (Disposición 10/2008 de la AAIP) en el formulario donde se piden
   const LEGAL = `<p class="legal">Bookea usa tus datos para tus turnos y no los vende. Podés verlos, corregirlos o borrarlos desde Mis turnos. El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. La Agencia de Acceso a la Información Pública, Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.</p>`;
   const campo = (id, rotulo, extra, error, ayuda = "") => `<label class="field"><span>${rotulo}</span><input id="${id}" ${extra} aria-describedby="${id}-e" /><p class="err" id="${id}-e" hidden>${error}</p>${ayuda}</label>`;
-  const campoClave = (auto) => `<label class="field"><span>Contraseña</span><span class="clave"><input id="cu-clave" type="password" autocomplete="${auto}" minlength="8" aria-describedby="cu-clave-e" /><button type="button" class="clave__ver" data-act="cu-ver" aria-pressed="false" aria-label="Mostrar la contraseña">Ver</button></span><p class="err" id="cu-clave-e" hidden>${auto === "new-password" ? "Usá 8 caracteres o más." : "Escribí tu contraseña."}</p></label>`;
+  const campoClave = (auto) => `<label class="field"><span>Contraseña</span><span class="clave"><input id="cu-clave" type="password" autocomplete="${auto}" minlength="8" aria-describedby="cu-clave-e" /><button type="button" class="clave__ver" data-act="cu-ver" aria-pressed="false" aria-label="Mostrar la contraseña">${Mov.OJO}</button></span><p class="err" id="cu-clave-e" hidden>${auto === "new-password" ? "Usá 8 caracteres o más." : "Escribí tu contraseña."}</p></label>`;
   const casillas = () => `<label class="check"><input type="checkbox" id="cu-acepto" aria-describedby="cu-acepto-e" /><span>Acepto las <a href="privacidad.html#condiciones" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label><p class="err" id="cu-acepto-e" hidden>Para seguir, tenés que aceptarlas.</p>
     <label class="check"><input type="checkbox" id="cu-promos" /><span>Quiero recibir promociones de Bookea por mail <small>(opcional)</small>.</span></label>`;
   function cuentaHTML(donde) {
@@ -1471,14 +1504,17 @@
     $("#dlg-si").onclick = async () => {
       const b = $("#dlg-si"); b.disabled = true;
       const r = await CU.cancelar(id);
-      b.disabled = false; dlg.close();
+      b.disabled = false; cerrarDialogo(dlg);
       if (!r.ok && r.error !== "no-existe") return toast(msj(r.error));
       S.turnos = S.turnos.filter((x) => x.id !== id); badges(); renderTurnos();
       toast(!r.ok ? msj(r.error) : r.devuelve && !sinSena(it) ? "Turno cancelado. La seña vuelve." : "Turno cancelado.");
     };
-    $("#dlg-no").onclick = () => dlg.close();
-    dlg.showModal();
+    $("#dlg-no").onclick = () => cerrarDialogo(dlg);
+    abrirDialogo(dlg);
   }
+  // Las ventanas (cancelar, mis datos, contraseña) crecen desde el botón que las abrió y vuelven a él al cerrarse
+  function abrirDialogo(d) { if (d && !d.open) { d.showModal(); Mov.abrio(d); } }
+  function cerrarDialogo(d) { if (d && d.open) { Mov.cierra(d); d.close(); } }
   // Borrar la cuenta: se van los datos y los turnos (la base lo hace; en modo de prueba, este navegador)
   function borrarCuenta() {
     const dlg = $("#dlg");
@@ -1488,14 +1524,14 @@
     $("#dlg-si").onclick = async () => {
       const b = $("#dlg-si"); b.disabled = true;
       const r = await CU.borrar();
-      b.disabled = false; dlg.close();
+      b.disabled = false; cerrarDialogo(dlg);
       if (!r.ok) return toast(msj(r.error));
       S.yo = null; S.email = ""; S.turnos = []; S.modoCu = "nueva";
       try { localStorage.removeItem("bookea:tuvo-cuenta"); } catch {}
       pintarCuenta(); toast("Borramos tu cuenta y tus datos.");
     };
-    $("#dlg-no").onclick = () => dlg.close();
-    dlg.showModal();
+    $("#dlg-no").onclick = () => cerrarDialogo(dlg);
+    abrirDialogo(dlg);
   }
   // Corregir nombre, celular y promociones (el email es el de la cuenta: no se cambia acá)
   function editarDatos() {
@@ -1503,7 +1539,7 @@
     $("#dd-nombre").value = S.yo.nombre; $("#dd-cel").value = S.yo.celular; $("#dd-promos").checked = !!S.yo.promos;
     $("#dd-email").textContent = S.yo.email;
     ["dd-nombre", "dd-cel"].forEach((id) => marcar(id, false)); $("#dd-msg").hidden = true;
-    dlg.showModal();
+    abrirDialogo(dlg);
   }
   async function guardarDatos(form) {
     const nom = $("#dd-nombre").value.trim(), cel = $("#dd-cel").value.trim();
@@ -1513,10 +1549,10 @@
     const r = await CU.guardarDatos({ nombre: nom, celular: cel, promos: $("#dd-promos").checked });
     btn.disabled = false;
     if (!r.ok) { $("#dd-msg").textContent = msj(r.error); $("#dd-msg").hidden = false; return; }
-    S.yo = r.cliente; $("#dlg-datos").close(); pintarCuenta(); toast("Tus datos quedaron guardados.");
+    S.yo = r.cliente; cerrarDialogo($("#dlg-datos")); pintarCuenta(); toast("Tus datos quedaron guardados.");
   }
   // Volvió con el link de "elegí una contraseña nueva" (modo nube)
-  function pedirClaveNueva() { const d = $("#dlg-clave"); if (d && !d.open) { $("#dc-msg").hidden = true; d.showModal(); } }
+  function pedirClaveNueva() { const d = $("#dlg-clave"); if (d && !d.open) { $("#dc-msg").hidden = true; abrirDialogo(d); } }
   async function guardarClave(form) {
     const f = $("#dc-clave");
     if (marcar("dc-clave", f.value.length < 8)) return f.focus();
@@ -1524,7 +1560,7 @@
     const r = await CU.ponerClave(f.value);
     btn.disabled = false;
     if (!r.ok) { $("#dc-msg").textContent = msj(r.error); $("#dc-msg").hidden = false; return; }
-    $("#dlg-clave").close(); f.value = "";
+    cerrarDialogo($("#dlg-clave")); f.value = "";
     await aplicar(r); toast("Listo: tu contraseña nueva quedó guardada.");
     if (vigente() && S.page !== "pago") go("pago");
   }
@@ -1741,18 +1777,18 @@
         case "tile": elegirRubro(d.k); break;
         case "hs": S.hs = d.k; renderDestacados(); break;
         case "sec": elegirSeccion(d.k); break;
-        case "dia-h": S.dia = +d.i; refrescar(); break;
+        case "dia-h": { const antes = S.dia; S.dia = +d.i; moverResultados(refrescar, S.dia - antes); break; }
         case "cal-abrir": abrirCal($("#f-cal").hidden); break;
         case "cal-dia": S.dia = +d.i; $("#f-dia-t").textContent = dayFull(S.dia); abrirCal(false); $("#f-dia").focus(); break;
-        case "franja-h": S.franja = d.k; refrescar(); break;
-        case "zona-h": S.zona = d.k; refrescar(); break;
-        case "techada-h": S.techada = !S.techada; refrescar(); break;
-        case "tam-h": S.tam = d.k || ""; refrescar(); break;
-        case "svc-h": S.svc = d.k; refrescar(); break;
+        case "franja-h": S.franja = d.k; moverResultados(refrescar); break;
+        case "zona-h": S.zona = d.k; moverResultados(refrescar); break;
+        case "techada-h": S.techada = !S.techada; moverResultados(refrescar); break;
+        case "tam-h": S.tam = d.k || ""; moverResultados(refrescar); break;
+        case "svc-h": S.svc = d.k; moverResultados(refrescar); break;
         case "reintentar": location.reload(); break;
-        case "reset-f": S.zona = ""; S.franja = ""; S.techada = false; S.tam = ""; S.svc = ""; S.dia = 0; refrescar(); break;
-        case "ficha": go("ficha", { v: d.v, dia: d.dia !== undefined ? +d.dia : null }); break;
-        case "open-slot": go("ficha", { v: d.v, dia: +d.dia, t: d.t }); break;
+        case "reset-f": S.zona = ""; S.franja = ""; S.techada = false; S.tam = ""; S.svc = ""; S.dia = 0; moverResultados(refrescar); break;
+        case "ficha": abrirFicha(t, () => go("ficha", { v: d.v, dia: d.dia !== undefined ? +d.dia : null })); break;
+        case "open-slot": abrirFicha(t, () => go("ficha", { v: d.v, dia: +d.dia, t: d.t })); break;
         case "torneo": go("torneo", { club: d.club, t: d.t }); break;
         case "trn-cat": TS.cat = d.k; TS.ok = ""; pintarTorneo(); break;
         case "trn-club": go("local", { v: d.v }); break;
@@ -1774,9 +1810,13 @@
           break;
         }
         case "f-dia": {
+          const antes = S.f.abierto ? S.f.dia : null;
           S.f.dia = +d.i; S.f.abierto = true; renderBook();
           const pn = $("#book-panel");
-          if (pn) { pn.classList.add("aparece"); pn.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" }); }
+          if (pn) {
+            if (antes === null) pn.classList.add("aparece"); else Mov.deslizar(pn, S.f.dia - antes);
+            pn.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+          }
           break;
         }
         case "f-slot": {
@@ -1814,12 +1854,7 @@
           const f = $(S.modoCu === "nueva" ? "#cu-nombre" : "#cu-email"); if (f && !e.detail) f.focus();
           break;
         }
-        case "cu-ver": {
-          const f = $("#cu-clave"), ver = f.type === "password";
-          f.type = ver ? "text" : "password"; t.setAttribute("aria-pressed", String(ver));
-          t.textContent = ver ? "Ocultar" : "Ver"; t.setAttribute("aria-label", ver ? "Ocultar la contraseña" : "Mostrar la contraseña");
-          break;
-        }
+        case "cu-ver": Mov.verClave(t, $("#cu-clave")); break;
         case "cu-olvido": olvido(); break;
         case "cu-ya": yaConfirme(); break;
         case "cu-otro": S.pend = ""; S.modoCu = "nueva"; pintarCuenta(); break;
@@ -1827,7 +1862,7 @@
         case "cu-editar": editarDatos(); break;
         case "cu-clave": CU.recuperar(S.yo.email).then((r) => toast(r.ok ? `Te mandamos un mail a ${S.yo.email} para elegir otra contraseña.` : msj(r.error))); break;
         case "cu-borrar": borrarCuenta(); break;
-        case "dlg-cerrar": t.closest("dialog").close(); break;
+        case "dlg-cerrar": cerrarDialogo(t.closest("dialog")); break;
       }
       return;
     }
@@ -1871,11 +1906,12 @@
   const nota = () => { $("#hrs").textContent = `${horas} h`; $("#rule-note").textContent = devuelve ? `Si cancela con más de ${horas} h, la seña vuelve sola.` : "Si cancela, la seña queda para vos y el turno se libera."; };
   const sw = $(".switch");
   if (sw) sw.addEventListener("click", () => { devuelve = !devuelve; sw.setAttribute("aria-checked", String(devuelve)); nota(); });
+  // El botón "Copiar" lleva el ícono que pasa a una tilde al copiar (movimiento.js)
+  $$(".copy[data-copy]").forEach((b) => { b.innerHTML = Mov.ICONO_COPIAR + `<span class="mov-morph-t">${esc(b.textContent)}</span>`; });
   async function copiar(b) {
-    const txt = b.dataset.copy, orig = b.textContent;
-    try { await navigator.clipboard.writeText(txt); b.textContent = "Copiado"; }
-    catch { const r = document.createRange(), t = b.previousElementSibling; if (t) { r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } b.textContent = "Seleccionado"; }
-    setTimeout(() => (b.textContent = orig), 1600);
+    const txt = b.dataset.copy;
+    try { await navigator.clipboard.writeText(txt); Mov.hecho(b, "Copiado"); }
+    catch { const r = document.createRange(), t = b.previousElementSibling; if (t) { r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } Mov.hecho(b, "Seleccionado"); }
   }
   // Primer paso del registro: sigue en el panel (admin.html) con los datos cargados
   const form = $("#form-sumate");

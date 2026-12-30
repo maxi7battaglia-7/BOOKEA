@@ -16,7 +16,8 @@
   <link rel="icon" href="marca/isotipo-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="marca/isotipo-192.png" />
   <link rel="preload" href="assets/fuentes/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="sitio.css?v=53" />
+  <link rel="stylesheet" href="sitio.css?v=54" />
+  <link rel="stylesheet" href="movimiento.css?v=54" />
 </head>
 <body>
   <script>document.documentElement.classList.add("js");</script>
@@ -141,7 +142,7 @@
                   <div class="cal" id="f-cal" role="dialog" aria-label="Elegí el día" hidden></div></div>
                 <label class="ff"><span>Hora</span><select id="f-franja"></select></label>
               </div>
-              <button type="submit" class="btn btn--primary btn--lg btn--block">Buscar turnos</button>
+              <button type="submit" class="btn btn--primary btn--lg btn--block" data-iman>Buscar turnos</button>
               <p class="finder__note">Ves los horarios libres de cada lugar y reservás en el momento.</p>
             </form>
           </div>
@@ -183,9 +184,9 @@
     <section class="page" id="page-resultados" data-page="resultados" hidden>
       <div class="rbar">
         <div class="wrap">
-          <div class="rbar__row"><div id="r-secs"></div><span class="sep" aria-hidden="true"></span><div class="rbar__pills" id="r-rubros" role="group" aria-label="Rubro"></div></div>
+          <div class="rbar__row"><div id="r-secs"></div><span class="sep" aria-hidden="true"></span><div class="rbar__pills" id="r-rubros" role="group" aria-label="Rubro" data-ind="rubros" data-ind-sel='[data-act="tile"][aria-pressed="true"]'></div></div>
           <div class="rbar__row">
-            <div class="days" id="r-dias" role="group" aria-label="Día"></div>
+            <div class="days" id="r-dias" role="group" aria-label="Día" data-ind="dias"></div>
             <span class="sep" aria-hidden="true"></span>
             <div style="display:flex;gap:10px" id="r-franjas" role="group" aria-label="Franja horaria"></div>
             <label class="pill pill--sel"><span class="sr-only">Zona</span><select id="r-zona"></select></label>
@@ -231,7 +232,7 @@
             <p class="eyebrow" style="color:#ffb4a2">Para negocios</p>
             <h1>Cada turno vacío es <em>plata que no vuelve.</em></h1>
             <p class="band__lead">Bookea te arma la agenda online, cobra la seña con Mercado Pago y le avisa a tu cliente por mail.</p>
-            <div class="band__cta"><button type="button" class="btn btn--primary btn--lg" data-scroll="sumate">Crear mi cuenta</button><button type="button" class="btn btn--lg band__ghost" data-scroll="como-funciona">Cómo funciona</button></div>
+            <div class="band__cta"><button type="button" class="btn btn--primary btn--lg" data-scroll="sumate" data-iman>Crear mi cuenta</button><button type="button" class="btn btn--lg band__ghost" data-scroll="como-funciona">Cómo funciona</button></div>
           </div>
         </div>
       </div>
@@ -287,7 +288,7 @@
              Solo lo que es verdad hoy: vamos al local (por ahora, en Mendoza), lo dejamos andando con el negocio
              (en persona o por videollamada) y le armamos su página. Sin WhatsApp de Bookea ni promesas de tiempos. -->
         <div class="wrap" style="padding-bottom:clamp(56px,8vw,104px)" id="atencion">
-          <section class="acomp" aria-labelledby="acomp-t">
+          <section class="acomp" aria-labelledby="acomp-t" data-foco>
             <div class="acomp__head">
               <div>
                 <p class="eyebrow acomp__eye">Atención personalizada</p>
@@ -328,7 +329,7 @@
               </li>
             </ol>
             <div class="acomp__cta">
-              <button type="button" class="btn btn--primary btn--lg" data-scroll="sumate">Sumá tu negocio</button>
+              <button type="button" class="btn btn--primary btn--lg" data-scroll="sumate" data-iman>Sumá tu negocio</button>
               <p>Creás tu cuenta y coordinamos con vos.</p>
             </div>
           </section>
@@ -377,7 +378,7 @@
               <label class="field"><span>Nombre del negocio</span><input id="f-negocio" name="negocio" autocomplete="organization" required aria-describedby="f-negocio-err" /><p class="err" id="f-negocio-err" hidden>Escribí el nombre de tu negocio.</p></label>
               <label class="field"><span>Rubro</span><input id="f-rubro" name="rubro" list="rubros-dl" placeholder="Por ejemplo, pádel o peluquería" required aria-describedby="f-rubro-err" /><p class="err" id="f-rubro-err" hidden>Escribí a qué se dedica tu negocio.</p>
                 <datalist id="rubros-dl"><option value="Pádel"></option><option value="Fútbol"></option><option value="Tenis"></option><option value="Clases de pádel"></option><option value="Barbería"></option><option value="Peluquería"></option><option value="Estética"></option><option value="Consultorio"></option><option value="Gimnasio"></option><option value="Sala de ensayo"></option></datalist></label>
-              <button class="btn btn--primary btn--lg btn--block" type="submit">Crear mi cuenta</button>
+              <button class="btn btn--primary btn--lg btn--block" type="submit" data-iman>Crear mi cuenta</button>
               <p class="form__note">Seguís en el panel: ahí elegís tu email y tu contraseña.</p>
               <p class="form__msg" role="status" aria-live="polite"></p>
             </form>
@@ -387,11 +388,11 @@
         <div class="wrap faq" id="preguntas" style="padding-bottom:clamp(56px,8vw,104px)">
           <p class="eyebrow" style="margin-bottom:10px">FAQ</p>
           <h2>Preguntas frecuentes</h2>
-          <details name="faq"><summary>¿Me ayudan a ponerlo en marcha?</summary><p>Sí. Vamos a tu local (por ahora, en Mendoza) o lo hacemos por videollamada: cargamos con vos tus canchas o profesionales, los horarios, los precios y la seña, y te armamos tu página en bookea.ar. No lo tenés que hacer solo.</p></details>
-          <details name="faq"><summary>¿Quién recibe la plata de la seña?</summary><p>Vos. Cada seña se cobra con tu cuenta de Mercado Pago y se acredita ahí, con los plazos de tu cuenta. Si cancelan a tiempo, la devolución sale sola de ese mismo cobro.</p></details>
-          <details name="faq"><summary>¿Qué pasa si un cliente cancela?</summary><p>Se aplican tus reglas: hasta cuántas horas antes puede cancelar y si la seña se devuelve. El turno se libera solo y vuelve a estar disponible.</p></details>
-          <details name="faq"><summary>¿Puedo seguir tomando turnos por teléfono?</summary><p>Sí. Los cargás en tu agenda en dos toques y conviven con los del link, así nunca se pisan.</p></details>
-          <details name="faq"><summary>¿Sirve para turnos fijos semanales?</summary><p>Sí. Cargás el turno fijo una vez y se repite cada semana. Podés pedir la seña en cada fecha o solo la primera vez.</p></details>
+          <details name="faq" data-acordeon="faq"><summary>¿Me ayudan a ponerlo en marcha?</summary><p>Sí. Vamos a tu local (por ahora, en Mendoza) o lo hacemos por videollamada: cargamos con vos tus canchas o profesionales, los horarios, los precios y la seña, y te armamos tu página en bookea.ar. No lo tenés que hacer solo.</p></details>
+          <details name="faq" data-acordeon="faq"><summary>¿Quién recibe la plata de la seña?</summary><p>Vos. Cada seña se cobra con tu cuenta de Mercado Pago y se acredita ahí, con los plazos de tu cuenta. Si cancelan a tiempo, la devolución sale sola de ese mismo cobro.</p></details>
+          <details name="faq" data-acordeon="faq"><summary>¿Qué pasa si un cliente cancela?</summary><p>Se aplican tus reglas: hasta cuántas horas antes puede cancelar y si la seña se devuelve. El turno se libera solo y vuelve a estar disponible.</p></details>
+          <details name="faq" data-acordeon="faq"><summary>¿Puedo seguir tomando turnos por teléfono?</summary><p>Sí. Los cargás en tu agenda en dos toques y conviven con los del link, así nunca se pisan.</p></details>
+          <details name="faq" data-acordeon="faq"><summary>¿Sirve para turnos fijos semanales?</summary><p>Sí. Cargás el turno fijo una vez y se repite cada semana. Podés pedir la seña en cada fecha o solo la primera vez.</p></details>
         </div>
       </div>
     </section>
@@ -443,7 +444,7 @@
     <div class="hold-bar__t"><b>Tenés un turno guardado</b><span>Se libera en <b data-reloj>10:00</b></span></div>
     <button type="button" class="btn btn--primary btn--s" data-go="pago" data-hold-txt>Pagar seña</button>
   </div>
-  <nav class="tabbar" aria-label="Secciones">
+  <nav class="tabbar" aria-label="Secciones" data-ind="tabbar">
     <button type="button" data-go="home" data-tab="home"><svg class="icon"><use href="#i-home"/></svg>Reservar</button>
     <button type="button" data-go="turnos" data-tab="turnos"><svg class="icon"><use href="#i-ticket"/></svg>Mis turnos<span class="badge" data-count="turnos" hidden>0</span></button>
     <button type="button" data-go="negocios" data-tab="negocios"><svg class="icon"><use href="#i-shop"/></svg>Negocios</button>
@@ -470,10 +471,11 @@
   <dialog id="dlg"><h2 id="dlg-t"></h2><p id="dlg-p"></p><div class="row"><button class="btn btn--line" type="button" id="dlg-no">Volver</button><button class="btn btn--primary" type="button" id="dlg-si">Confirmar</button></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=53"></script>
-  <script src="torneos.js?v=53"></script>
-  <script src="cuenta.js?v=53"></script>
-  <script src="sitio.js?v=53"></script>
-  <script src="toque.js?v=53"></script>
+  <script src="config.js?v=54"></script>
+  <script src="torneos.js?v=54"></script>
+  <script src="movimiento.js?v=54"></script>
+  <script src="cuenta.js?v=54"></script>
+  <script src="sitio.js?v=54"></script>
+  <script src="toque.js?v=54"></script>
 </body>
 </html>
