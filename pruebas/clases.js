@@ -42,6 +42,9 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       await toca('#f-rubros [data-k="padel"]'); await p.waitForTimeout(300);
       await p.selectOption('#f-que', 'clases'); await p.waitForTimeout(300);
       ok((await pulsado('#f-rubros [data-k]')) === 'padel', `${w}: al elegir Clases, la foto de Pádel sigue elegida`);
+      // Mañana, no hoy: de noche ya no quedan clases hoy y la prueba no puede depender de la hora a la que corre
+      await toca('#f-dia'); await p.waitForTimeout(300); await toca('#f-cal [data-act="cal-dia"][data-i="1"]'); await p.waitForTimeout(300);
+      if (await p.isVisible('#f-cal')) { await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
       await toca('#finder button[type="submit"]'); await p.waitForTimeout(900);
       ok((await p.textContent('#r-t')) === 'Clases de pádel' && (await pulsado('#r-que [data-k]')) === 'clases', `${w}: los resultados son de clases y arriba está elegido Clases`);
       const lugares = await p.$$eval('#r-list .rcard h3, #r-list h3', (l) => [...new Set(l.map((x) => x.textContent.trim()))]);
@@ -53,7 +56,7 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       await toca('#r-que [data-k="clases"]'); await p.waitForTimeout(700);
       await toca('#r-rubros [data-k="futbol"]'); await p.waitForTimeout(600);
       ok(!(await p.isVisible('#r-que')), `${w}: en Fútbol no está Canchas | Clases arriba de los resultados`);
-      await p.goto(`${RAIZ_URL}/index.html?rubro=clases`, { waitUntil: 'load' }); await p.waitForTimeout(1800);
+      await p.goto(`${RAIZ_URL}/index.html?rubro=clases&dia=1`, { waitUntil: 'load' }); await p.waitForTimeout(1800);
       ok((await p.textContent('#r-t')) === 'Clases de pádel', `${w}: el link ?rubro=clases abre las clases`);
       // la ficha de un profe
       await p.$$eval('#r-list [data-act="ficha"]', (b) => b.find((x) => (x.closest('article, li, .rcard') || x).textContent.includes('Clases con Mati')).click());
@@ -91,7 +94,8 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       const quedan = await conTurno();
       ok(quedan.length === 0, `${w}: el panel del profe dice "clase", nunca "turno"${quedan.length ? ' (' + quedan.slice(0, 4).join(' | ') + ')' : ''}`);
       await toca('.menu__i[data-vista="clientes"]'); await p.waitForTimeout(500);
-      ok(/Dejaron de venir/.test(await p.textContent('.kpis')) && !/turno fijo/i.test(await p.textContent('.kpis')), `${w}: en Clientes, el profe ve "Dejaron de venir" en vez de "Con turno fijo"`);
+      const cifras = await p.$$eval('.kpis .kpi__k', (l) => l.map((x) => x.textContent.trim()));
+      ok(/^Clientes\s*Nuevos clientes\s*Clases totales$/.test(cifras.join(' ')), `${w}: en Clientes, el profe ve solo Clientes, Nuevos clientes y Clases totales (${cifras.join(' · ')})`);
       // la agenda de la semana: cada clase con su hora y el alumno (23/12)
       await toca('.menu__i[data-vista="agenda"]'); await p.waitForTimeout(500);
       await toca('[data-modo="semana"]'); await p.waitForTimeout(500);

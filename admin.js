@@ -2289,7 +2289,7 @@
 
   // ---------- Clientes ----------
   const CLI = { q: "", orden: "turnos" };
-  const DIAS_SIN_VENIR = 30;
+  const DIAS_NUEVO = 30; // un cliente es "nuevo" si su primera clase es de los últimos 30 días (o todavía la tiene por delante)
   VISTAS.clientes = () => {
     const hoy = ahora().fecha, mapa = new Map();
     RES.filter((r) => esTurno(r) && r.cliente).forEach((r) => {
@@ -2306,21 +2306,25 @@
     const todos = [...mapa.values()];
     const vuelven = todos.filter((c) => c.turnos >= 2).length;
     const faltaron = todos.filter((c) => c.ausencias).length;
-    // Para un profe, el turno fijo no dice nada (pedido del dueño, 30/12): sí le sirve saber a quién hace un mes que no ve
-    // (sin clase en DIAS_SIN_VENIR días y sin una próxima), para escribirle
     const clases = esClases(NEG);
-    const noVienen = todos.filter((c) => !c.proximo && diasEntre(c.ultimo || c.primero, hoy) >= DIAS_SIN_VENIR).length;
-    const terceraCifra = clases
-      ? kpi("Dejaron de venir", numVivo(noVienen, "cli-no-vienen"), noVienen ? "Sin clase hace un mes ni una próxima: escribiles" : "Todos vinieron en el último mes")
-      : kpi("Con turno fijo", numVivo(todos.filter((c) => c.fijo).length, "cli-fijos"), "Reservan todas las semanas");
+    const cifraClientes = kpi("Clientes", numVivo(todos.length, "cli-n"), "Reservaron al menos una vez");
+    // Un profe ve solo tres cifras (pedido del dueño, 30/12: "ponemos clientes, nuevos clientes, clases totales y listo"):
+    // un porcentaje o un número de los que faltaron, sin sus nombres, no le dicen nada; quién faltó está en la lista
+    const nuevos = todos.filter((c) => c.primero && diasEntre(c.primero, hoy) <= DIAS_NUEVO).length;
+    const clasesDadas = todos.reduce((t, c) => t + c.turnos, 0);
+    const cifras = clases ? [
+      cifraClientes,
+      kpi("Nuevos clientes", numVivo(nuevos, "cli-nuevos"), nuevos ? `Se sumaron en los últimos ${DIAS_NUEVO} días` : `Nadie nuevo en los últimos ${DIAS_NUEVO} días`),
+      kpi("Clases totales", numVivo(clasesDadas, "cli-clases"), "Las que ya diste"),
+    ] : [
+      cifraClientes,
+      kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? (esServicio(NEG) ? `${plural(vuelven, "cliente vino", "clientes vinieron")} 2 veces o más` : `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más`) : "Todavía no hay datos"),
+      kpi("Con turno fijo", numVivo(todos.filter((c) => c.fijo).length, "cli-fijos"), "Reservan todas las semanas"),
+      kpi("Faltaron alguna vez", numVivo(faltaron, "cli-faltaron"), faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
+    ];
     $("#vista").innerHTML = `
       <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta. Se arma solo con cada reserva.</p></div></header>
-      ${kpis([
-        kpi("Clientes", numVivo(todos.length, "cli-n"), "Reservaron al menos una vez"),
-        kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? (esServicio(NEG) ? `${plural(vuelven, "cliente vino", "clientes vinieron")} 2 veces o más` : `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más`) : "Todavía no hay datos"),
-        terceraCifra,
-        kpi("Faltaron alguna vez", numVivo(faltaron, "cli-faltaron"), faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
-      ])}
+      ${kpis(cifras)}
       <section class="card" aria-labelledby="c-t">
         <div class="card__head"><div><h2 id="c-t">Todos tus clientes</h2><p class="card__sub">Tocá WhatsApp para escribirle a cualquiera.</p></div></div>
         <div class="herr">
