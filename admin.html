@@ -15,8 +15,9 @@
   <link rel="icon" href="marca/isotipo.svg" type="image/svg+xml" />
   <link rel="icon" href="marca/isotipo-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="marca/isotipo-192.png" />
-  <link rel="stylesheet" href="styles.css?v=41" />
-  <link rel="stylesheet" href="admin.css?v=41" />
+  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="admin.css?v=42" />
+  <link rel="stylesheet" href="movimiento.css?v=42" />
 </head>
 <body class="pa">
   <a class="skip" href="#vista">Saltar al contenido</a>
@@ -81,7 +82,7 @@
         <div><p class="lado__neg" id="lado-neg"></p><p class="lado__det" id="lado-det"></p></div>
       </div>
       <div class="menu-caja" id="menu-caja">
-      <nav class="menu" aria-label="Secciones">
+      <nav class="menu" aria-label="Secciones" data-ind="menu">
         <button type="button" class="menu__i" data-vista="agenda"><svg class="ico" aria-hidden="true"><use href="#i-agenda"/></svg><span>Agenda</span></button>
         <button type="button" class="menu__i" data-vista="finanzas"><svg class="ico" aria-hidden="true"><use href="#i-plata"/></svg><span>Finanzas</span></button>
         <button type="button" class="menu__i" data-vista="clientes"><svg class="ico" aria-hidden="true"><use href="#i-clientes"/></svg><span>Clientes</span></button>
@@ -150,7 +151,7 @@
           <label for="i-clave">Contraseña</label>
           <div class="clave">
             <input id="i-clave" name="clave" type="password" autocomplete="current-password" required />
-            <button type="button" class="clave__ver" data-ver="i-clave" aria-pressed="false">Mostrar</button>
+            <button type="button" class="clave__ver" data-ver="i-clave" aria-pressed="false" aria-label="Mostrar la contraseña"></button>
           </div>
         </div>
         <p class="caja__olvido solo-nube" hidden><button type="button" class="link" data-ir="olvido">¿Te olvidaste la contraseña?</button></p>
@@ -192,7 +193,7 @@
           <label for="nc-clave">Contraseña nueva</label>
           <div class="clave">
             <input id="nc-clave" type="password" autocomplete="new-password" required aria-describedby="nc-clave-err" />
-            <button type="button" class="clave__ver" data-ver="nc-clave" aria-pressed="false">Mostrar</button>
+            <button type="button" class="clave__ver" data-ver="nc-clave" aria-pressed="false" aria-label="Mostrar la contraseña"></button>
           </div>
           <p class="field__err" id="nc-clave-err" hidden>Usá al menos 8 caracteres.</p>
         </div>
@@ -226,7 +227,7 @@
             <label for="u-clave">Elegí una contraseña</label>
             <div class="clave">
               <input id="u-clave" name="clave" type="password" autocomplete="new-password" required aria-describedby="u-clave-err" />
-              <button type="button" class="clave__ver" data-ver="u-clave" aria-pressed="false">Mostrar</button>
+              <button type="button" class="clave__ver" data-ver="u-clave" aria-pressed="false" aria-label="Mostrar la contraseña"></button>
             </div>
             <p class="field__err" id="u-clave-err" hidden>Usá al menos 8 caracteres.</p>
           </div>
@@ -268,7 +269,7 @@
           <label for="r-clave">Contraseña</label>
           <div class="clave">
             <input id="r-clave" name="clave" type="password" autocomplete="new-password" required aria-describedby="r-clave-err" />
-            <button type="button" class="clave__ver" data-ver="r-clave" aria-pressed="false">Mostrar</button>
+            <button type="button" class="clave__ver" data-ver="r-clave" aria-pressed="false" aria-label="Mostrar la contraseña"></button>
           </div>
           <p class="field__err" id="r-clave-err" hidden>Usá al menos 8 caracteres.</p>
         </div>
@@ -294,10 +295,11 @@
   <dialog class="dlg" id="dlg" aria-labelledby="dlg-t"><div class="dlg__in" id="dlg-in"></div></dialog>
   <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
 
-  <script src="config.js?v=41"></script>
-  <script src="nube.js?v=41"></script>
-  <script src="torneos.js?v=41"></script>
-  <script src="admin.js?v=41"></script>
-  <script src="toque.js?v=41"></script>
+  <script src="config.js?v=42"></script>
+  <script src="nube.js?v=42"></script>
+  <script src="torneos.js?v=42"></script>
+  <script src="movimiento.js?v=42"></script>
+  <script src="admin.js?v=42"></script>
+  <script src="toque.js?v=42"></script>
 </body>
 </html>

@@ -1837,3 +1837,46 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
   .semc__h b small { display: block; }
   .semc__d > .semc__h:only-child { grid-column: 1 / -1; grid-template-columns: 76px auto; align-items: center; gap: 10px; }
 }
+
+/* ---------- Las 13 animaciones (pedido del dueño, 30/12; movimiento.js y movimiento.css) ---------- */
+.pa { --mov-destino: var(--v); }
+/* 02 · El resaltado del menú y del "Qué agenda ver" viaja de uno a otro (en el celular, una rayita naranja arriba) */
+.menu > .mov-ind { border-radius: var(--r-ctl); background: var(--v100); }
+.menu.con-ind > .menu__i[aria-current="page"]::before { background: transparent; }
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) { .menu > .mov-ind { background: rgba(255, 255, 255, 0.11); } }
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  .menu > .mov-ind { height: 2px; width: calc(var(--w) * 0.36); translate: calc(var(--x) + var(--w) * 0.32) 0; border-radius: 0 0 2px 2px; background: var(--orange); }
+}
+.ag-quien > .mov-ind { border-radius: 999px; background: var(--tx); }
+.ag-quien.con-ind > button[aria-pressed="true"] { background: transparent; border-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .ag-quien.con-ind > button[aria-pressed="true"] { animation: ind-texto var(--t-panel) var(--ease-out); }
+  @keyframes ind-texto { from { color: var(--tx-2); } }
+}
+/* 07 · El ojo de la contraseña (entrar y crear la cuenta) */
+.clave input { padding-right: 52px !important; }
+.clave__ver { display: grid; place-items: center; right: 2px; min-width: 44px; min-height: 44px; padding: 0; background: transparent; color: var(--tx-2); border-radius: var(--r-ctl); }
+.clave__ver:hover { color: var(--tx); }
+.clave__ver svg { width: 20px; height: 20px; overflow: visible; }
+.clave__ver .ojo__ojo { transform-box: view-box; transform-origin: 12px 12px; }
+/* 11 · Mover un turno: se agarra (mouse) o se mantiene apretado (celular); "Cambiar de horario" marca los libres */
+.slot--mueve { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.slot--moviendo { outline: 2px dashed var(--v); outline-offset: -3px; }
+.slot--elegible { box-shadow: inset 0 0 0 2px var(--v); }
+.mover-aviso {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px;
+  border-radius: var(--r-caja); background: var(--v50); color: var(--v-tinta); font-size: 15px;
+}
+.mover-aviso p { margin: 0; }
+/* 13 · "Deshacer" en el aviso, con una barra que se acorta mientras se puede */
+.aviso.con-deshacer { pointer-events: auto; padding-right: 8px; overflow: hidden; }
+.aviso__deshacer {
+  margin-left: 4px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.12);
+  color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--t-hover) ease;
+}
+.aviso__deshacer:hover { background: rgba(255, 255, 255, 0.2); }
+.aviso__barra { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--v); transform-origin: 0 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .aviso.con-deshacer .aviso__barra { animation: aviso-barra var(--dura, 6000ms) linear forwards; }
+  @keyframes aviso-barra { to { transform: scaleX(0); } }
+}

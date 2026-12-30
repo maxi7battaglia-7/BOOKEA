@@ -14,6 +14,10 @@
   const FOTO_PERFIL = /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i;
   const fotoPerfil = (u) => (FOTO_PERFIL.test(u || "") ? u : "");
   const plata = (n) => "$ " + Math.round(n).toLocaleString("es-AR");
+  // 03 · Un número marcado así cuenta solo hasta su valor desde el que se veía antes con la misma clave (movimiento.js)
+  const numVivo = (n, clave, f = "n") => `<span data-contar="${+n || 0}" data-contar-k="${esc(clave)}" data-contar-f="${f}">${f === "plata" ? plata(+n || 0) : (+n || 0).toLocaleString("es-AR")}</span>`;
+  // 07 · "Copiar": el ícono pasa a una tilde al copiar
+  const icoCopiar = (txt) => Mov.ICONO_COPIAR + `<span class="mov-morph-t">${esc(txt)}</span>`;
   const compacto = new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 });
   const pad2 = (n) => String(n).padStart(2, "0");
   const pct = (n) => Math.round(n * 100) + " %";
@@ -892,10 +896,26 @@
 
   // ---------- Aviso ----------
   let avisoT;
-  const aviso = (txt) => {
-    const a = $("#aviso"); a.innerHTML = tilde() + `<span>${esc(txt)}</span>`; a.classList.add("is-on");
-    clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove("is-on"), 3200);
+  // Con deshacer, el aviso lleva el botón "Deshacer" y una barra que se acorta mientras se puede (13 · deshacer). Nunca
+  // para cancelar un turno: eso manda mails y devuelve señas.
+  const AVISO_MS = 3200, DESHACER_MS = 6000;
+  let avisoDeshacer = null;
+  const aviso = (txt, deshacer) => {
+    const a = $("#aviso"), dura = deshacer ? DESHACER_MS : AVISO_MS, yaSeVe = a.classList.contains("is-on");
+    a.innerHTML = tilde() + `<span>${esc(txt)}</span>` + (deshacer ? `<button type="button" class="aviso__deshacer">Deshacer</button><i class="aviso__barra" aria-hidden="true"></i>` : "");
+    a.style.setProperty("--dura", `${dura}ms`);
+    a.classList.toggle("con-deshacer", !!deshacer);
+    avisoDeshacer = deshacer || null;
+    a.classList.add("is-on");
+    if (yaSeVe) Mov.anima(a, [{ scale: "0.96" }, { scale: "1" }], { duration: Mov.t("ui"), tipo: "aviso" });
+    clearTimeout(avisoT); avisoT = setTimeout(() => { a.classList.remove("is-on", "con-deshacer"); avisoDeshacer = null; }, dura);
   };
+  $("#aviso").addEventListener("click", (e) => {
+    if (!e.target.closest(".aviso__deshacer") || !avisoDeshacer) return;
+    const f = avisoDeshacer; avisoDeshacer = null; clearTimeout(avisoT);
+    $("#aviso").classList.remove("con-deshacer");
+    f();
+  });
 
   // ---------- Bienvenida al iniciar sesión ----------
   // Como la carga del sitio: la B se arma sobre fondo noche, saluda y la persiana sube mostrando el panel.
@@ -931,10 +951,7 @@
 
   // ---------- Entrada: ingresar ----------
   let fallos = 0, bloqueadoHasta = 0;
-  $$("[data-ver]").forEach((b) => b.addEventListener("click", () => {
-    const i = document.getElementById(b.dataset.ver), ver = i.type === "password";
-    i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Mostrar"; b.setAttribute("aria-pressed", String(ver));
-  }));
+  $$("[data-ver]").forEach((b) => { b.innerHTML = Mov.OJO; b.addEventListener("click", () => Mov.verClave(b, document.getElementById(b.dataset.ver))); });
   $$("[data-ir]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.ir === "olvido") { $("#o-email").value = $("#i-email").value.trim(); $("#o-msg").textContent = ""; }
     mostrarEntrada(b.dataset.ir);
@@ -1119,14 +1136,18 @@
   lado.addEventListener("mouseleave", () => lado.classList.remove("is-cerrada"));
   $("#salir").addEventListener("click", async () => { await dejarNegocio(""); salir(); }); // intenta guardar lo pendiente, pero Salir nunca se traba
 
+  // 05 · La acción clave (naranja) se acerca al mouse; 06 · los bloques noche se iluminan donde está el mouse
+  Mov.iman(".pa .btn--naranja");
+  Mov.foco(":is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .prox1, .card.tor-dest, .card.tor-sigue, .card.alu-hoy)");
+  Mov.formatos({ plata });
   // ---------- Diálogo ----------
   const dlg = $("#dlg");
   const abrirDlg = (html) => {
     $("#dlg-in").innerHTML = html;
-    if (!dlg.open) dlg.showModal();
+    if (!dlg.open) { dlg.showModal(); Mov.abrio(dlg, $("#dlg-in")); }
     const t = $("#dlg-t"); if (t) { t.setAttribute("tabindex", "-1"); t.focus(); }
   };
-  const cerrarDlg = () => dlg.open && dlg.close();
+  const cerrarDlg = () => { if (dlg.open) { Mov.cierra(dlg); dlg.close(); } };
   dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-cerrar]")) cerrarDlg(); });
   const cabezaDlg = (k, t) => `<div class="dlg__top"><div><p class="dlg__k">${esc(k)}</p><h2 class="dlg__t" id="dlg-t">${esc(t)}</h2></div><button type="button" class="dlg__x" data-cerrar aria-label="Cerrar">${ico("x")}</button></div>`;
 
@@ -1230,7 +1251,7 @@
   // La frase debajo del título: lo que más importa de ese día, armada con los datos.
   const fraseAgenda = (f, hoy, R, esDia) => {
     if (esServicio(NEG)) return fraseServicio(f, hoy, esDia);
-    if (!esDia) return `Esta semana tenés <b>${plural(R.turnos, "turno", "turnos")}</b> y <b>${plural(Math.max(0, R.cap - R.turnos), "horario libre", "horarios libres")}</b>.`;
+    if (!esDia) { const lib = Math.max(0, R.cap - R.turnos); return `Esta semana tenés <b>${numVivo(R.turnos, "ag-sem-turnos")} ${R.turnos === 1 ? "turno" : "turnos"}</b> y <b>${numVivo(lib, "ag-sem-libres")} ${lib === 1 ? "horario libre" : "horarios libres"}</b>.`; }
     if (!slotsDe(NEG, f).length) return "Ese día el negocio está cerrado. Podés cambiar el horario en Mi negocio.";
     const del = RES.filter((r) => r.fecha === f && ocupa(r) && esTurno(r)).sort((a, b) => a.hora - b.hora);
     const tomadas = new Set(RES.filter((r) => r.fecha === f && ocupa(r)).map((r) => `${r.recurso}|${r.hora}`));
@@ -1238,7 +1259,7 @@
     if (f === hoy.fecha) {
       const prox = del.find((r) => r.hora >= hoy.min), libres = libresDesde(hoy.min);
       const p1 = prox ? `El próximo turno es a las <b>${aHora(prox.hora)}</b>: ${esc(prox.cliente)} en ${esc(nombreRec(prox.recurso))}.` : "No quedan turnos por hoy.";
-      return `${p1} Te ${libres === 1 ? "queda" : "quedan"} <b>${plural(libres, "horario libre", "horarios libres")}</b> hoy.`;
+      return `${p1} Te ${libres === 1 ? "queda" : "quedan"} <b>${numVivo(libres, "ag-libres")} ${libres === 1 ? "horario libre" : "horarios libres"}</b> hoy.`;
     }
     if (f < hoy.fecha) return `Ese día hubo <b>${plural(del.length, "turno", "turnos")}</b>.`;
     return `Ese día tenés <b>${plural(del.length, "turno", "turnos")}</b> y <b>${plural(libresDesde(0), "horario libre", "horarios libres")}</b>.`;
@@ -1303,6 +1324,44 @@
       </aside>`;
   };
 
+  // ---------- 11 · Mover un turno a otro horario (canchas) ----------
+  // Arrastrándolo en la vista Día (con el mouse, o manteniéndolo apretado en el celular) o, sin arrastrar, con "Cambiar
+  // de horario" en el turno y tocando después el horario libre (también otro día). Solo los turnos cargados en el panel
+  // que todavía no empezaron (no los del link: el cliente tiene su turno en bookea.ar; ni los fijos), a una cancha del
+  // mismo deporte. Se puede deshacer.
+  let MOVIENDO = null; // el turno que se está por mover con "Cambiar de horario"
+  const recDe = (id) => NEG.recursos.find((x) => x.id === id);
+  const movible = (r, hoy = ahora()) => !!r && puede("turnos") && !esServicio(NEG) && r.estado === "confirmada" && r.origen !== "link" && r.origen !== "fijo"
+    && (r.fecha > hoy.fecha || (r.fecha === hoy.fecha && r.hora > hoy.min));
+  const destinoValido = (r, rec) => { const a = recDe(r.recurso), b = recDe(rec); return !!a && !!b && deporteDe(NEG, a) === deporteDe(NEG, b); };
+  const libreEn = (r, fecha, rec, hora) => !RES.some((x) => x !== r && x.fecha === fecha && x.recurso === rec && x.hora === hora && ocupa(x));
+  const ponerTurno = (r, donde, conOrden) => {
+    const dibujar = () => { Object.assign(r, donde); RECIEN = r.id; tocar(); refrescar(); };
+    if (conOrden) Mov.flip(".ag__main", dibujar); else dibujar();
+  };
+  const moverTurno = (r, fecha, rec, hora, { conOrden = true } = {}) => {
+    const antes = { fecha: r.fecha, recurso: r.recurso, hora: r.hora };
+    if (antes.fecha === fecha && antes.recurso === rec && antes.hora === hora) return refrescar();
+    if (!libreEn(r, fecha, rec, hora)) { refrescar(); return aviso("Ese horario ya está ocupado."); }
+    ponerTurno(r, { fecha, recurso: rec, hora }, conOrden);
+    const dia = fecha === antes.fecha ? "" : `al ${largo(fecha).toLowerCase()} `;
+    aviso(`${r.cliente} pasó ${dia}a las ${aHora(hora)}, en ${nombreRec(rec)}.`, () => {
+      if (!libreEn(r, antes.fecha, antes.recurso, antes.hora)) return aviso("No se puede deshacer: su horario de antes ya se ocupó.");
+      ponerTurno(r, antes, true);
+      aviso(`${r.cliente} volvió a las ${aHora(antes.hora)}, en ${nombreRec(antes.recurso)}.`);
+    });
+  };
+  const avisoMover = () => {
+    const r = MOVIENDO && RES.find((x) => x.id === MOVIENDO);
+    if (!movible(r)) { MOVIENDO = null; return ""; }
+    return `<div class="mover-aviso" role="status"><p>Tocá el horario libre al que querés pasar el turno de <b>${esc(r.cliente)}</b> (ahora es el ${esc(largo(r.fecha).toLowerCase())} a las ${aHora(r.hora)}).</p>
+      <button type="button" class="btn btn--line btn--sm" data-mover-no>Cancelar</button></div>`;
+  };
+  // 13 · volver un turno al estado de antes ("Deshacer" de Pagado o No vino)
+  const volverEstado = (r, previo) => { r.estado = previo; RECIEN = r.id; tocar(); refrescar(); aviso(`${r.cliente}: volvió a "${etiqueta(r)}".`); };
+  // 09 · lo nuevo entra del lado hacia el que se fue (un día o una semana más adelante, desde la derecha)
+  const haciaDe = (de, a) => (a > de ? 1 : a < de ? -1 : 0);
+
   VISTAS.agenda = () => {
     if (cerrarCalFuera) { document.removeEventListener("pointerdown", cerrarCalFuera); cerrarCalFuera = null; }
     const hoy = ahora(), f = AG.fecha, esDia = AG.modo === "dia";
@@ -1312,7 +1371,7 @@
     const serv = esServicio(NEG), propia = agendaPropia();
     if (AG.rec && !recsVista().some((r) => r.id === AG.rec)) AG.rec = "";
     // Servicios: el dueño (o quien ve todas) elige a quién mirar; un profesional con agenda propia ve solo la suya
-    const filtro = serv && recsVista().length > 1 ? `<div class="ag-quien" role="group" aria-label="Qué agenda ver">
+    const filtro = serv && recsVista().length > 1 ? `<div class="ag-quien" role="group" aria-label="Qué agenda ver" data-ind="ag-quien">
         <button type="button" data-ver-rec="" aria-pressed="${!AG.rec}">Todos</button>${recsVista().map((r) => `<button type="button" data-ver-rec="${esc(r.id)}" aria-pressed="${AG.rec === r.id}"><span class="ag-quien__av" aria-hidden="true">${esc(iniciales(r.nombre))}</span>${esc(r.nombre)}</button>`).join("")}</div>` : "";
     $("#vista").innerHTML = `
       <header class="vhead">
@@ -1340,25 +1399,40 @@
         </div>
       </div>
       ${filtro}
+      ${esDia && !serv ? avisoMover() : ""}
       <div class="ag">
         <section class="card ag__main" aria-labelledby="ag-t"><h2 id="ag-t" class="sr-only">${esDia ? "Turnos por horario" : "Turnos de la semana"}</h2>${esDia ? (serv ? htmlDiaServ(f, hoy) : htmlDia(f, hoy)) : (serv ? (esClases(NEG) ? htmlSemanaClases(f, hoy) : htmlSemanaServ(f, hoy)) : htmlSemana(f, hoy))}</section>
         ${htmlRiel()}
       </div>`;
     const v = $("#vista");
     $$("[data-modo]", v).forEach((b) => b.addEventListener("click", () => { if (AG.modo === b.dataset.modo) return; AG.modo = b.dataset.modo; VISTAS.agenda(); $(`[data-modo="${AG.modo}"]`).focus(); }));
-    $$("[data-mover]", v).forEach((b) => b.addEventListener("click", () => { AG.fecha = sumar(AG.fecha, +b.dataset.mover * (AG.modo === "dia" ? 1 : 7)); VISTAS.agenda(); $(`[data-mover="${b.dataset.mover}"]`).focus(); }));
-    $("[data-hoy]", v).addEventListener("click", () => { AG.fecha = ahora().fecha; VISTAS.agenda(); $("[data-hoy]").focus(); });
+    $$("[data-mover]", v).forEach((b) => b.addEventListener("click", () => { AG.fecha = sumar(AG.fecha, +b.dataset.mover * (AG.modo === "dia" ? 1 : 7)); VISTAS.agenda(); Mov.deslizar($(".ag__main"), +b.dataset.mover); $(`[data-mover="${b.dataset.mover}"]`).focus(); }));
+    $("[data-hoy]", v).addEventListener("click", () => { const antes = AG.fecha; AG.fecha = ahora().fecha; VISTAS.agenda(); Mov.deslizar($(".ag__main"), haciaDe(antes, AG.fecha)); $("[data-hoy]").focus(); });
     engancharCalendario();
     const nuevo = $("[data-nuevo]", v);
     nuevo && nuevo.addEventListener("click", () => dlgNuevo({ fecha: AG.fecha }));
     $$("[data-res]", v).forEach((b) => b.addEventListener("click", () => dlgTurno(b.dataset.res)));
-    $$("[data-libre]", v).forEach((b) => b.addEventListener("click", () => dlgNuevo({ fecha: f, recurso: b.dataset.rec, hora: +b.dataset.hora })));
+    $$("[data-libre]", v).forEach((b) => b.addEventListener("click", () => {
+      const r = MOVIENDO && RES.find((x) => x.id === MOVIENDO);
+      if (!r) return dlgNuevo({ fecha: f, recurso: b.dataset.rec, hora: +b.dataset.hora });
+      MOVIENDO = null;
+      if (!destinoValido(r, b.dataset.rec)) { refrescar(); return aviso("Esa cancha es de otro deporte: elegí una del mismo."); }
+      moverTurno(r, f, b.dataset.rec, +b.dataset.hora);
+    }));
+    const noMover = $("[data-mover-no]", v);
+    noMover && noMover.addEventListener("click", () => { MOVIENDO = null; VISTAS.agenda(); });
+    if (esDia && !serv) Mov.arrastrar($(".ag__main", v), {
+      origen: "[data-mueve]", destino: "[data-libre]",
+      vale: (o, d) => { const r = RES.find((x) => x.id === o.dataset.res); return movible(r) && destinoValido(r, d.dataset.rec); },
+      soltar: (o, d) => { const r = RES.find((x) => x.id === o.dataset.res); if (r) moverTurno(r, f, d.dataset.rec, +d.dataset.hora, { conOrden: false }); },
+    });
     $$("[data-ir-dia]", v).forEach((b) => b.addEventListener("click", () => { AG.fecha = b.dataset.irDia; AG.modo = "dia"; if (b.dataset.irRec !== undefined) AG.rec = b.dataset.irRec; VISTAS.agenda(); }));
     $$("[data-ver-rec]", v).forEach((b) => b.addEventListener("click", () => { AG.rec = b.dataset.verRec; VISTAS.agenda(); $(`[data-ver-rec="${AG.rec}"]`).focus(); }));
     $$("[data-rapido]", v).forEach((b) => b.addEventListener("click", () => {
       const r = RES.find((x) => x.id === b.dataset.id); if (!r) return;
+      const previo = r.estado;
       r.estado = b.dataset.rapido; RECIEN = r.id; tocar(); VISTAS.agenda();
-      aviso(`${r.cliente}: ${etiqueta(r).toLowerCase()}.`);
+      aviso(`${r.cliente}: ${etiqueta(r).toLowerCase()}.`, () => volverEstado(r, previo));
       const sig = $("[data-rapido]"); (sig || $("#pc-t")).focus({ preventScroll: true });
     }));
     animarSegs();
@@ -1402,10 +1476,10 @@
     pop.innerHTML = h;
     $$("[data-cal-mes]", pop).forEach((b) => b.addEventListener("click", () => {
       const nd = aD(CAL.mes + "-01"); nd.setUTCMonth(nd.getUTCMonth() + +b.dataset.calMes);
-      CAL.mes = aISO(nd).slice(0, 7); pintarCalendario(); $(`[data-cal-mes="${b.dataset.calMes}"]`, pop).focus();
+      CAL.mes = aISO(nd).slice(0, 7); pintarCalendario(); Mov.deslizar($(".cal__grid", pop), +b.dataset.calMes); $(`[data-cal-mes="${b.dataset.calMes}"]`, pop).focus();
     }));
     $$("[data-cal-dia]", pop).forEach((b) => b.addEventListener("click", () => {
-      AG.fecha = b.dataset.calDia; VISTAS.agenda(); $("#cal-btn").focus();
+      const antes = AG.fecha; AG.fecha = b.dataset.calDia; VISTAS.agenda(); Mov.deslizar($(".ag__main"), haciaDe(antes, AG.fecha)); $("#cal-btn").focus();
     }));
   };
   const engancharCalendario = () => {
@@ -1439,7 +1513,7 @@
     const horas = horasDelDia(f);
     if (!horas.length) return `<p class="vacio-p">Este día el negocio está cerrado. Podés cambiar el horario en Mi negocio.</p>`;
     const del = RES.filter((r) => r.fecha === f && ocupa(r));
-    const recs = recsVista();
+    const recs = recsVista(), moviendo = MOVIENDO ? RES.find((x) => x.id === MOVIENDO) : null;
     let h = `<div class="dia" style="--n:${recs.length}" role="grid" aria-label="Turnos del ${esc(largo(f))}">`;
     h += `<span class="dia__esq">Horario</span>` + recs.map((r) => `<div class="dia__h"><span class="dia__rec">${esc(r.nombre)}</span>${detalleRec(NEG, r) ? `<small title="${esc(detalleRec(NEG, r))}">${esc(detalleRec(NEG, r))}</small>` : ""}</div>`).join("");
     for (const t of horas) {
@@ -1455,11 +1529,12 @@
           const cerrar = r.estado === "confirmada" && terminado(r, hoy);
           const est = cerrar ? "Terminó: marcá si pagó" : etiqueta(r);
           const extra = r.origen === "fijo" ? " · fijo" : r.origen === "telefono" ? " · por teléfono" : "";
-          h += `<button type="button" class="slot slot--${r.estado}${r.estado === "confirmada" && !r.sena ? " sin-sena" : ""}${cerrar ? " slot--cerrar" : ""}${pop}" data-res="${r.id}" aria-label="${esc(`${r.cliente}, ${rec.nombre} de ${rangoT}: ${est}`)}"><b>${esc(r.cliente)}</b><small class="slot__e">${est}${cerrar ? "" : extra}</small><small class="slot__t">${donde}</small></button>`;
+          const mueve = !moviendo && movible(r, hoy);
+          h += `<button type="button" class="slot slot--${r.estado}${r.estado === "confirmada" && !r.sena ? " sin-sena" : ""}${cerrar ? " slot--cerrar" : ""}${pop}${mueve ? " slot--mueve" : ""}${moviendo === r ? " slot--moviendo" : ""}" data-res="${r.id}" data-k="${r.id}"${mueve ? " data-mueve" : ""} aria-label="${esc(`${r.cliente}, ${rec.nombre} de ${rangoT}: ${est}`)}"><b>${esc(r.cliente)}</b><small class="slot__e">${est}${cerrar ? "" : extra}</small><small class="slot__t">${donde}</small></button>`;
         }
         else if (f < hoy.fecha || (f === hoy.fecha && t < hoy.min)) h += `<span class="slot slot--pasado" aria-label="${esc(`${rec.nombre} de ${rangoT}: finalizado`)}"><small>Finalizado</small><small class="slot__t">${donde}</small></span>`;
         else if (!puede("turnos")) h += `<span class="slot slot--libre slot--ver" aria-label="${esc(`${rec.nombre} de ${rangoT}: libre`)}"><b>Libre</b><small class="slot__t">${donde}</small></span>`;
-        else h += `<button type="button" class="slot slot--libre" data-libre data-rec="${rec.id}" data-hora="${t}" aria-label="Cargar turno en ${esc(rec.nombre)} de ${rangoT}"><b>${ico("mas")}Libre</b><small class="slot__t">${donde}</small></button>`;
+        else h += `<button type="button" class="slot slot--libre${moviendo && destinoValido(moviendo, rec.id) ? " slot--elegible" : ""}" data-libre data-rec="${rec.id}" data-hora="${t}" aria-label="Cargar turno en ${esc(rec.nombre)} de ${rangoT}"><b>${ico("mas")}Libre</b><small class="slot__t">${donde}</small></button>`;
       }
     }
     h += `</div><div class="leyenda" style="margin-top:16px">
@@ -1633,6 +1708,7 @@
     else if (r.estado === "confirmada") {
       acc = `<button type="button" class="btn btn--ink" data-acc="jugada">${resto > 0 ? `Cobré el resto (${plata(resto)})` : "Marcar como pagado"}</button>
         <button type="button" class="btn btn--line" data-acc="ausente">No vino</button>
+        ${movible(r) ? `<button type="button" class="btn btn--line" data-acc="mover">${ico("agenda")}Cambiar de horario</button>` : ""}
         <button type="button" class="btn btn--warn" data-acc="cancelar">Cancelar turno</button>`;
     } else if (r.estado === "jugada" || r.estado === "ausente") {
       acc = `<button type="button" class="btn btn--line" data-acc="deshacer">Deshacer: volver a "${r.sena ? "Seña cobrada" : "Sin seña"}"</button>`;
@@ -1657,6 +1733,12 @@
     $$("[data-acc]", dlg).forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.acc, previo = r.estado;
       if (a === "cancelar") return dlgTurno(r.id, "cancelar");
+      if (a === "mover") {
+        MOVIENDO = r.id; AG.fecha = r.fecha; AG.modo = "dia"; cerrarDlg();
+        if (vistaActual === "agenda") VISTAS.agenda(); else ir("agenda");
+        const e = $(".slot--elegible"); if (e) e.focus({ preventScroll: true });
+        return;
+      }
       if (a === "volver") return dlgTurno(r.id);
       if (a === "quitar") { RES.splice(RES.indexOf(r), 1); tocar(); cerrarDlg(); refrescar(); return aviso("Bloqueo quitado. El horario quedó libre."); }
       if (a === "cancelar-si") { r.estado = "cancelada"; r.retenida = b.dataset.devuelve !== "true" && !!r.sena; }
@@ -1664,8 +1746,8 @@
       if (a === "ausente") r.estado = "ausente";
       if (a === "deshacer") r.estado = "confirmada";
       RECIEN = r.id; tocar(); cerrarDlg(); refrescar();
-      aviso(a === "cancelar-si" ? "Turno cancelado. El horario quedó libre." : `${r.cliente}: ${etiqueta(r).toLowerCase()}.`);
-      void previo;
+      aviso(a === "cancelar-si" ? "Turno cancelado. El horario quedó libre." : `${r.cliente}: ${etiqueta(r).toLowerCase()}.`,
+        a === "jugada" || a === "ausente" ? () => volverEstado(r, previo) : undefined);
     }));
   };
   const refrescar = () => VISTAS[vistaActual]();
@@ -1947,7 +2029,7 @@
           <div class="fz-cob__top">
             <div>
               <h2 class="fz-k__k" id="fz-cob">Cobrado</h2>
-              <p class="fz-cob__v">${plata(R.cobrado)}</p>
+              <p class="fz-cob__v">${numVivo(R.cobrado, "fz-cobrado", "plata")}</p>
               <p class="fz-k__n">${delta}</p>
             </div>
             <dl class="fz-datos">
@@ -1958,7 +2040,7 @@
           <div class="chart" id="chart"></div>
           <div class="fz-cob__pie">
             <p class="ley"><span><i class="ley__barra"></i>Lo que entró cada día</span>${prom ? `<span><i class="ley__prom"></i>Promedio de los días con cobros</span>` : ""}${conHoy ? `<span><i class="ley__hoy"></i>Hoy, todavía suma</span>` : ""}</p>
-            <details class="tabla-dias"><summary class="link">Ver cada día en números</summary>
+            <details class="tabla-dias" data-acordeon><summary class="link">Ver cada día en números</summary>
               <div class="tabla-wrap"><table class="tabla"><thead><tr><th scope="col">Día</th><th scope="col" class="num">Turnos</th><th scope="col" class="num">Cobrado</th></tr></thead>
               <tbody>${porDia.map((d) => `<tr><td>${fechaC(d.iso)}${d.hoy ? " (hoy)" : ""}</td><td class="num">${d.n}</td><td class="num">${plata(d.v)}</td></tr>`).join("")}</tbody></table></div>
             </details>
@@ -2154,7 +2236,7 @@
     const hoy = ahora().fecha, mapa = new Map();
     RES.filter((r) => esTurno(r) && r.cliente).forEach((r) => {
       const k = (r.wa || "").replace(/\D/g, "") || r.cliente.toLowerCase();
-      const c = mapa.get(k) || { nombre: r.cliente, wa: r.wa, turnos: 0, ausencias: 0, gastado: 0, ultimo: "", proximo: "", fijo: false };
+      const c = mapa.get(k) || { k, nombre: r.cliente, wa: r.wa, turnos: 0, ausencias: 0, gastado: 0, ultimo: "", proximo: "", fijo: false };
       if (r.estado === "jugada") { c.turnos++; if (r.fecha > c.ultimo) c.ultimo = r.fecha; }
       if (r.estado === "ausente") c.ausencias++;
       if (r.estado === "confirmada" && r.fecha >= hoy && (!c.proximo || r.fecha < c.proximo)) c.proximo = r.fecha;
@@ -2168,10 +2250,10 @@
     $("#vista").innerHTML = `
       <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta. Se arma solo con cada reserva.</p></div></header>
       ${kpis([
-        kpi("Clientes", todos.length, "Reservaron al menos una vez"),
+        kpi("Clientes", numVivo(todos.length, "cli-n"), "Reservaron al menos una vez"),
         kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? (esServicio(NEG) ? `${plural(vuelven, "cliente vino", "clientes vinieron")} 2 veces o más` : `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más`) : "Todavía no hay datos"),
-        kpi("Con turno fijo", todos.filter((c) => c.fijo).length, "Reservan todas las semanas"),
-        kpi("Faltaron alguna vez", faltaron, faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
+        kpi("Con turno fijo", numVivo(todos.filter((c) => c.fijo).length, "cli-fijos"), "Reservan todas las semanas"),
+        kpi("Faltaron alguna vez", numVivo(faltaron, "cli-faltaron"), faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
       ])}
       <section class="card" aria-labelledby="c-t">
         <div class="card__head"><div><h2 id="c-t">Todos tus clientes</h2><p class="card__sub">Tocá WhatsApp para escribirle a cualquiera.</p></div></div>
@@ -2194,12 +2276,12 @@
         .sort((a, b) => CLI.orden === "ultimo" ? b.ultimo.localeCompare(a.ultimo) : b[CLI.orden] - a[CLI.orden]);
       $("#c-cuenta").textContent = q ? `${plural(l.length, "cliente", "clientes")} de ${todos.length}` : plural(todos.length, "cliente", "clientes");
       $("#c-lista").innerHTML = l.length ? `<div class="tabla-wrap"><table class="tabla tabla--cards"><thead><tr><th scope="col">Cliente</th><th scope="col" class="num">Turnos jugados</th><th scope="col" class="num">Faltó</th><th scope="col">Último turno</th><th scope="col">Próximo turno</th><th scope="col" class="num">Dejó en total</th><th scope="col"><span class="sr-only">Contacto</span></th></tr></thead><tbody>
-        ${l.map((c) => { const wa = waLink(c, `Hola ${c.nombre.split(" ")[0]}, te escribimos de ${NEG.nombre}.`); return `<tr><td class="cli">${esc(c.nombre)}${c.fijo ? `<span class="chip-e">Fijo</span>` : ""}</td><td class="num solo-pc">${c.turnos}</td><td class="num solo-pc">${c.ausencias ? `<span class="chip-n">${c.ausencias}</span>` : `<span class="gris">0</span>`}</td><td class="solo-pc">${c.ultimo ? cuandoCorto(c.ultimo, hoy) : `<span class="gris">—</span>`}</td><td class="solo-pc">${c.proximo ? cuandoCorto(c.proximo, hoy) : `<span class="gris">—</span>`}</td><td class="num"><b>${plata(c.gastado)}</b></td><td class="nowrap">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td><td class="dato-2 solo-cel">${plural(c.turnos, "turno jugado", "turnos jugados")}${c.ausencias ? ` · faltó ${c.ausencias}` : ""}${c.proximo ? ` · próximo: ${cuandoCorto(c.proximo, hoy)}` : ""}</td></tr>`; }).join("")}
+        ${l.map((c) => { const wa = waLink(c, `Hola ${c.nombre.split(" ")[0]}, te escribimos de ${NEG.nombre}.`); return `<tr data-k="${esc(c.k)}"><td class="cli">${esc(c.nombre)}${c.fijo ? `<span class="chip-e">Fijo</span>` : ""}</td><td class="num solo-pc">${c.turnos}</td><td class="num solo-pc">${c.ausencias ? `<span class="chip-n">${c.ausencias}</span>` : `<span class="gris">0</span>`}</td><td class="solo-pc">${c.ultimo ? cuandoCorto(c.ultimo, hoy) : `<span class="gris">—</span>`}</td><td class="solo-pc">${c.proximo ? cuandoCorto(c.proximo, hoy) : `<span class="gris">—</span>`}</td><td class="num"><b>${plata(c.gastado)}</b></td><td class="nowrap">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td><td class="dato-2 solo-cel">${plural(c.turnos, "turno jugado", "turnos jugados")}${c.ausencias ? ` · faltó ${c.ausencias}` : ""}${c.proximo ? ` · próximo: ${cuandoCorto(c.proximo, hoy)}` : ""}</td></tr>`; }).join("")}
         </tbody></table></div>` : `<p class="vacio-p">${todos.length ? "No hay clientes con ese nombre o número." : "Todavía no hay clientes. Aparecen solos cuando te reservan."}</p>`;
     };
     pintar();
-    $("#c-q").addEventListener("input", (e) => { CLI.q = e.target.value; pintar(); });
-    $("#c-orden").addEventListener("change", (e) => { CLI.orden = e.target.value; pintar(); });
+    $("#c-q").addEventListener("input", (e) => { CLI.q = e.target.value; Mov.flip("#c-lista", pintar); });
+    $("#c-orden").addEventListener("change", (e) => { CLI.orden = e.target.value; Mov.flip("#c-lista", pintar); });
   };
 
   // ---------- Mi negocio ----------
@@ -2469,7 +2551,7 @@
             <div class="field campo"><label for="g-wa">WhatsApp</label><input id="g-wa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(n.whatsapp)}" /></div>
             <div class="field campo"><label for="g-dir">Dirección</label><input id="g-dir" value="${esc(n.direccion)}" autocomplete="street-address" placeholder="Calle y número…" /></div>
             <div class="field campo"><label for="g-ciudad">Ciudad</label><input id="g-ciudad" value="${esc(n.ciudad)}" autocomplete="address-level2" /></div>
-            <div class="field campo campo--arriba"><label for="g-slug">Tu dirección en Bookea</label><div class="slug"><span>bookea.ar/</span><input id="g-slug" value="${esc(n.slug)}" autocapitalize="none" autocomplete="off" spellcheck="false" translate="no" aria-describedby="g-slug-err" /><button type="button" class="btn btn--ghost btn--sm" id="g-copiar">${ico("copiar")}Copiar</button></div><p class="field__err" id="g-slug-err" hidden></p></div>`)}
+            <div class="field campo campo--arriba"><label for="g-slug">Tu dirección en Bookea</label><div class="slug"><span>bookea.ar/</span><input id="g-slug" value="${esc(n.slug)}" autocapitalize="none" autocomplete="off" spellcheck="false" translate="no" aria-describedby="g-slug-err" /><button type="button" class="btn btn--ghost btn--sm" id="g-copiar">${icoCopiar("Copiar")}</button></div><p class="field__err" id="g-slug-err" hidden></p></div>`)}
           ${tarjeta("ng-3", "agenda", "Horario", "Los días y horas en que se puede reservar.", `
             <div class="filas filas--hr" id="g-hor">${ORDEN_DIAS.map(filaDia).join("")}</div>
             <p class="field__help">¿Cerrás después de medianoche? Elegí la hora igual (00:30).</p>`)}
@@ -2515,8 +2597,7 @@
     $("#g-copiar").addEventListener("click", async (e) => {
       const b = e.currentTarget, link = `https://bookea.ar/${slugDe($("#g-slug").value)}/reservar`;
       try { await navigator.clipboard.writeText(link); } catch { const i = $("#g-slug"); i.select(); try { document.execCommand("copy"); } catch {} }
-      b.innerHTML = tilde() + "Copiado"; aviso(`Link para reservar copiado: ${link}`);
-      setTimeout(() => { if (b.isConnected) b.innerHTML = ico("copiar") + "Copiar"; }, 2200);
+      Mov.hecho(b, "Copiado"); aviso(`Link para reservar copiado: ${link}`);
     });
     // foto: se ve enseguida y se guarda sola
     let foto = fotoPerfil(n.foto);
@@ -2783,8 +2864,8 @@
           <p class="field__help">Sin logo se ven tus iniciales; sin portada, un fondo oscuro liso.</p>
           <p class="field__err" id="p-port-err" hidden></p>`, "pg-card--port")}
         ${tarjeta("pg-2", "afuera", "Tus links", "Para compartir en Instagram, WhatsApp o un QR en el mostrador.", `
-          <div class="pg-link"><p>Tu página</p><a href="${linkWeb(n.slug)}" target="_blank" rel="noopener">bookea.ar/<b>${esc(n.slug)}</b></a><button type="button" class="btn btn--line btn--sm" data-copiar="https://bookea.ar/${esc(n.slug)}">${ico("copiar")}Copiar</button></div>
-          <div class="pg-link"><p>Para reservar directo</p><a href="${linkPagina(n.slug)}" target="_blank" rel="noopener">bookea.ar/<b>${esc(n.slug)}</b>/reservar</a><button type="button" class="btn btn--line btn--sm" data-copiar="https://bookea.ar/${esc(n.slug)}/reservar">${ico("copiar")}Copiar</button></div>
+          <div class="pg-link"><p>Tu página</p><a href="${linkWeb(n.slug)}" target="_blank" rel="noopener">bookea.ar/<b>${esc(n.slug)}</b></a><button type="button" class="btn btn--line btn--sm" data-copiar="https://bookea.ar/${esc(n.slug)}">${icoCopiar("Copiar")}</button></div>
+          <div class="pg-link"><p>Para reservar directo</p><a href="${linkPagina(n.slug)}" target="_blank" rel="noopener">bookea.ar/<b>${esc(n.slug)}</b>/reservar</a><button type="button" class="btn btn--line btn--sm" data-copiar="https://bookea.ar/${esc(n.slug)}/reservar">${icoCopiar("Copiar")}</button></div>
           <p class="pg-link__nota">El de reservar va directo a tus horarios libres: sirve para el botón "Reservar" de Instagram o la respuesta automática de WhatsApp. El nombre se cambia en Mi negocio.</p>`, "ng-card--prev pg-card--links")}
         ${tarjeta("pg-3", "texto", "Tu historia", "Una frase corta para la portada y la historia del lugar.", `
           <div class="field campo campo--arriba"><label for="p-frase">Frase de la portada</label><input id="p-frase" maxlength="160" value="${esc(pg.frase)}" placeholder="Por ejemplo: Pádel entre álamos, desde 2010" /></div>
@@ -2916,8 +2997,7 @@
     $$("[data-copiar]", f).forEach((b) => b.addEventListener("click", async () => {
       const link = b.dataset.copiar;
       try { await navigator.clipboard.writeText(link); } catch { /* sin portapapeles: el link se ve igual */ }
-      b.innerHTML = tilde() + "Copiado"; aviso(`Link copiado: ${link}`);
-      setTimeout(() => { if (b.isConnected) b.innerHTML = ico("copiar") + "Copiar"; }, 2200);
+      Mov.hecho(b, "Copiado"); aviso(`Link copiado: ${link}`);
     }));
     salirNegocio = async () => { clearTimeout(espera); return estado() === inicial ? true : guardar(); };
     if (otro) $("#p-volver").addEventListener("click", async () => { if (await dejarNegocio("solicitudes")) ir("solicitudes"); });
@@ -3303,7 +3383,7 @@
         <p class="card__sub tor-guia">Tocá un partido para cargar el día, la hora, la cancha y el resultado: el que gana avanza solo. ${faltan ? `Hay ${plural(faltan, "partido listo", "partidos listos")} para cargar.` : ""}</p>
         ${z ? `<h3 class="tor-sub">${calc.formato.tipo === "liga" ? "Todos contra todos" : "Zonas"}</h3><div class="tor-zonas">${z}</div>` : ""}
         ${cuadro ? `<h3 class="tor-sub">Cuadro</h3><div class="tor-cuadro">${cuadro}</div>` : ""}
-        <details class="tor-mas"><summary>${plural(ps.length, "pareja", "parejas")} · volver a sortear</summary>
+        <details class="tor-mas" data-acordeon><summary>${plural(ps.length, "pareja", "parejas")} · volver a sortear</summary>
           <ol class="tor-pars tor-pars--chicas">${ps.map((p) => `<li><span><b>${esc(TT.nombre(p))}</b>${p.celular ? `<small>${esc(p.celular)}</small>` : ""}</span></li>`).join("")}</ol>
           <button type="button" class="btn btn--warn btn--sm" data-resortear data-txt0="Volver a sortear">Volver a sortear</button>
           <p class="card__sub">Se arma todo de nuevo y se borran los resultados de esta categoría.</p></details>`;
@@ -3313,7 +3393,7 @@
         <p class="vhead__frase">${esc(TT.fechas(t.desde, t.hasta) || "Sin fecha")} · ${t.publicado ? `<b>en bookea.ar</b>${t.inscripcion ? " con la inscripción abierta" : " con la inscripción cerrada"}` : "borrador: todavía no se ve en bookea.ar"}</p></div>
         <div class="vhead__acc">
           <button type="button" class="btn btn--line" data-tor-datos>Datos del torneo</button>
-          ${t.publicado ? `<a class="btn btn--line" href="${esc(link)}" target="_blank" rel="noopener">${ico("afuera")}Ver en bookea.ar</a><button type="button" class="btn btn--line" data-tor-copiar>${ico("copiar")}Copiar link</button>`
+          ${t.publicado ? `<a class="btn btn--line" href="${esc(link)}" target="_blank" rel="noopener">${ico("afuera")}Ver en bookea.ar</a><button type="button" class="btn btn--line" data-tor-copiar>${icoCopiar("Copiar link")}</button>`
             : `<button type="button" class="btn btn--naranja" data-tor-publicar>Mostrarlo en bookea.ar</button>`}
         </div></header>
       ${htmlSigue(rt)}
@@ -3484,7 +3564,7 @@
         <h2 id="ah-t" class="alu-hoy__n">${l.length ? `${plural(l.length, "clase", "clases")} hoy` : "Hoy no tenés clases"}</h2>
         <p class="alu-hoy__sub">${l.length ? (faltan ? "Marcá quién vino: se descuenta solo de sus clases. Si avisó que no venía, no se descuenta." : "Ya marcaste todas las clases de hoy.")
           : prox ? `La próxima es el ${esc(largo(prox[0]).toLowerCase())}.` : "Cargá el horario fijo de tus alumnos y acá vas a ver las clases de cada día."}</p>
-        <p class="alu-hoy__cifras"><span><b>${act.length}</b>${act.length === 1 ? "alumno" : "alumnos"}</span><span><b>${deben}</b>${deben === 1 ? "debe clases" : "deben clases"}</span><span><b>${plata(cobrado)}</b>cobrado en ${MESES[+mes.slice(5) - 1]}</span></p>
+        <p class="alu-hoy__cifras"><span><b>${numVivo(act.length, "al-n")}</b>${act.length === 1 ? "alumno" : "alumnos"}</span><span><b>${numVivo(deben, "al-deben")}</b>${deben === 1 ? "debe clases" : "deben clases"}</span><span><b>${numVivo(cobrado, "al-cobrado", "plata")}</b>cobrado en ${MESES[+mes.slice(5) - 1]}</span></p>
       </div>
       ${l.length ? `<ul class="alu-hoy__l">${l.map((x) => fila(x, true)).join("")}</ul>`
         : prox ? `<div><p class="alu-hoy__k">${esc(largo(prox[0]))}</p><ul class="alu-hoy__l">${prox[1].map((x) => fila(x, false)).join("")}</ul></div>` : ""}
@@ -3542,13 +3622,13 @@
       const cuenta = { todos: filas.filter((x) => x.a.activo).length, deben: filas.filter((x) => x.a.activo && x.c.saldo < 0).length, pocas: filas.filter((x) => x.a.activo && x.c.saldo >= 0 && x.c.saldo <= 1).length };
       $("#al-filtro").innerHTML = [["todos", "Todos"], ["deben", "Deben"], ["pocas", "Les quedan pocas"]].map(([k, t]) =>
         `<button type="button" data-filtro="${k}" aria-pressed="${AL.filtro === k}">${t} <span class="seg__n">${cuenta[k]}</span></button>`).join("");
-      $$("#al-filtro [data-filtro]").forEach((b) => b.addEventListener("click", () => { AL.filtro = b.dataset.filtro; pintarLista(); }));
+      $$("#al-filtro [data-filtro]").forEach((b) => b.addEventListener("click", () => { AL.filtro = b.dataset.filtro; Mov.flip("#al-lista", pintarLista); }));
       animarSegs();
       const l = filas.filter(({ a, c }) => (!q || a.nombre.toLowerCase().includes(q) || (qd && String(a.celular).replace(/\D/g, "").includes(qd)))
         && (AL.filtro === "todos" || (a.activo && (AL.filtro === "deben" ? c.saldo < 0 : c.saldo >= 0 && c.saldo <= 1))))
         .sort((x, y) => (y.a.activo - x.a.activo) || x.a.nombre.localeCompare(y.a.nombre, "es"));
       $("#al-cuenta").textContent = q || AL.filtro !== "todos" ? `${plural(l.length, "alumno", "alumnos")} de ${als.length}` : plural(als.length, "alumno", "alumnos");
-      $("#al-lista").innerHTML = l.length ? l.map(({ a, c }) => `<li class="alu${a.activo ? "" : " is-baja"}">
+      $("#al-lista").innerHTML = l.length ? l.map(({ a, c }) => `<li class="alu${a.activo ? "" : " is-baja"}" data-k="${esc(a.id)}">
           <button type="button" class="alu__b" data-alu="${esc(a.id)}">
             <span class="pro-av" aria-hidden="true">${esc(iniciales(a.nombre))}</span>
             <span class="alu__n"><b>${esc(a.nombre)}</b><small>${esc([a.nivel, horarioTexto(a.horario) || "Sin horario fijo", puedeElegir ? nombreRec(a.recurso) : ""].filter(Boolean).join(" · "))}</small></span>
@@ -3562,7 +3642,7 @@
       $$("#al-lista [data-cobrar]").forEach((b) => b.addEventListener("click", () => dlgPago(b.dataset.cobrar)));
     };
     pintarLista();
-    $("#al-q").addEventListener("input", (e) => { AL.q = e.target.value; pintarLista(); });
+    $("#al-q").addEventListener("input", (e) => { AL.q = e.target.value; Mov.flip("#al-lista", pintarLista); });
     const sr = $("#al-rec"); if (sr) sr.addEventListener("change", () => { AL.rec = sr.value; pintarAlumnos(); });
   };
 
@@ -3580,7 +3660,16 @@
     marcarRecien(a.id, r.mov && r.mov.id);
     pintarAlumnos();
     const c = cuentaAlumno(a);
-    aviso(r.mov ? `${primerNombre(a.nombre)}: ${ESTADO_CLASE[estado].toLowerCase()}. ${saldoTexto(c.saldo)}${c.saldo > 1 ? " clases" : c.saldo === 1 ? " clase" : ""}.` : `Listo: la clase de ${primerNombre(a.nombre)} quedó sin marcar.`);
+    const volver = async () => {
+      const q = ya ? await store.guardarMov(ya) : r.mov ? await store.borrarMov(r.mov.id) : { ok: true };
+      if (!q.ok) return aviso(MENSAJES[q.error] || MENSAJES.otro);
+      AL.datos.movs = AL.datos.movs.filter((m) => !(r.mov && m.id === r.mov.id));
+      if (ya) AL.datos.movs.push(q.mov || ya);
+      marcarRecien(a.id, ya && ya.id);
+      if (vistaActual === "alumnos") pintarAlumnos();
+      aviso(`Listo: la clase de ${primerNombre(a.nombre)} quedó como estaba.`);
+    };
+    aviso(r.mov ? `${primerNombre(a.nombre)}: ${ESTADO_CLASE[estado].toLowerCase()}. ${saldoTexto(c.saldo)}${c.saldo > 1 ? " clases" : c.saldo === 1 ? " clase" : ""}.` : `Listo: la clase de ${primerNombre(a.nombre)} quedó sin marcar.`, volver);
   };
 
   // La ficha del alumno: cuántas le quedan, lo que pagó, las clases que tomó y su historial
@@ -3591,7 +3680,8 @@
       : c.saldo <= 1 ? `Hola ${nom}, te escribo de ${NEG.nombre}. ${c.saldo === 1 ? "Te queda 1 clase" : "Ya usaste todas tus clases"}. ¿Querés que te cargue las próximas?`
       : `Hola ${nom}, te escribo de ${NEG.nombre}.`;
     const wa = waLink({ wa: a.celular }, texto);
-    const grande = c.saldo < 0 ? `Debe <b>${-c.saldo}</b> ${-c.saldo === 1 ? "clase" : "clases"}` : c.saldo === 0 ? `No le quedan clases` : c.saldo === 1 ? `Le queda <b>1</b> clase` : `Le quedan <b>${c.saldo}</b> clases`;
+    const n = numVivo(Math.abs(c.saldo), "alu-saldo-" + a.id);
+    const grande = c.saldo < 0 ? `Debe <b>${n}</b> ${-c.saldo === 1 ? "clase" : "clases"}` : c.saldo === 0 ? `No le quedan clases` : c.saldo === 1 ? `Le queda <b>${n}</b> clase` : `Le quedan <b>${n}</b> clases`;
     const hist = c.ms.slice().sort(recienPrimero);
     abrirDlg(`${cabezaDlg([a.nivel, horarioTexto(a.horario), variosProfes() ? `con ${nombreRec(a.recurso)}` : ""].filter(Boolean).join(" · ") || "Alumno", a.nombre)}
       <div class="alu-f">
@@ -3896,9 +3986,7 @@
   const venceTxt = (iso) => { const d = Math.ceil((new Date(iso) - Date.now()) / 864e5); return d <= 1 ? "vence hoy" : `vence en ${d} días`; };
   const copiarTexto = async (texto, btn, input) => {
     try { await navigator.clipboard.writeText(texto); } catch { if (input) { input.select(); try { document.execCommand("copy"); } catch { /* queda seleccionado */ } } }
-    const antes = btn.innerHTML;
-    btn.innerHTML = tilde() + "Copiado";
-    setTimeout(() => { if (btn.isConnected) btn.innerHTML = antes; }, 1800);
+    Mov.hecho(btn, "Copiado");
   };
   // Dos toques para lo que no se deshace (sacar a alguien, anular un link)
   const dosToques = (b) => {
@@ -3936,7 +4024,7 @@
         <span class="eq__av eq__av--inv" aria-hidden="true">${ico("chat")}</span>
         <div class="eq__q"><b>${esc(i.nombre || i.email)}</b><span>${esc(i.email)} · todavía no creó su cuenta · ${venceTxt(i.vence)}</span><div class="eq__p">${chipAgenda(i.recurso, "encargado")}${chipsPermisos(i.permisos, "encargado")}</div></div>
         <div class="eq__acc"><a class="btn btn--ghost btn--sm" href="${waInvitacion(i)}" target="_blank" rel="noopener">${ico("chat")}Mandar por WhatsApp</a>
-          <button type="button" class="btn btn--line btn--sm" data-copiar-inv="${esc(i.token)}">${ico("copiar")}Copiar link</button>
+          <button type="button" class="btn btn--line btn--sm" data-copiar-inv="${esc(i.token)}">${icoCopiar("Copiar link")}</button>
           <button type="button" class="btn btn--warn btn--sm" data-anular="${esc(i.id)}" data-txt0="Anular">Anular</button></div>
       </li>`;
     // a la derecha, en noche: qué puede hacer cada uno (los mismos permisos que se tildan al invitar)
@@ -4034,7 +4122,7 @@
     abrirDlg(`${cabezaDlg(NEG.nombre, `Listo. Mandale el link a ${quien}`)}
       <p>Con este link, ${esc(quien)} crea su cuenta con <b>${esc(i.email)}</b> y entra a tu panel con lo que elegiste. Sirve una sola vez y vence en 7 días.</p>
       <div class="field"><label for="iv-link">Link de invitación</label>
-        <div class="slug slug--link"><input id="iv-link" value="${esc(link)}" readonly /><button type="button" class="btn btn--ghost btn--sm" id="iv-copiar">${ico("copiar")}Copiar</button></div></div>
+        <div class="slug slug--link"><input id="iv-link" value="${esc(link)}" readonly /><button type="button" class="btn btn--ghost btn--sm" id="iv-copiar">${icoCopiar("Copiar")}</button></div></div>
       <div class="acciones"><a class="btn btn--ink btn--lg" href="${waInvitacion(i)}" target="_blank" rel="noopener">${ico("chat")}Mandar por WhatsApp</a>
         <button type="button" class="btn btn--ghost btn--lg" data-cerrar>Listo</button></div>`);
     $("#iv-copiar").addEventListener("click", (e) => { copiarTexto(link, e.currentTarget, $("#iv-link")); aviso("Link copiado."); });
