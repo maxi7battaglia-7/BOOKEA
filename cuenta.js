@@ -12,6 +12,9 @@
 (() => {
   "use strict";
   const LIBRERIA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
+  // Su huella (SRI): si el archivo que sirve jsDelivr no es exactamente este, el navegador no lo usa. Al cambiar de
+  // versión, se saca de nuevo: openssl dgst -sha384 -binary supabase.js | openssl base64 -A
+  const LIBRERIA_SRI = "sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o";
   const SESION = "bookea:cliente-sesion"; // donde supabase-js guarda la sesión del cliente (el panel no guarda la suya)
   // Los links de los mails vuelven con la sesión en la dirección (#access_token=…) y con ?cuenta=confirmada o
   // ?cuenta=clave. sitio.js limpia la dirección al arrancar, así que se guardan acá, antes (este archivo carga primero).
@@ -21,7 +24,7 @@
   const cargarLibreria = () => new Promise((ok, mal) => {
     if (window.supabase && window.supabase.createClient) return ok();
     const s = document.createElement("script");
-    s.src = LIBRERIA; s.async = true;
+    s.src = LIBRERIA; s.async = true; s.integrity = LIBRERIA_SRI; s.crossOrigin = "anonymous";
     s.onload = () => (window.supabase && window.supabase.createClient ? ok() : mal(new Error("libreria")));
     s.onerror = () => mal(new Error("libreria"));
     document.head.append(s);
