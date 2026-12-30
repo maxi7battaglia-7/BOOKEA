@@ -30,6 +30,7 @@ for js in ("config.js", "torneos.js", "movimiento.js", "cuenta.js", "sitio.js", 
     body = body.replace(f'<script src="{js}"></script>', "")
 # Las letras (assets/fuentes/) y las fotos (assets/) se publican como archivos al lado de la página
 landing = f"""<title>Bookea · Reservá turnos en segundos</title>
+<meta name="claude:search" content="Vista previa de Bookea, una página para reservar turnos de canchas de pádel, fútbol y tenis, clases de pádel y barberías, y pagar la seña. Se buscan horarios libres por rubro, día y hora, y cada negocio tiene su panel con la agenda, los cobros, los clientes y los alumnos. Blanca y limpia, con naranja y verde agua. Funciona en modo de prueba, con negocios de ejemplo.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 {leer("sitio.css")}
