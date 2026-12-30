@@ -35,7 +35,7 @@ const medir = () => {
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
         const o = getComputedStyle(a).overflowX;
         if (o === 'auto' || o === 'scroll') break;
-        if (o === 'hidden' || o === 'clip') { const ra = a.getBoundingClientRect(); if (r.right > ra.right + 2 || r.left < ra.left - 2) res.push(`recortado por ${nombre(a)}: ${nombre(el)} "${el.textContent.trim().slice(0, 20)}"`); break; }
+        if (o === 'hidden' || o === 'clip') { if (getComputedStyle(a).textOverflow === 'ellipsis') break; const ra = a.getBoundingClientRect(); if (r.right > ra.right + 2 || r.left < ra.left - 2) res.push(`recortado por ${nombre(a)}: ${nombre(el)} "${el.textContent.trim().slice(0, 20)}"`); break; }
       }
       if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== 'ellipsis') res.push(`texto cortado sin "…": ${nombre(el)}`);
     }
