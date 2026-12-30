@@ -2,6 +2,8 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8" />
+  <!-- Regla de contenido (CSP): se arma con scripts/csp.py; no se edita a mano -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TQp9S0adGz2khAqamnObu/dpxWt3NfcLkUiRNeCyPiA=' 'sha256-WZRJfWvsnNCPcxzZwvyhovnZGqhZaC+8gPGPRbx6wTk=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vpxzuutavdjwglglbvdt.supabase.co; font-src 'self'; connect-src 'self' https://vpxzuutavdjwglglbvdt.supabase.co; frame-src https://maps.google.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- bookea.ar/nombre (la página de un negocio) y bookea.ar/nombre/reservar se sirven con esta misma página:
        los archivos (css, js, fotos) se buscan siempre desde la raíz del sitio, aunque la dirección sea más larga -->

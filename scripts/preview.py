@@ -60,7 +60,7 @@ priv = sin_iconos(adentro(pagina("privacidad.html"), "sitio.css"))
 print("OK ->", dist / "privacidad.html", f"({len(priv)//1024} KB)")
 
 # ---------- reservar.html: solo redirige al inicio (links viejos) ----------
-(dist / "reservar.html").write_text(leer("reservar.html"), encoding="utf-8")
+(dist / "reservar.html").write_text(pagina("reservar.html"), encoding="utf-8")
 print("OK ->", dist / "reservar.html")
 
 # ---------- Panel del negocio ----------
