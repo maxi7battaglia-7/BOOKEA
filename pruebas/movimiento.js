@@ -146,7 +146,7 @@ const animando = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)]
         await o.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); await p.waitForTimeout(200);
         const iLib = await p.evaluate(() => {
           const o = document.querySelector('[data-mueve]').getBoundingClientRect(), libres = [...document.querySelectorAll('[data-libre]')];
-          const dist = (e) => { const r = e.getBoundingClientRect(); return r.top < 60 || r.bottom > innerHeight - 90 ? 1e9 : Math.hypot(r.left - o.left, r.top - o.top); };
+          const dist = (e) => { const r = e.getBoundingClientRect(); return r.top < 60 || r.bottom > innerHeight - 90 || r.left < 0 || r.right > innerWidth ? 1e9 : Math.hypot(r.left - o.left, r.top - o.top); }; // entero en la pantalla: en el celular, la tercera cancha queda medio afuera
           let mejor = -1; libres.forEach((e, i) => { if (mejor < 0 || dist(e) < dist(libres[mejor])) mejor = i; }); return mejor;
         });
         const d = p.locator('[data-libre]').nth(iLib), dHora = +(await d.getAttribute('data-hora'));

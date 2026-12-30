@@ -66,16 +66,20 @@ const HORARIO = Array.from({ length: 7 }, () => ({ abre: '09:00', cierra: '23:00
       const p = await ctx.newPage();
       const errs = []; p.on('pageerror', (er) => errs.push(er.message));
       for (const u of urls) {
+        const mirar = () => p.evaluate(() => ({ xss: window.__xss || 0, texto: document.body.innerText.includes('data-xss'),
+          imgs: [...new Set([...document.querySelectorAll('[data-xss]')].map((x) => x.parentElement.outerHTML.slice(0, 120)))],
+          js: document.querySelectorAll('a[href^="javascript:"], img[src^="javascript:"]').length }));
         await p.goto(B + u); await p.waitForTimeout(2000);
-        // lo que abre más cosas: categorías del torneo, "¿Qué querés jugar?", días y horarios
+        const alAbrir = await mirar();
+        // lo que abre más cosas: categorías del torneo, "¿Qué querés jugar?", días y horarios. Según la hora, un toque puede
+        // caer en "Libres ahora" y llevar a otro lugar: por eso la pantalla se mira al abrirla y otra vez después de los toques
         for (const sel of ['.trn__tabs button', '[data-act="f-dep"]', '[data-act="f-day"]', '.slot:not([disabled])', '[data-act="open-slot"]']) {
           for (const el of (await p.$$(sel)).slice(0, 3)) { if (await el.isVisible().catch(() => false)) { await el.click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(250); } }
         }
-        const r = await p.evaluate(() => ({ xss: window.__xss || 0, texto: document.body.innerText.includes('data-xss'),
-          imgs: [...new Set([...document.querySelectorAll('[data-xss]')].map((x) => x.parentElement.outerHTML.slice(0, 120)))],
-          js: document.querySelectorAll('a[href^="javascript:"], img[src^="javascript:"]').length }));
-        if (r.texto) comoTexto.push(`${w} ${u}`);
-        if (r.xss || r.imgs.length || r.js) hallazgos.push(`${w} ${u}: ${r.imgs.join(' | ') || (r.js ? 'link javascript:' : 'se ejecutó')}`);
+        for (const r of [alAbrir, await mirar()]) {
+          if (r.texto && !comoTexto.includes(`${w} ${u}`)) comoTexto.push(`${w} ${u}`);
+          if (r.xss || r.imgs.length || r.js) hallazgos.push(`${w} ${u}: ${r.imgs.join(' | ') || (r.js ? 'link javascript:' : 'se ejecutó')}`);
+        }
       }
       ok(!errs.length, `${w}: sin errores en la página` + (errs.length ? ': ' + [...new Set(errs)].slice(0, 3).join(' | ') : ''));
       await ctx.close();
