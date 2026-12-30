@@ -159,7 +159,8 @@
     // los que atienden personas (peluquería, estética, uñas, consultorios…) tienen profesionales, no lugares: la misma
     // regla que el panel (unidad() en admin.js)
     const pro = !dep && /clases?\b|\bprofe(s|sora?|sores)?\b|academia|escuela|barber|peluq|estetic|unas|belleza|spa\b|masaj|consultorio|medic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|podolog|veterin/.test(x);
-    if (!RUBROS[key]) RUBROS[key] = { n: cap(String(t || "Turnos").trim()), img: dep ? "canchas" : "peine", un: dep ? "Cancha" : pro ? "Profesional" : "Lugar", uns: dep ? "canchas" : pro ? "profesionales" : "lugares", sec: dep ? "deportes" : "servicios" };
+    // su nombre es texto que cargó el negocio: sin los signos del HTML, así se puede mostrar en cualquier lado
+    if (!RUBROS[key]) RUBROS[key] = { n: cap(String(t || "").replace(/[<>"'`]/g, "").replace(/&/g, "y").replace(/\s+/g, " ").trim() || "Turnos"), img: dep ? "canchas" : "peine", un: dep ? "Cancha" : pro ? "Profesional" : "Lugar", uns: dep ? "canchas" : pro ? "profesionales" : "lugares", sec: dep ? "deportes" : "servicios" };
     return key;
   };
   // La ciudad que cargó: una de las zonas del buscador o una nueva ("Otras zonas")
@@ -170,6 +171,8 @@
     if (!ZONAS[key]) { ZONAS[key] = c || "Sin ciudad"; (REG["Otras zonas"] = REG["Otras zonas"] || []).push(key); }
     return key;
   };
+  // El nombre de una zona para mostrar en HTML: las de los negocios de verdad salen de la ciudad que cargó cada uno (texto de una persona).
+  const zonaN = (k) => esc(ZONAS[k] || "");
   const MAPS = /^https:\/\/((www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i; // como el panel y los mails
   const hhmm = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? toMin(t) : null);
   const sumarDia = (key, n) => new Date(Date.parse(key + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -348,14 +351,16 @@
   };
   // Los negocios de verdad se piden a la base al abrir la página (con config.js; en modo de prueba no hay ninguno),
   // y también el del link con que se llegó, aunque todavía no esté en la lista.
-  let realesOk = false;
+  // Si la base no responde (sin conexión, Supabase caído), la página lo dice en vez de "todavía no hay lugares"
+  let realesOk = false, realesFalla = false;
+  const SIN_CONEXION = "No pudimos conectarnos con Bookea. Revisá tu conexión y volvé a intentar.";
   const cargaReales = CU.lugares(LINK).then((r) => {
-    if (!r.ok) return;
+    if (!r.ok) { realesFalla = true; return; }
     r.lista.forEach((f) => lugaresDeFila(f).forEach((v) => {
       if (venue(v.id)) return;
       (v.publicado && RUBRO_BASE(RUBROS[v.rubro].n) ? VENUES : SOLO_LINK).push(v);
     }));
-  }).catch(() => {}).finally(() => { realesOk = true; });
+  }).catch(() => { realesFalla = true; }).finally(() => { realesOk = true; });
   // Al abrir la ficha de uno de verdad (y después de un "ya lo reservó otro"), sus horarios ocupados al momento
   const refrescarOcupados = (v) => CU.ocupados(v.slug).then((r) => {
     if (!r.ok) return;
@@ -504,11 +509,11 @@
   function btnx(act, attrs, pressed, label, small = "") { return `<button type="button" class="chipx" data-act="${act}" ${attrs} aria-pressed="${pressed}">${label}${small ? `<small>${small}</small>` : ""}</button>`; }
   const SVCS = { corte: "Corte", "corte-barba": "Corte y barba", barba: "Barba" };
   const cardV = (v) => `<button type="button" class="vcard" data-act="ficha" data-v="${v.id}"><span class="vcard__ph">${portada(v, v.name, 'loading="lazy"')}<span class="tag">${RUBROS[v.rubro].n}</span></span>
-    <span class="vcard__t"><span><span class="vcard__n">${esc(v.name)}</span><span class="vcard__z">${ZONAS[v.zona]}</span></span><span class="vcard__p"><small>desde</small>${money(minPrecio(v))}</span></span></button>`;
+    <span class="vcard__t"><span><span class="vcard__n">${esc(v.name)}</span><span class="vcard__z">${zonaN(v.zona)}</span></span><span class="vcard__p"><small>desde</small>${money(minPrecio(v))}</span></span></button>`;
   const zonaOpts = (rubro) => {
     const vs = rubro ? VENUES.filter((v) => v.rubro === rubro) : VENUES;
     return `<option value="">Todas las zonas</option>` + Object.entries(REG).map(([reg, ks]) => {
-      const op = ks.filter((k) => vs.some((v) => v.zona === k)).map((k) => `<option value="${k}">${ZONAS[k]}</option>`).join("");
+      const op = ks.filter((k) => vs.some((v) => v.zona === k)).map((k) => `<option value="${k}">${zonaN(k)}</option>`).join("");
       return op ? `<optgroup label="${reg}">${op}</optgroup>` : "";
     }).join("");
   };
@@ -589,7 +594,7 @@
       // Todavía no hay lugares de este rubro: lo dice, invita a sumarse y, si hay de otro rubro, muestra esos turnos libres
       const otro = Object.keys(RUBROS).find((r) => VENUES.some((v) => v.rubro === r));
       $("#rail-now").innerHTML = sinLugares(R) + (otro ? proximos(otro, 2).map(slotCard).join("") : "");
-      $("#dest-t").textContent = otro ? "Ya en Bookea" : `${R.n}: muy pronto`;
+      $("#dest-t").textContent = realesFalla ? `Lugares de ${R.n.toLowerCase()}` : otro ? "Ya en Bookea" : `${R.n}: muy pronto`;
       $("#grid-dest").innerHTML = VENUES.map(cardV).join("");
       revelar($("#page-home"));
       return;
@@ -601,7 +606,9 @@
     revelar($("#page-home"));
   }
   // Un rubro sin lugares todavía (en bookea.ar, hasta que se sume el primero): una tarjeta que lo dice e invita a sumarse
-  const sinLugares = (R) => `<div class="vacio"><p><b>Todavía no hay lugares de ${esc(R.n.toLowerCase())} en Bookea.</b> Se van sumando de a uno.</p><a class="btn btn--line btn--s" href="#sumate">¿Tenés uno? Sumalo</a></div>`;
+  const sinLugares = (R) => realesFalla
+    ? `<div class="vacio" role="alert"><p><b>No pudimos cargar los lugares.</b> Revisá tu conexión y volvé a intentar.</p><button type="button" class="btn btn--line btn--s" data-act="reintentar">Volver a intentar</button></div>`
+    : `<div class="vacio"><p><b>Todavía no hay lugares de ${esc(R.n.toLowerCase())} en Bookea.</b> Se van sumando de a uno.</p><a class="btn btn--line btn--s" href="#sumate">¿Tenés uno? Sumalo</a></div>`;
   function renderHome() { renderBuscador(); renderDestacados(); }
   // El próximo turno libre de cada lugar de un rubro (hoy y los dos días que siguen), del más cercano al más lejano
   // (porLugar: cuántos horarios de cada lugar; "Libres ahora" del inicio usa uno, las otras pantallas dos para llenar el ancho)
@@ -627,7 +634,7 @@
     const di = dayInfo(d), sv = v.svcs.find((x) => x.id === S.svc) || v.svcs[0];
     return `<button type="button" class="now" data-act="open-slot" data-v="${v.id}" data-dia="${d}" data-t="${s.t}">
       <span class="eyebrow">${RUBROS[v.rubro].n}</span><span class="now__time">${s.t}<small>${d === 0 ? "hoy" : d === 1 ? "mañana" : DOW3[di.dow]}</small></span>
-      <span class="now__name">${esc(v.name)}</span><span class="vcard__z">${ZONAS[v.zona]}</span>
+      <span class="now__name">${esc(v.name)}</span><span class="vcard__z">${zonaN(v.zona)}</span>
       <span class="now__meta"><span><span class="dot"></span>${quedan(s, v)}</span><b class="mono" style="font-weight:500">${money(precioDe(sv, di, s.start))}</b></span></button>`;
   };
 
@@ -701,6 +708,7 @@
     $("#r-t").textContent = `${S.rubro === "clases" ? R.n : `Turnos de ${R.n.toLowerCase()}`}${S.zona ? " en " + ZONAS[S.zona] : ""}`;
     $("#r-s").textContent = `${dayFull(S.dia)}${S.franja ? " · " + FRANJAS[S.franja].toLowerCase() : ""} · ${con} ${con === 1 ? "lugar con turnos libres" : "lugares con turnos libres"}`;
     const box = $("#r-list");
+    if (!vs0.length && realesFalla) { box.innerHTML = `<div class="empty" role="alert"><h3>No pudimos cargar los lugares</h3><p>Revisá tu conexión y volvé a intentar.</p><button type="button" class="btn btn--primary" data-act="reintentar">Volver a intentar</button></div>`; return; }
     if (!vs0.length) { box.innerHTML = `<div class="empty"><h3>${esc(R.vacio || `Todavía no hay lugares de ${R.n.toLowerCase()} en Bookea`)}</h3><p>${esc(R.vacioP || "Se van sumando de a uno. Si tenés uno, sumalo y aparecé acá.")}</p><a class="btn btn--primary" href="#sumate">Sumá tu negocio</a></div>`; return; }
     if (!lista.length) { box.innerHTML = `<div class="empty"><h3>No hay lugares con esos filtros</h3><p>Probá con otra zona o quitá los filtros.</p><button type="button" class="btn btn--ink" data-act="reset-f">Quitar filtros</button></div>`; return; }
     if (!con) {
@@ -710,7 +718,7 @@
       return;
     }
     box.innerHTML = lista.map(({ v, sl }) => `<article class="rcard${sl.length ? "" : " is-empty"}"><button type="button" class="rcard__ph" data-act="ficha" data-v="${v.id}" data-dia="${S.dia}" aria-label="Ver ${esc(v.name)}">${portada(v, "", 'loading="lazy"')}<span class="tag">${R.n}</span></button>
-        <div class="rcard__b"><div class="rcard__top"><div><h3>${esc(v.name)}</h3><p>${ZONAS[v.zona]} · ${v.units.length} ${R.uns}</p></div><div class="rcard__price"><small>desde</small>${money(precioCard(v))}</div></div>
+        <div class="rcard__b"><div class="rcard__top"><div><h3>${esc(v.name)}</h3><p>${zonaN(v.zona)} · ${v.units.length} ${v.units.length === 1 ? R.un.toLowerCase() : R.uns}</p></div><div class="rcard__price"><small>desde</small>${money(precioCard(v))}</div></div>
         ${sl.length ? `<div class="qslots">${sl.slice(0, 6).map((s) => `<button type="button" class="qslot" data-act="open-slot" data-v="${v.id}" data-dia="${S.dia}" data-t="${s.t}">${s.t}<small class="${s.libres.length === 1 ? "last" : ""}">${quedan(s, v)}</small></button>`).join("")}</div>` : `<p style="color:var(--ink-500);font-size:14px"><span class="dot dot--off"></span>Sin turnos libres para este filtro</p>`}
         <div class="rcard__foot"><button type="button" class="link" data-act="ficha" data-v="${v.id}" data-dia="${S.dia}">${sl.length > 6 ? `Ver los ${sl.length} horarios` : "Ver el lugar"}</button></div></div></article>`).join("");
   }
@@ -765,7 +773,7 @@
       <div class="ficha">
         <div class="ficha__head">
           <div${v.real ? ` class="ficha__quien"><span class="ficha__av" aria-hidden="true">${IMG[v.id] ? `<img src="${IMG[v.id]}" alt="" />` : esc(iniciales(v.name))}</span><div` : ""}><p class="eyebrow">${SECCIONES[secDe(v.rubro)].n} · ${R.n}</p><h1>${esc(v.name)}</h1>
-          <div class="facts"><span><svg class="icon"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</span><span><svg class="icon"><use href="#i-clock"/></svg>${turnosTxt(v)}</span><span><svg class="icon"><use href="#i-shield"/></svg>${pideSena(v) ? `Seña ${pctDe(v)} %` : "Sin seña"}</span></div></div>${v.real ? "</div>" : ""}
+          <div class="facts"><span><svg class="icon"><use href="#i-pin"/></svg>${zonaN(v.zona)}</span><span><svg class="icon"><use href="#i-clock"/></svg>${turnosTxt(v)}</span><span><svg class="icon"><use href="#i-shield"/></svg>${pideSena(v) ? `Seña ${pctDe(v)} %` : "Sin seña"}</span></div></div>${v.real ? "</div>" : ""}
           <p class="ficha__desde"><small>desde</small><b>${money(minPrecio(v))}</b><span>${v.rubro === "clases" ? "por clase" : "por turno"}</span></p>
         </div>
         ${v.real ? "" /* su foto es la de perfil (chica): va al lado del nombre, y los horarios suben */ : `<div class="gal${fotos.length < 2 ? " is-solo" : fotos.length === 2 ? " is-duo" : ""}">${fotos.map((k) => `<figure>${img(k, "")}</figure>`).join("")}</div>`}
@@ -1107,7 +1115,7 @@
             <h2>${esc(v.name)}</h2>
             <p class="chk__when"><span>${keyLabel(r.key)} ·</span> <span>${r.t}–${r.end}</span></p>
             <ul class="chk__facts">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>${ZONAS[v.zona]}</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>${zonaN(v.zona)}</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${porServicio(v) ? esc(svc.n) + " · " : ""}${svc.min} min</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>${quien}</li>
             </ul>
@@ -1437,7 +1445,7 @@
         <div class="tcard__money"><span>Seña a pagar <b>${money(it.sena)}</b></span><span>En el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
       const txt = encodeURIComponent(`Turno en ${v.name}: ${keyLabel(it.key)} ${it.t} hs (${it.unit}). Código ${it.code}.`);
       return `<article class="tcard${st.nuevos && st.nuevos.includes(it.id) ? " is-new" : ""}"><div class="tcard__h"><span class="code">${it.code}</span><span class="status"${pasado ? ' style="color:var(--ink-500);background:var(--ink-100)"' : ""}>${pasado ? "Finalizado" : "Confirmado"}</span></div>
-        <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n}${porServicio(v) ? " · " + esc(svc.n) : ""} · ${esc(it.unit)} · ${ZONAS[v.zona]}</p></div>
+        <div class="tcard__b"><div><h3>${esc(v.name)}</h3><div class="tcard__when">${keyLabel(it.key)} · ${it.t}–${it.end}</div><p>${R.n}${porServicio(v) ? " · " + esc(svc.n) : ""} · ${esc(it.unit)} · ${zonaN(v.zona)}</p></div>
         <div class="tcard__act"><a class="btn btn--line btn--s" href="https://wa.me/?text=${txt}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-wa"/></svg>Compartir</a>${pasado ? "" : `<button type="button" class="btn btn--cancelar btn--s" data-act="cancel" data-id="${it.id}">Cancelar turno</button>`}</div></div>
         <div class="tcard__money">${sinSena(it) ? "<span>Sin seña</span>" : `<span>Seña pagada <b>${money(it.sena)}</b></span>`}<span>A pagar en el lugar <b>${money(it.precio - it.sena)}</b></span></div></article>`;
     }).join("") + `</div>${cuenta}</div>` + mas;
@@ -1607,6 +1615,7 @@
     const r = TT ? await CU.torneos(TS.club, TS.link).catch(() => null) : null;
     if (pedido !== TS.link || S.page !== "torneo") return;
     if (r && r.ok) TS.t = (r.lista || [])[0] || null;
+    TS.falla = !(r && r.ok); // sin conexión: si ya se veía, se sigue viendo lo último; si no, se avisa
     TS.cargado = true;
     // mientras alguien escribe en la inscripción, no se repinta (se le borraría lo que está escribiendo)
     const a = document.activeElement;
@@ -1670,7 +1679,9 @@
     const root = $("#torneo-root"), t = TS.t;
     if (!root) return;
     if (!t) {
-      root.innerHTML = TS.cargado
+      root.innerHTML = TS.cargado && TS.falla
+        ? `<div class="trn-vacio" role="alert"><h1>No pudimos cargar el torneo</h1><p>Revisá tu conexión y volvé a intentar.</p><button type="button" class="btn btn--primary" data-act="reintentar">Volver a intentar</button></div>`
+        : TS.cargado
         ? `<div class="trn-vacio"><h1>No encontramos este torneo</h1><p>Puede que el link esté mal escrito o que el club todavía no lo haya publicado.</p><button type="button" class="btn btn--primary" data-go="home">Ir al inicio</button></div>`
         : `<div class="trn-vacio" aria-busy="true"><p>Cargando el torneo…</p></div>`;
       return;
@@ -1738,6 +1749,7 @@
         case "techada-h": S.techada = !S.techada; refrescar(); break;
         case "tam-h": S.tam = d.k || ""; refrescar(); break;
         case "svc-h": S.svc = d.k; refrescar(); break;
+        case "reintentar": location.reload(); break;
         case "reset-f": S.zona = ""; S.franja = ""; S.techada = false; S.tam = ""; S.svc = ""; S.dia = 0; refrescar(); break;
         case "ficha": go("ficha", { v: d.v, dia: d.dia !== undefined ? +d.dia : null }); break;
         case "open-slot": go("ficha", { v: d.v, dia: +d.dia, t: d.t }); break;
@@ -1932,10 +1944,10 @@
   if (LINK && !TLINK) cargaReales.then(() => {
     const v = venue("n-" + LINK) || venue(LINK);
     if (v) go(LINK_VER, { v: v.id }, true);
-    else { go("home", {}, true); toast("No encontramos ese lugar. Buscá entre los turnos libres."); }
+    else { go("home", {}, true); toast(realesFalla ? SIN_CONEXION : "No encontramos ese lugar. Buscá entre los turnos libres."); }
   });
   // Si llegaron negocios de verdad para la lista, se suman a lo que se ve
-  cargaReales.then(() => { if (VENUES.some((v) => v.real)) { if (S.page === "home") renderHome(); else if (S.page === "resultados") renderResultados(); } });
+  cargaReales.then(() => { if (realesFalla || VENUES.some((v) => v.real)) { if (S.page === "home") renderHome(); else if (S.page === "resultados") renderResultados(); } });
   // Un link con # a la misma página (por ejemplo bookea.ar/#sumate con el sitio ya abierto) no recarga:
   // se resuelve acá, reemplazando la entrada del historial para que "atrás" no quede en el mismo lugar
   window.addEventListener("hashchange", () => {
