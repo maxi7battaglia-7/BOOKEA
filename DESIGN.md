@@ -802,3 +802,11 @@ Pedido del dueño a partir de un reel sobre transitions.dev ("las animaciones").
   - *Página, torneo:* la pareja recién anotada llega a la lista con un verde que se apaga. Como la página del torneo se actualiza cada 45 s, solo se mueve en los 6 s después de anotarse.
   - *Panel, Alumnos:* al marcar Vino / Avisó / Faltó, el botón tocado y el número de clases del alumno hacen "pop" (como el turno recién cambiado de la agenda) y el número nuevo sube a su lugar. Al cobrar o cargar una clase, en la ficha el número grande sube con un rebote y el pago o la clase nueva llega a "Pagos y clases" con un verde agua que se apaga (`AL.recien`, 1,5 s).
 
+
+## Revisión de seguridad y calidad del código (30/12)
+
+Pedido del dueño (29/12): "todas las programaciones deben cumplir la ISO 27001 y la 5055". Lo que cambia a la vista:
+
+- **Sin conexión, la página lo dice.** Si la base no responde, el inicio y los resultados muestran "No pudimos cargar los lugares. Revisá tu conexión y volvé a intentar." con el botón "Volver a intentar" (en vez de "Todavía no hay lugares de … en Bookea", que confundía); el link de un negocio avisa lo mismo en vez de "No encontramos ese lugar", y la página de un torneo dice "No pudimos cargar el torneo". Si un torneo ya se veía y falla una actualización, se sigue viendo lo último. Mismos estilos que los avisos vacíos de siempre (`.vacio`, `.empty`, `.trn-vacio`), con `role="alert"`.
+- **Textos de los negocios:** la ciudad y el rubro que carga cada negocio se muestran siempre como texto (antes, unos signos de HTML en la ciudad se ejecutaban en la página). Un rubro nuevo se guarda sin `< > " ' \``, y `&` pasa a "y".
+- En la tarjeta de los resultados, "1 cancha" en vez de "1 canchas".
