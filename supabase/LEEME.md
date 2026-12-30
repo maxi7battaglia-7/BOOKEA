@@ -213,6 +213,11 @@ ya está en Cloudflare, así que es gratis y son unos clics:
 Nada cambia en Supabase: los links de los mails (`bookea.ar/admin.html`, `bookea.ar/?cuenta=…`) siguen andando.
 Cloudflare abre `admin.html` también como `bookea.ar/admin`.
 
+De paso, Cloudflare Pages sí deja poner cabeceras (un archivo `_headers` en la raíz). Ahí conviene sumar lo que la regla
+de contenido no puede tener mientras vaya en un `<meta>` (ver `scripts/csp.py`): `Content-Security-Policy:
+frame-ancestors 'none'` (que nadie meta bookea.ar en un marco de otra página para engañar con clics),
+`X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin`. Avisame y lo armo.
+
 ## Cobrar la seña con Mercado Pago (26/11)
 
 Cada negocio conecta **su** cuenta de Mercado Pago desde el panel (Mi negocio → "Cobrar la seña con Mercado Pago") y la
