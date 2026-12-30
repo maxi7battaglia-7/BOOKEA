@@ -89,10 +89,11 @@
   const ELEGIDO = '[aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-selected="true"]';
   const DONDE_ESTABA = new Map();
   const MIRADOS = new WeakSet();
-  // si un grupo cambia de tamaño (la ventana, una letra que tardó en cargar), el fondo se acomoda sin viajar; la primera
-  // medida de un grupo nuevo no cuenta, así no le corta el viaje
+  // si un grupo cambia de tamaño (una letra que tardó en cargar, los horarios de otro día), su fondo se acomoda sin
+  // viajar; solo el de ese grupo, así no les corta el viaje a los otros. La primera medida de un grupo nuevo no cuenta.
+  const SALTAN = new Set();
   const tamanos = window.ResizeObserver ? new ResizeObserver((es) => es.forEach(({ target: g, contentRect: r }) => {
-    if (g._movTam && (Math.abs(g._movTam.w - r.width) > 0.5 || Math.abs(g._movTam.h - r.height) > 0.5)) pedir(true);
+    if (g._movTam && (Math.abs(g._movTam.w - r.width) > 0.5 || Math.abs(g._movTam.h - r.height) > 0.5)) { SALTAN.add(g); pedir(); }
     g._movTam = { w: r.width, h: r.height };
   })) : null;
   const medir = (grupo, el) => {
@@ -416,7 +417,8 @@
   const revisar = () => {
     pendiente = 0;
     const sinAnim = sinAnimPend; sinAnimPend = false;
-    document.querySelectorAll("[data-ind]").forEach((g) => indicador(g, sinAnim));
+    document.querySelectorAll("[data-ind]").forEach((g) => indicador(g, sinAnim || SALTAN.has(g)));
+    SALTAN.clear();
     ojos();
     document.querySelectorAll("[data-contar]:not(.mov-num)").forEach((el) =>
       contar(el, el.dataset.contar, { clave: el.dataset.contarK || "", formato: FORMATOS[el.dataset.contarF] || entero }));
