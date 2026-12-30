@@ -815,7 +815,7 @@
     if (!YO.rol) YO.rol = "dueno";
     if (!Array.isArray(YO.permisos)) YO.permisos = [];
     $("#entrada").hidden = true; $("#cargando").hidden = true; $("#panel").hidden = false;
-    pintarLado(); pintarMenu();
+    pintarLado(); pintarMenu(); pasarAClases(document.body);
     MPE = null; mpEsperando = false; mpConfirmar = false; MPP = null; mppEsperando = false; mppConfirmar = false;
     // Volvió de Mercado Pago en esta misma pestaña (el navegador no dejó abrir otra): a Mi negocio, con lo que pasó
     const mp = MP_AL_ENTRAR; MP_AL_ENTRAR = null;
@@ -1140,6 +1140,63 @@
   Mov.iman(".pa .btn--naranja");
   Mov.foco(":is(.card.fz-cob, .kpis, .card.cu-yo, .card.eq-guia, .prox1, .card.tor-dest, .card.tor-sigue, .card.alu-hoy)");
   Mov.formatos({ plata });
+
+  // ---------- Un negocio de clases dice "clase", no "turno" ----------
+  // Pedido del dueño (30/12): "para los profesores son clases, no turnos". Los textos del panel son los mismos para todos
+  // los negocios; en uno de clases (esClases) pasan por esta tabla al aparecer en pantalla: el texto, aria-label,
+  // placeholder y title. En dos pasos, para que el género quede bien: primero "turno" y lo que va después ("turno pagado"
+  // → "clase pagada"), después lo que va antes ("el próximo clase" → "la próxima clase"). Las canchas y los negocios de
+  // servicios no cambian. Un texto nuevo con "turno" pasa solo; si lleva otra palabra que cambia con el género, sumarla
+  // en DESPUES o en ANTES. Lo que escribió una persona (un nombre, una nota) también pasa, si dice "turno".
+  // 1) "turno" y lo que va después (eso cambia con el género y no siempre está pegado)
+  const DESPUES = [
+    ["turno es tan alto", "clase es tan alta"], ["turno tan alto", "clase tan alta"], ["turno más corto", "clase más corta"],
+    ["turno fijo cargado", "clase fija cargada"], ["turnos jugados", "clases tomadas"], ["turno jugado", "clase tomada"],
+    ["turno tuyo", "clase tuya"], ["turnos viejos", "clases viejas"], ["turnos fijos", "clases fijas"], ["turno fijo", "clase fija"],
+    ["turno nuevo", "clase nueva"], ["ves los de todos", "ves las de todos"], ["ve los de todos", "ve las de todos"],
+    ["próximo:", "próxima:"], // "5 turnos jugados · próximo: Lun 4/1"
+  ].map(([de, a]) => [new RegExp(`(?<!\\p{L})[${de[0]}${de[0].toUpperCase()}]${de.slice(1)}(?!\\p{L})`, "gu"), a]);
+  const TURNO_DE_CARGADO = /(?<!\p{L})([tT])urno de (.+?) cargado(?!\p{L})/gu; // "Turno de Fer cargado." → "Clase de Fer cargada."
+  const TURNO_ADO = /(?<!\p{L})([tT])urno(s?) (\p{L}+?)([ai])do(s?)(?!\p{L})/gu; // "turnos pagados" → "clases pagadas"
+  const TURNO = /(?<!\p{L})([tT])urno(s?)(?!\p{L})/gu;
+  // 2) lo que va antes: "el próximo clase" → "la próxima clase", "todos los clases" → "todas las clases"
+  const ANTES = { el: "la", del: "de la", al: "a la", los: "las", un: "una", este: "esta", ese: "esa", estos: "estas", esos: "esas",
+    otro: "otra", otros: "otras", "ningún": "ninguna", "cuántos": "cuántas", todos: "todas", "próximo": "próxima", "próximos": "próximas",
+    "último": "última", "últimos": "últimas", primer: "primera", nuevo: "nueva", mismo: "misma" };
+  const YA_FEM = ["la", "las", "una", "esta", "esa", "estas", "esas", "otra", "otras", "ninguna", "cuántas", "todas", "próxima", "próximas", "última", "últimas", "primera", "nueva", "misma", "tu", "tus", "su", "sus", "mi", "mis"];
+  const CADENA = `(?:(?:${[...Object.keys(ANTES), ...YA_FEM].join("|")}) )*`;
+  const ANTES_RE = new RegExp(`(?<!\\p{L})(${Object.keys(ANTES).join("|")})(?= ${CADENA}clases?(?!\\p{L}))`, "giu");
+  const comoVino = (vino, nuevo) => (vino[0] !== vino[0].toLowerCase() ? nuevo[0].toUpperCase() + nuevo.slice(1) : nuevo);
+  const enClases = (t) => {
+    if (!/turno/i.test(t)) return t;
+    t = t.replace(TURNO_DE_CARGADO, (m, T, quien) => `${T === "T" ? "C" : "c"}lase de ${quien} cargada`);
+    for (const [re, a] of DESPUES) t = t.replace(re, (m) => comoVino(m, a));
+    t = t.replace(TURNO_ADO, (m, T, s, raiz, v, s2) => `${T === "T" ? "C" : "c"}lase${s} ${raiz}${v}da${s2}`)
+      .replace(TURNO, (m, T, s) => `${T === "T" ? "C" : "c"}lase${s}`);
+    return t.replace(ANTES_RE, (m) => comoVino(m, ANTES[m.toLowerCase()]));
+  };
+  const ATRIBUTOS_TEXTO = ["aria-label", "placeholder", "title"];
+  const pasarAClases = (raiz) => {
+    if (!NEG || !esClases(NEG)) return;
+    if (raiz.nodeType === Node.TEXT_NODE) {
+      if (raiz.parentElement && !raiz.parentElement.closest("script, style, textarea, [contenteditable]")) { const n = enClases(raiz.data); if (n !== raiz.data) raiz.data = n; }
+      return;
+    }
+    if (raiz.nodeType !== Node.ELEMENT_NODE || raiz.closest("script, style, textarea, [contenteditable]")) return;
+    for (const el of [raiz, ...raiz.querySelectorAll("[aria-label], [placeholder], [title]")])
+      for (const a of ATRIBUTOS_TEXTO) { const v = el.getAttribute(a); if (v && /turno/i.test(v)) el.setAttribute(a, enClases(v)); }
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (/turno/i.test(n.data) && !n.parentElement.closest("script, style, textarea, [contenteditable]")) n.data = enClases(n.data);
+  };
+  new MutationObserver((cambios) => {
+    if (!NEG || !esClases(NEG)) return;
+    for (const c of cambios) {
+      if (c.type === "childList") c.addedNodes.forEach(pasarAClases);
+      else if (c.type === "characterData") pasarAClases(c.target);
+      else { const v = c.target.getAttribute(c.attributeName); if (v && /turno/i.test(v)) c.target.setAttribute(c.attributeName, enClases(v)); }
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATRIBUTOS_TEXTO });
+
   // ---------- Diálogo ----------
   const dlg = $("#dlg");
   const abrirDlg = (html) => {
@@ -2232,11 +2289,13 @@
 
   // ---------- Clientes ----------
   const CLI = { q: "", orden: "turnos" };
+  const DIAS_SIN_VENIR = 30;
   VISTAS.clientes = () => {
     const hoy = ahora().fecha, mapa = new Map();
     RES.filter((r) => esTurno(r) && r.cliente).forEach((r) => {
       const k = (r.wa || "").replace(/\D/g, "") || r.cliente.toLowerCase();
-      const c = mapa.get(k) || { k, nombre: r.cliente, wa: r.wa, turnos: 0, ausencias: 0, gastado: 0, ultimo: "", proximo: "", fijo: false };
+      const c = mapa.get(k) || { k, nombre: r.cliente, wa: r.wa, turnos: 0, ausencias: 0, gastado: 0, ultimo: "", proximo: "", primero: "", fijo: false };
+      if (r.estado !== "cancelada" && (!c.primero || r.fecha < c.primero)) c.primero = r.fecha;
       if (r.estado === "jugada") { c.turnos++; if (r.fecha > c.ultimo) c.ultimo = r.fecha; }
       if (r.estado === "ausente") c.ausencias++;
       if (r.estado === "confirmada" && r.fecha >= hoy && (!c.proximo || r.fecha < c.proximo)) c.proximo = r.fecha;
@@ -2247,12 +2306,19 @@
     const todos = [...mapa.values()];
     const vuelven = todos.filter((c) => c.turnos >= 2).length;
     const faltaron = todos.filter((c) => c.ausencias).length;
+    // Para un profe, el turno fijo no dice nada (pedido del dueño, 30/12): sí le sirve saber a quién hace un mes que no ve
+    // (sin clase en DIAS_SIN_VENIR días y sin una próxima), para escribirle
+    const clases = esClases(NEG);
+    const noVienen = todos.filter((c) => !c.proximo && diasEntre(c.ultimo || c.primero, hoy) >= DIAS_SIN_VENIR).length;
+    const terceraCifra = clases
+      ? kpi("Dejaron de venir", numVivo(noVienen, "cli-no-vienen"), noVienen ? "Sin clase hace un mes ni una próxima: escribiles" : "Todos vinieron en el último mes")
+      : kpi("Con turno fijo", numVivo(todos.filter((c) => c.fijo).length, "cli-fijos"), "Reservan todas las semanas");
     $("#vista").innerHTML = `
       <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta. Se arma solo con cada reserva.</p></div></header>
       ${kpis([
         kpi("Clientes", numVivo(todos.length, "cli-n"), "Reservaron al menos una vez"),
         kpi("Vuelven", todos.length ? pct(vuelven / todos.length) : "—", todos.length ? (esServicio(NEG) ? `${plural(vuelven, "cliente vino", "clientes vinieron")} 2 veces o más` : `${plural(vuelven, "cliente jugó", "clientes jugaron")} 2 veces o más`) : "Todavía no hay datos"),
-        kpi("Con turno fijo", numVivo(todos.filter((c) => c.fijo).length, "cli-fijos"), "Reservan todas las semanas"),
+        terceraCifra,
         kpi("Faltaron alguna vez", numVivo(faltaron, "cli-faltaron"), faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
       ])}
       <section class="card" aria-labelledby="c-t">
@@ -2276,7 +2342,7 @@
         .sort((a, b) => CLI.orden === "ultimo" ? b.ultimo.localeCompare(a.ultimo) : b[CLI.orden] - a[CLI.orden]);
       $("#c-cuenta").textContent = q ? `${plural(l.length, "cliente", "clientes")} de ${todos.length}` : plural(todos.length, "cliente", "clientes");
       $("#c-lista").innerHTML = l.length ? `<div class="tabla-wrap"><table class="tabla tabla--cards"><thead><tr><th scope="col">Cliente</th><th scope="col" class="num">Turnos jugados</th><th scope="col" class="num">Faltó</th><th scope="col">Último turno</th><th scope="col">Próximo turno</th><th scope="col" class="num">Dejó en total</th><th scope="col"><span class="sr-only">Contacto</span></th></tr></thead><tbody>
-        ${l.map((c) => { const wa = waLink(c, `Hola ${c.nombre.split(" ")[0]}, te escribimos de ${NEG.nombre}.`); return `<tr data-k="${esc(c.k)}"><td class="cli">${esc(c.nombre)}${c.fijo ? `<span class="chip-e">Fijo</span>` : ""}</td><td class="num solo-pc">${c.turnos}</td><td class="num solo-pc">${c.ausencias ? `<span class="chip-n">${c.ausencias}</span>` : `<span class="gris">0</span>`}</td><td class="solo-pc">${c.ultimo ? cuandoCorto(c.ultimo, hoy) : `<span class="gris">—</span>`}</td><td class="solo-pc">${c.proximo ? cuandoCorto(c.proximo, hoy) : `<span class="gris">—</span>`}</td><td class="num"><b>${plata(c.gastado)}</b></td><td class="nowrap">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td><td class="dato-2 solo-cel">${plural(c.turnos, "turno jugado", "turnos jugados")}${c.ausencias ? ` · faltó ${c.ausencias}` : ""}${c.proximo ? ` · próximo: ${cuandoCorto(c.proximo, hoy)}` : ""}</td></tr>`; }).join("")}
+        ${l.map((c) => { const wa = waLink(c, `Hola ${c.nombre.split(" ")[0]}, te escribimos de ${NEG.nombre}.`); return `<tr data-k="${esc(c.k)}"><td class="cli">${esc(c.nombre)}${c.fijo && !clases ? `<span class="chip-e">Fijo</span>` : ""}</td><td class="num solo-pc">${c.turnos}</td><td class="num solo-pc">${c.ausencias ? `<span class="chip-n">${c.ausencias}</span>` : `<span class="gris">0</span>`}</td><td class="solo-pc">${c.ultimo ? cuandoCorto(c.ultimo, hoy) : `<span class="gris">—</span>`}</td><td class="solo-pc">${c.proximo ? cuandoCorto(c.proximo, hoy) : `<span class="gris">—</span>`}</td><td class="num"><b>${plata(c.gastado)}</b></td><td class="nowrap">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td><td class="dato-2 solo-cel">${plural(c.turnos, "turno jugado", "turnos jugados")}${c.ausencias ? ` · faltó ${c.ausencias}` : ""}${c.proximo ? ` · próximo: ${cuandoCorto(c.proximo, hoy)}` : ""}</td></tr>`; }).join("")}
         </tbody></table></div>` : `<p class="vacio-p">${todos.length ? "No hay clientes con ese nombre o número." : "Todavía no hay clientes. Aparecen solos cuando te reservan."}</p>`;
     };
     pintar();

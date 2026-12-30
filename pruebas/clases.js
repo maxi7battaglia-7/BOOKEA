@@ -78,6 +78,20 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       const salir = async () => { await toca('#salir'); await p.waitForSelector('#f-ingresar:not([hidden])'); };
       await entrar('profe@example.com');
       ok(await p.isVisible('.menu__i[data-vista="alumnos"]'), `${w}: el profe ve Alumnos en el menú`);
+      // Para un profe son clases, no turnos (pedido del dueño, 30/12): ningún "turno" en lo que se ve, en ninguna vista
+      const conTurno = async () => {
+        const visto = [];
+        for (const v of ['agenda', 'finanzas', 'clientes', 'negocio', 'equipo']) {
+          await toca(`.menu__i[data-vista="${v}"]`); await p.waitForTimeout(600);
+          visto.push(...await p.$eval('#panel', (el) => [...(el.innerText.match(/[^\n]*turno[^\n]*/gi) || []),
+            ...[...el.querySelectorAll('[aria-label], [placeholder], [title]')].flatMap((x) => ['aria-label', 'placeholder', 'title'].map((a) => x.getAttribute(a) || '')).filter((t) => /turno/i.test(t))]));
+        }
+        return visto;
+      };
+      const quedan = await conTurno();
+      ok(quedan.length === 0, `${w}: el panel del profe dice "clase", nunca "turno"${quedan.length ? ' (' + quedan.slice(0, 4).join(' | ') + ')' : ''}`);
+      await toca('.menu__i[data-vista="clientes"]'); await p.waitForTimeout(500);
+      ok(/Dejaron de venir/.test(await p.textContent('.kpis')) && !/turno fijo/i.test(await p.textContent('.kpis')), `${w}: en Clientes, el profe ve "Dejaron de venir" en vez de "Con turno fijo"`);
       // la agenda de la semana: cada clase con su hora y el alumno (23/12)
       await toca('.menu__i[data-vista="agenda"]'); await p.waitForTimeout(500);
       await toca('[data-modo="semana"]'); await p.waitForTimeout(500);
@@ -182,6 +196,8 @@ const ok = (c, m) => { hechas++; if (!c) fallas++; console.log((c ? 'OK    ' : '
       // ---------- Un club de canchas no tiene Alumnos ----------
       await entrar('demo@example.com');
       ok(await p.$eval('.menu__i[data-vista="alumnos"]', (b) => b.hidden), `${w}: un club de canchas no tiene Alumnos en el menú`);
+      const deCanchas = await conTurno();
+      ok(deCanchas.some((t) => /Cargar turno/.test(t)) && deCanchas.some((t) => /Con turno fijo/.test(t)) && !(await p.textContent('#panel')).match(/Cargar clase|clase fija/i), `${w}: un club de canchas sigue diciendo "turno" (${deCanchas.length} textos)`);
       await salir();
       ok(errs.length === 0, `${w}: sin errores en la consola${errs.length ? ' (' + errs.join(' | ') + ')' : ''}`);
       await ctx.close();
