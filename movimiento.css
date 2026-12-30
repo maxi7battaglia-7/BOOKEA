@@ -1,0 +1,87 @@
+/* Bookea — los estilos de movimiento.js, iguales en la página (index.html) y en el panel (admin.html). Se carga después
+   de la hoja de cada página. Los tiempos son los de la marca (--t-* de sitio.css y styles.css); cómo se ve cada indicador
+   (su color y su forma), en la hoja de cada página. Ver "Las 13 animaciones" en DESIGN.md. */
+:root { --mov-curva: cubic-bezier(0.22, 1, 0.36, 1); }
+@property --mov-luz { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+/* ---------- 02 · Indicador que se desliza al elegido ---------- */
+/* :where para no pisar un grupo que ya va fijo (la barra de abajo del celular) */
+:where([data-ind]) { position: relative; }
+:where([data-ind]) > :where(:not(.mov-ind)) { position: relative; z-index: 1; }
+.mov-ind {
+  position: absolute; left: 0; top: 0; z-index: 0; width: var(--w, 0); height: var(--h, 0); translate: var(--x, 0) var(--y, 0);
+  pointer-events: none;
+  transition: translate var(--t-panel) var(--mov-curva), width var(--t-panel) var(--mov-curva), height var(--t-panel) var(--mov-curva), opacity var(--t-ui) ease;
+}
+.mov-ind.sin-anim { transition: none; }
+.mov-ind.is-off { opacity: 0; }
+
+/* ---------- 03 · Números que cuentan ---------- */
+/* El texto es el valor final; mientras cuenta, se lo esconde y se ve la cuenta encima (data-ver) */
+.mov-num { font-variant-numeric: tabular-nums; }
+.mov-num.contando { position: relative; -webkit-text-fill-color: transparent; }
+.mov-num.contando::after { content: attr(data-ver); position: absolute; inset: 0; white-space: nowrap; -webkit-text-fill-color: currentColor; }
+
+/* ---------- 06 · Luz que sigue al mouse (bloques noche) ---------- */
+/* Muy suave (crema al 7 %), solo mientras el mouse está encima. Tres veces la clase para ganarle al fondo de cada bloque */
+.mov-foco.mov-foco.mov-foco {
+  background-image: radial-gradient(420px circle at var(--fx, -999px) var(--fy, -999px), rgb(245 236 215 / calc(0.07 * var(--mov-luz))), transparent 70%);
+  transition: --mov-luz var(--t-panel) ease;
+}
+.mov-foco.mov-foco.mov-foco:hover { --mov-luz: 1; }
+
+/* ---------- 07 · El ojo de la contraseña ---------- */
+.ojo-campo { position: relative; display: block; }
+.ojo-campo.ojo-campo > input { padding-right: 52px; }
+.ojo {
+  position: absolute; top: 50%; right: 2px; translate: 0 -50%; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: none; color: currentColor; opacity: 0.62; cursor: pointer;
+  transition: opacity var(--t-hover) ease;
+}
+.ojo:hover, .ojo:focus-visible, .ojo[aria-pressed="true"] { opacity: 1; }
+.ojo svg { width: 20px; height: 20px; overflow: visible; }
+.ojo__ojo { transform-box: view-box; transform-origin: 12px 12px; }
+.ojo__tacha { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--t-ui) var(--mov-curva); }
+.ojo[aria-pressed="true"] .ojo__tacha, .clave__ver[aria-pressed="true"] .ojo__tacha { stroke-dashoffset: 0; }
+
+/* ---------- 07 · Copiar → listo ---------- */
+.mov-morph { display: inline-grid; flex: none; width: 16px; height: 16px; vertical-align: -3px; }
+.mov-morph > svg { grid-area: 1 / 1; transition: transform var(--t-ui) var(--mov-curva), opacity var(--t-hover) ease; }
+.mov-morph__b { opacity: 0; transform: rotate(-90deg) scale(0.5); }
+.mov-morph__b path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--t-panel) var(--mov-curva) var(--t-press); }
+.is-hecho .mov-morph__a { opacity: 0; transform: rotate(90deg) scale(0.5); }
+.is-hecho .mov-morph__b { opacity: 1; transform: none; }
+.is-hecho .mov-morph__b path { stroke-dashoffset: 0; }
+
+/* ---------- 04 y 08 · La ventana que vuelve a lo que la abrió ---------- */
+.mov-copia {
+  position: fixed !important; right: auto !important; bottom: auto !important; margin: 0 !important; max-height: none !important;
+  z-index: 2147483646; pointer-events: none; overflow: hidden; transform-origin: 0 0; animation: none !important;
+}
+.mov-copia * { animation: none !important; transition: none !important; }
+.mov-fondo { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; }
+
+/* ---------- 04 · La tarjeta que se abre en su pantalla (View Transitions) ---------- */
+::view-transition-group(*) { animation-duration: var(--t-panel); animation-timing-function: var(--mov-curva); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-ui); }
+::view-transition-old(mov-foto), ::view-transition-new(mov-foto) { width: 100%; height: 100%; object-fit: cover; }
+::view-transition-old(mov-nombre), ::view-transition-new(mov-nombre) { height: 100%; width: auto; object-fit: none; object-position: left center; }
+
+/* 08 · La ventana que crece desde lo tocado no hace además la entrada de la hoja de estilos */
+dialog.mov-abre[open] { animation: none; }
+/* 11 · Arrastrar: la copia sigue al puntero, el original queda tenue y el destino que vale se resalta */
+.mov-copia-arrastre {
+  position: fixed !important; z-index: 2147483646; margin: 0 !important; pointer-events: none; transform-origin: 50% 50%;
+  box-shadow: 0 18px 40px -12px rgb(17 21 28 / 0.45); cursor: grabbing;
+}
+.mov-arrastrado { opacity: 0.35; }
+.mov-destino { outline: 2px solid var(--mov-destino, #1fa08c); outline-offset: -2px; }
+.mov-arrastrando, .mov-arrastrando * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]::backdrop { animation: mov-fondo-in var(--t-ui) ease; }
+  @keyframes mov-fondo-in { from { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mov-ind, .ojo__tacha, .mov-morph > svg, .mov-morph__b path { transition: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

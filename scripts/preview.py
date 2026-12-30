@@ -25,7 +25,7 @@ def sin_iconos(html):
 # ---------- Inicio (el frente: buscar, resultados, ficha, pagar la seña, Mis turnos y la parte para negocios) ----------
 html = pagina("index.html")
 body = re.search(r"<body>(.*)</body>", html, re.S).group(1)
-for js in ("config.js", "torneos.js", "cuenta.js", "sitio.js", "toque.js"):
+for js in ("config.js", "torneos.js", "movimiento.js", "cuenta.js", "sitio.js", "toque.js"):
     assert f'<script src="{js}"></script>' in body, js
     body = body.replace(f'<script src="{js}"></script>', "")
 # Las letras (assets/fuentes/) y las fotos (assets/) se publican como archivos al lado de la página
@@ -33,6 +33,7 @@ landing = f"""<title>Bookea · Reservá turnos en segundos</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 {leer("sitio.css")}
+{leer("movimiento.css")}
 </style>
 {body.strip()}
 <script>
@@ -40,6 +41,9 @@ window.BOOKEA_CONFIG = {{}}; // la vista previa va siempre en modo de prueba: la
 </script>
 <script>
 {leer("torneos.js")}
+</script>
+<script>
+{leer("movimiento.js")}
 </script>
 <script>
 {leer("cuenta.js")}
@@ -65,7 +69,7 @@ print("OK ->", dist / "reservar.html")
 
 # ---------- Panel del negocio ----------
 adm = pagina("admin.html")
-for archivo in ("styles.css", "admin.css", "nube.js", "torneos.js", "admin.js", "toque.js"):
+for archivo in ("styles.css", "admin.css", "movimiento.css", "nube.js", "torneos.js", "movimiento.js", "admin.js", "toque.js"):
     adm = adentro(adm, archivo)
 # La vista previa siempre va en modo de prueba (sin base): config.js vacío, aunque el local tenga datos
 adm = adentro(adm, "config.js", "window.BOOKEA_CONFIG = {};")
