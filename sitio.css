@@ -895,12 +895,11 @@ dialog .row { margin-top: 6px; }
 @media (max-width: 760px) {
   :root { --header-h: 58px; }
   .hero { padding-block: 12px 16px; }
-  .hero p.eyebrow, .lead__mas, .finder__note { display: none; }
+  .hero p.eyebrow, .finder__note { display: none; }
   .hero h1 { font-size: clamp(30px, 9vw, 40px); margin-block: 0 10px; }
   .hero__lead { font-size: 15.5px; line-height: 1.45; margin-bottom: 14px; }
   .rubro { aspect-ratio: 4 / 3; }
 }
-@media (max-width: 760px) and (min-height: 640px) { .lead__mas { display: inline; } }
 /* celulares más altos: el lugar que sobra va a las fotos y vuelven el rótulo y la nota */
 @media (max-width: 760px) and (min-height: 700px) { .rubro { aspect-ratio: 1 / 1; } .hero p.eyebrow { display: block; } }
 @media (max-width: 760px) and (min-height: 790px) { .finder__note { display: block; } .rubro { aspect-ratio: 1 / 1.1; } }

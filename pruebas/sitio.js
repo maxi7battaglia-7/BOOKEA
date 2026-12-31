@@ -268,7 +268,7 @@ const medir = () => {
       await p.toca('#preguntas details:nth-of-type(2) summary'); await espera(p, 200);
       ok(await p.evaluate(() => document.querySelectorAll('#preguntas details')[1].open), `${w} negocios: las preguntas se abren`);
       // Atención personalizada (1/12): las tres promesas y su botón, que baja al formulario
-      ok(await p.evaluate(() => document.querySelectorAll('#atencion .acomp__p').length === 3 && /Vamos a tu local/.test(document.querySelector('#atencion h2').textContent)), `${w} negocios: "Atención personalizada" con sus tres pasos`);
+      ok(await p.evaluate(() => document.querySelectorAll('#atencion .acomp__p').length === 3 && /Te acompañamos/.test(document.querySelector('#atencion h2').textContent)), `${w} negocios: "Atención personalizada" con sus tres pasos`);
       await p.locator('#atencion .acomp__cta .btn').scrollIntoViewIfNeeded(); await espera(p, 600);
       await p.toca('#atencion .acomp__cta .btn'); await espera(p, 900);
       ok(await p.evaluate(() => Math.abs(document.querySelector('#sumate').getBoundingClientRect().top) < 160), `${w} negocios: "Sumá tu negocio" de la atención personalizada baja al formulario`);
