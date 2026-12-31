@@ -73,7 +73,10 @@ const ok = (c, m) => { if (!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') +
       vistas[u] = await pantalla();
     }
     // un turno: un horario de los resultados y "Reservar turno" (lleva a pagar la seña)
-    await p.goto(B + '/?rubro=padel', { waitUntil: 'load' }); await p.waitForTimeout(900);
+    // mañana, no hoy: de noche ya no quedan horarios hoy y la prueba no puede depender de la hora a la que corre
+    await p.goto(B + '/?rubro=padel&dia=1', { waitUntil: 'load' });
+    // que se haya ido la pantalla de carga: mientras se va, tapa los toques (como en pruebas/sitio.js)
+    await p.waitForFunction(() => document.documentElement.classList.contains('is-ready') && !document.querySelector('.splash'), null, { timeout: 8000 }).catch(() => {});
     await tocar(p, '.qslot', 1); await tocar(p, '#ir-pagar [data-act="reservar"]', 1);
     ok((await pantalla()) === 'pago', `${w}: un turno llega a pagar la seña`);
     ok(vistas['/reservar.html?rubro=padel'] === 'resultados' && vistas['/losalamos'] === 'local' && vistas['/losalamos/reservar'] === 'ficha',
