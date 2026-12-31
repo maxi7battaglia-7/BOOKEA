@@ -2323,7 +2323,7 @@
       kpi("Faltaron alguna vez", numVivo(faltaron, "cli-faltaron"), faltaron ? "No vinieron al menos a un turno" : "Nadie faltó nunca"),
     ];
     $("#vista").innerHTML = `
-      <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta. Se arma solo con cada reserva.</p></div></header>
+      <header class="vhead"><div><h1>Clientes</h1><p class="vhead__frase">Quiénes te reservan, cuánto vuelven y quién falta.</p></div></header>
       ${kpis(cifras)}
       <section class="card" aria-labelledby="c-t">
         <div class="card__head"><div><h2 id="c-t">Todos tus clientes</h2><p class="card__sub">Tocá WhatsApp para escribirle a cualquiera.</p></div></div>
@@ -2600,7 +2600,7 @@
     const tarjeta = (id, icono, t, d, cuerpo, cls = "") => `<section class="card ng-card${cls ? " " + cls : ""}" aria-labelledby="${id}"><header class="ng-card__h">${ico(icono)}<div><h2 id="${id}">${t}</h2><p>${d}</p></div></header>${cuerpo}</section>`;
     const durs = DURACIONES.includes(n.duracion) ? DURACIONES : [...DURACIONES, n.duracion].sort((a, b) => a - b);
     $("#vista").innerHTML = `
-      <header class="vhead"><div><h1>Mi negocio</h1><p class="vhead__frase">Lo que ven tus clientes cuando reservan y las reglas de tu agenda. Cada cambio se guarda solo.</p></div>
+      <header class="vhead"><div><h1>Mi negocio</h1><p class="vhead__frase">Lo que ven tus clientes cuando reservan y las reglas de tu agenda.</p></div>
         <div class="vhead__acc"><p class="guardado" id="g-msg" role="status" aria-live="polite">Se guarda solo</p><a class="btn btn--line" id="g-web" href="${linkWeb(n.slug)}" target="_blank" rel="noopener">${ico("web")}Ver tu página web</a><a class="btn btn--line" id="g-ver" href="${linkPagina(n.slug)}" target="_blank" rel="noopener">${ico("afuera")}Ver la página de reservas</a></div></header>
       <form class="ng" id="f-neg" novalidate>
           ${tarjeta("ng-0", "negocio", "Tu negocio", "Lo primero que ven tus clientes al reservar.", `
@@ -4106,9 +4106,8 @@
       </aside>`;
     v.innerHTML = head + `<div class="eq-grid"><div class="eq-col">
       <section class="card" aria-labelledby="eq-1">
-        <div class="card__head"><div><h2 id="eq-1">En el equipo</h2><p class="card__sub">${otros.length
-          ? `${plural(r.miembros.length, "persona entra", "personas entran")} a este panel.`
-          : "Por ahora solo vos. Tocá “Sumar a alguien” para invitar a quien te ayuda en el negocio."}</p></div></div>
+        <div class="card__head"><div><h2 id="eq-1">En el equipo</h2>${otros.length
+          ? `<p class="card__sub">${plural(r.miembros.length, "persona entra", "personas entran")} a este panel.</p>` : ""}</div></div>
         <ul class="eqs">${r.miembros.map(fila).join("")}</ul>
         ${!otros.length && !r.invitaciones.length ? `<div class="eq-vacio"><h3>Así sumás a alguien</h3>
           <ol><li>Tocá <b>Sumar a alguien</b> y escribí su nombre y su email.</li><li>Elegí qué puede ver y hacer en el panel.</li>
