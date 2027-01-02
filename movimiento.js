@@ -63,7 +63,9 @@
     if (previo == null || Math.round(previo) === Math.round(hasta) || quieto()) { el._movNumero = hasta; el.classList.remove("contando"); return; }
     const ini = performance.now(), dur = t("lento");
     const paso = (ahora) => {
-      const p = Math.min(1, (ahora - ini) / dur), suave = 1 - Math.pow(1 - p, 3);
+      // el primer cuadro puede traer una hora anterior a "ini": sin el piso en 0, la cuenta arrancaba por debajo del
+      // número de antes (se veía un instante "$ -9.456" camino a lo cobrado)
+      const p = Math.min(1, Math.max(0, (ahora - ini) / dur)), suave = 1 - Math.pow(1 - p, 3);
       el._movNumero = p < 1 ? previo + (hasta - previo) * suave : hasta;
       el.dataset.ver = formato(el._movNumero);
       if (p < 1) el._movCuadro = requestAnimationFrame(paso); else el.classList.remove("contando");
