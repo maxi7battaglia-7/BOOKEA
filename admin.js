@@ -1121,12 +1121,33 @@
   // Si se sale de Mi negocio con cambios sin guardar, primero se guardan; si hay un dato mal cargado, se queda ahí
   let salirNegocio = null;
   const dejarNegocio = async (v) => !(salirNegocio && ["negocio", "pagina", "paginade"].includes(vistaActual) && v !== vistaActual) || (await salirNegocio());
+  // 09 · Al cambiar de pestaña, la vista nueva entra del lado hacia el que se fue en el menú (pedido del dueño, 2/1: la
+  // opción 3 de los videos). En la compu el menú es vertical: la pestaña de más abajo sube desde abajo y la de más arriba
+  // baja. En el celular la barra es horizontal: entra de la derecha o de la izquierda, un poco más lejos. Solo cuando
+  // cambia la pestaña (no al volver a dibujar la misma) y nunca con "reducir movimiento" (Mov.anima ya lo respeta).
+  const PASO_VISTA = { y: 28, x: 36 }; // px que recorre la vista nueva: compu (menú vertical) y celular (barra de abajo)
+  const entrarVista = (de, a) => {
+    const bs = $$(".menu__i[data-vista]").filter((b) => b.getClientRects().length);
+    const i = bs.findIndex((b) => b.dataset.vista === a), j = bs.findIndex((b) => b.dataset.vista === de);
+    if (i < 0 || j < 0 || i === j || $("#panel").classList.contains("is-llega")) return; // recién entrando: ya llega en escalera
+    const eje = bs.length > 1 && Math.abs(bs[0].getBoundingClientRect().top - bs[1].getBoundingClientRect().top) < 4 ? "x" : "y";
+    const v = $("#vista");
+    const desde = (eje === "x" ? "translateX(" : "translateY(") + Math.sign(i - j) * PASO_VISTA[eje] + "px)";
+    const an = Mov.anima(v, [{ opacity: 0, transform: desde }, { opacity: 1, transform: "none" }], { tipo: "vista" });
+    if (!an) return;
+    // Mientras se mueve, lo que va fijo en la pantalla ("Se guarda solo" en el celular) se esconde: si no, viajaría con la vista
+    v.classList.add("vista-entra");
+    const fin = () => { if (!v.getAnimations().some((x) => x !== an && x.playState === "running")) v.classList.remove("vista-entra"); };
+    an.finished.then(fin, fin);
+  };
   const ir = (v, { foco = true } = {}) => {
     if (!VISTAS[v] || !puedeVer(v)) v = primeraVista();
+    const antes = vistaActual, habia = $("#vista").childElementCount > 0;
     vistaActual = v;
     salirNegocio = null;
     $$(".menu__i").forEach((b) => (b.dataset.vista === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
     VISTAS[v]();
+    if (habia && antes !== v) entrarVista(antes, v);
     if (foco) { window.scrollTo(0, 0); $("#vista").focus({ preventScroll: true }); }
   };
   $$(".menu__i").forEach((b) => b.addEventListener("click", async () => { if (await dejarNegocio(b.dataset.vista)) ir(b.dataset.vista); }));

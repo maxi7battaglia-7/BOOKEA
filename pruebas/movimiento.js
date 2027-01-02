@@ -132,6 +132,32 @@ const animando = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)]
         ok(await p.$eval('#i-clave', (i) => i.type) === 'text' && !!(await p.locator('[data-ver="i-clave"] svg').count()), `${w} panel: el ojo de "Entrar" muestra la contraseña`);
         await entrar('demo@example.com');
         ok(await p.$eval('.menu', (m) => m.classList.contains('con-ind') && !!m.querySelector(':scope > .mov-ind')), `${w} panel: el menú tiene su indicador`);
+        // 09 · al cambiar de pestaña, la vista nueva entra del lado hacia el que se fue en el menú (compu: de abajo o de
+        // arriba; celular: de la derecha o de la izquierda)
+        const entra = async (vista) => {
+          await p.click(`.menu__i[data-vista="${vista}"]`); await p.waitForTimeout(40);
+          return p.$eval('#vista', (v) => {
+            const a = v.getAnimations().find((x) => x.playState === 'running'); if (!a) return null;
+            const m = String(a.effect.getKeyframes()[0].transform || '').match(/translate([XY])\((-?[\d.]+)px/);
+            return m ? { eje: m[1], d: +m[2] } : null;
+          });
+        };
+        await p.evaluate(() => { window.__cuenta = []; const mirar = () => { document.querySelectorAll('.mov-num.contando').forEach((e) => window.__cuenta.push(e.dataset.ver)); if (window.__cuenta.length < 400) requestAnimationFrame(mirar); }; requestAnimationFrame(mirar); });
+        const ida = await entra('finanzas'); await p.waitForTimeout(500);
+        const cuenta = await p.evaluate(() => window.__cuenta);
+        ok(cuenta.length > 0 && !cuenta.some((x) => /-/.test(x)), `${w} panel: lo cobrado cuenta sin pasar por números negativos (${cuenta.length} cuadros${cuenta.find((x) => /-/.test(x)) ? ', vio ' + cuenta.find((x) => /-/.test(x)) : ''})`);
+        ok(!!ida && ida.eje === (movil ? 'X' : 'Y') && ida.d > 0, `${w} panel: al ir a Finanzas, la vista entra desde ${movil ? 'la derecha' : 'abajo'} (${JSON.stringify(ida)})`);
+        const vuelta = await entra('agenda'); await p.waitForTimeout(500);
+        ok(!!vuelta && !!ida && vuelta.eje === ida.eje && vuelta.d < 0, `${w} panel: al volver a la Agenda, entra desde el otro lado (${JSON.stringify(vuelta)})`);
+        await p.click('.menu__i[data-vista="agenda"]'); await p.waitForTimeout(40);
+        ok(!(await p.$eval('#vista', (v) => v.getAnimations().length)), `${w} panel: tocar la pestaña en la que ya está no mueve nada`);
+        if (movil) {
+          await p.click('.menu__i[data-vista="negocio"]'); await p.waitForTimeout(40);
+          ok(await p.$eval('#g-msg', (g) => getComputedStyle(g).visibility === 'hidden'), `${w} panel: mientras entra Mi negocio, "Se guarda solo" no viaja con la vista`);
+          await p.waitForTimeout(600);
+          ok(await p.$eval('#g-msg', (g) => getComputedStyle(g).visibility === 'visible'), `${w} panel: y aparece en su lugar al terminar`);
+          await p.click('.menu__i[data-vista="agenda"]'); await p.waitForTimeout(600);
+        }
         // 09 · otro día entra de costado; 03 · los libres cuentan
         let mueve = 0;
         for (let i = 0; i < 6 && !(mueve = await p.locator('[data-mueve]').count()); i++) { await p.click('[data-mover="1"]'); await p.waitForTimeout(450); }
@@ -239,6 +265,15 @@ const animando = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)]
       await p.locator('.faq details').first().locator('summary').click(); await p.waitForTimeout(40);
       ok(await p.locator('.faq details').first().evaluate((d) => d.open && !d.getAnimations().length), 'reducir movimiento: la pregunta se abre al instante');
       ok(!errs.length, `reducir movimiento: sin errores (${errs.join(' | ')})`);
+      await ctx.close();
+    }
+    {
+      const { ctx, p, errs } = await contexto(1440, 900, '{}', { reducedMotion: 'reduce' });
+      await p.goto(`${URL_}/admin.html`); await p.fill('#i-email', 'demo@example.com'); await p.fill('#i-clave', CLAVE);
+      await p.click('#f-ingresar button[type=submit]'); await p.waitForSelector('#panel:not([hidden])'); await p.waitForTimeout(1500);
+      await p.click('.menu__i[data-vista="finanzas"]'); await p.waitForTimeout(40);
+      ok(!(await p.$eval('#vista', (v) => v.getAnimations().length)) && await p.locator('.menu__i[data-vista="finanzas"][aria-current="page"]').count() === 1, 'reducir movimiento: cambiar de pestaña en el panel no mueve nada y cambia igual');
+      ok(!errs.length, `reducir movimiento (panel): sin errores (${errs.join(' | ')})`);
       await ctx.close();
     }
   } catch (e) { ok(false, 'la prueba se cortó: ' + e.message.split('\n')[0]); }
