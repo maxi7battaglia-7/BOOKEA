@@ -413,7 +413,7 @@
     { k: "agenda", t: "Ver la agenda", c: "Agenda", d: "Los turnos de cada día y de la semana." },
     { k: "turnos", t: "Cargar y cambiar turnos", c: "Cargar turnos", d: "Cargar turnos y bloqueos, cancelarlos y marcar si pagaron o si no vinieron." },
     { k: "clientes", t: "Ver Clientes", c: "Clientes", d: "La lista de clientes, con su WhatsApp." },
-    { k: "finanzas", t: "Ver Finanzas", c: "Finanzas", d: "Lo que entró, las señas y lo que falta cobrar." },
+    { k: "finanzas", t: "Ver Finanzas", c: "Finanzas", d: "Lo cobrado, las señas y lo que falta cobrar." },
     { k: "negocio", t: "Cambiar Mi negocio", c: "Mi negocio", d: "Datos, horarios, precios, lo que se reserva y el link de reservas." },
   ];
   const CLAVES_PERMISO = PERMISOS.map((x) => x.k);
@@ -2033,7 +2033,7 @@
   const mini = (id, k, v, n, { barra = null, alerta = false } = {}) =>
     `<section class="card fz-k${alerta ? " fz-k--alerta" : ""}" aria-labelledby="${id}"><h2 class="fz-k__k" id="${id}">${k}</h2><p class="fz-k__v">${v}</p>${barra !== null ? `<span class="fz-k__barra" aria-hidden="true"><i style="width:${Math.round(barra * 100)}%"></i></span>` : ""}<p class="fz-k__n">${n}</p></section>`;
   const reparto = (filas, total) => {
-    if (!filas.length || !total) return `<p class="vacio-p">Todavía no entró plata en este período.</p>`;
+    if (!filas.length || !total) return `<p class="vacio-p">Todavía no cobraste nada en este período.</p>`;
     const max = Math.max(1, ...filas.map((f) => f.v));
     return `<ul class="rep">${filas.map((f) => `<li class="rep__f"><span class="rep__n">${esc(f.n)}</span><span class="rep__b" aria-hidden="true"><i style="width:${(f.v / max) * 100}%"></i></span><span class="rep__v">${plata(f.v)}</span></li>`).join("")}</ul>`;
   };
@@ -2097,7 +2097,7 @@
           </div>
           <div class="chart" id="chart"></div>
           <div class="fz-cob__pie">
-            <p class="ley"><span><i class="ley__barra"></i>Lo que entró cada día</span>${prom ? `<span><i class="ley__prom"></i>Promedio de los días con cobros</span>` : ""}${conHoy ? `<span><i class="ley__hoy"></i>Hoy, todavía suma</span>` : ""}</p>
+            <p class="ley"><span><i class="ley__barra"></i>Lo que cobraste cada día</span>${prom ? `<span><i class="ley__prom"></i>Promedio de los días con cobros</span>` : ""}${conHoy ? `<span><i class="ley__hoy"></i>Hoy, todavía suma</span>` : ""}</p>
             <details class="tabla-dias" data-acordeon><summary class="link">Ver cada día en números</summary>
               <div class="tabla-wrap"><table class="tabla"><thead><tr><th scope="col">Día</th><th scope="col" class="num">Turnos</th><th scope="col" class="num">Cobrado</th></tr></thead>
               <tbody>${porDia.map((d) => `<tr><td>${fechaC(d.iso)}${d.hoy ? " (hoy)" : ""}</td><td class="num">${d.n}</td><td class="num">${plata(d.v)}</td></tr>`).join("")}</tbody></table></div>
@@ -2116,7 +2116,7 @@
           <div class="fz-movs__head"><div><h2 id="m-t" class="fz-t">${FIN.todos ? "Todos los cobros" : "Últimos cobros"}</h2><p class="card__sub">${plural(movs.length, "cobro", "cobros")} en el período</p></div>
             <button type="button" class="btn btn--line btn--sm" id="planilla" ${movs.length ? "" : "disabled"}>${ico("bajar")}Planilla de Excel</button></div>
           ${movs.length ? (FIN.todos ? tablaMovs() : `<ul class="movs">${movs.slice(0, 5).map(movFila).join("")}</ul>`) + (movs.length > 5 ? `<p class="fz-movs__pie"><button type="button" class="link" id="mas">${FIN.todos ? "Ver menos" : `Ver los ${movs.length} cobros`}</button></p>` : "")
-          : `<p class="vacio-p">Todavía no entró plata en este período. Cuando te paguen una seña o un turno, aparece acá.</p>`}
+          : `<p class="vacio-p">Todavía no cobraste nada en este período. Cuando te paguen una seña o un turno, aparece acá.</p>`}
         </section>
       </div>`;
     $$("[data-per]").forEach((b) => b.addEventListener("click", () => { FIN.periodo = b.dataset.per; FIN.todos = false; VISTAS.finanzas(); $(`[data-per="${FIN.periodo}"]`).focus(); }));
@@ -2150,7 +2150,7 @@
     const cadaCuanto = conLetra ? 1 : Math.max(1, Math.ceil(datos.length / Math.floor(iw / 28)));
     const mejor = datos.filter((d) => !d.hoy).reduce((a, d) => (d.v > (a ? a.v : 0) ? d : a), null);
     const xc = (i) => m.l + i * banda + banda / 2;
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Lo que entró cada día${prom ? `. Un día promedio: ${plata(prom)}` : ""}${mejor ? `. Mejor día: ${fechaC(mejor.iso)}, ${plata(mejor.v)}` : ""}. Usá las flechas para recorrer los días." tabindex="0">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Lo que cobraste cada día${prom ? `. Un día promedio: ${plata(prom)}` : ""}${mejor ? `. Mejor día: ${fechaC(mejor.iso)}, ${plata(mejor.v)}` : ""}. Usá las flechas para recorrer los días." tabindex="0">`;
     const yProm = prom ? y(prom) : -99;
     for (let v = 0; v <= tope + 0.5; v += paso) {
       s += `<line class="${v === 0 ? "base" : "grilla"}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
