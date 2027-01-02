@@ -101,6 +101,7 @@
     : /p[aá]del|f[uú]tbol|tenis|cancha|v[oó]ley|b[aá]squet/i.test(neg.rubro) ? "Cancha"
     : /barber|peluq|est[eé]tic|u[ñn]as|belleza|spa\b|masaj|consultorio|m[eé]dic|odont|dentist|psic|nutri|kine|fisio|tatu|maquill|depil|pod[oó]log|veterin/i.test(neg.rubro) ? "Profesional" : "Lugar");
   const cadaUno = (U) => (U === "Cancha" ? "cada una" : "cada uno");
+  const PLURAL_UNIDAD = { Cancha: "canchas", Lugar: "lugares", Profesional: "profesionales" };
   // Negocio de servicios (barbería, peluquería, estética…; pedido del dueño, 1/12): tiene su lista de servicios, cada uno
   // con su duración y su precio, cada profesional hace los que tiene tildados y cada turno dura lo que su servicio.
   // Las canchas siguen igual: todos los turnos duran lo mismo y el precio va por horario.
@@ -2034,7 +2035,7 @@
   const reparto = (filas, total) => {
     if (!filas.length || !total) return `<p class="vacio-p">Todavía no entró plata en este período.</p>`;
     const max = Math.max(1, ...filas.map((f) => f.v));
-    return `<ul class="rep">${filas.map((f) => `<li class="rep__f"><span class="rep__n">${esc(f.n)}</span><span class="rep__b" aria-hidden="true"><i style="width:${(f.v / max) * 100}%"></i></span><span class="rep__v">${plata(f.v)}<small>${pct(f.v / total)}</small></span></li>`).join("")}</ul>`;
+    return `<ul class="rep">${filas.map((f) => `<li class="rep__f"><span class="rep__n">${esc(f.n)}</span><span class="rep__b" aria-hidden="true"><i style="width:${(f.v / max) * 100}%"></i></span><span class="rep__v">${plata(f.v)}</span></li>`).join("")}</ul>`;
   };
   VISTAS.finanzas = () => {
     const [desde, hasta] = rango(FIN.periodo), dias = diasEntre(desde, hasta) + 1;
@@ -2076,7 +2077,7 @@
         </tbody></table></div>`;
     $("#vista").innerHTML = `
       <header class="vhead">
-        <div><h1>Finanzas</h1><p class="vhead__frase">Lo que entró por señas y turnos del <b>${corto(desde)}</b> al <b>${corto(hasta)}</b>. Las señas van directo a tu Mercado Pago.</p></div>
+        <div><h1>Finanzas</h1><p class="vhead__frase">Del <b>${corto(desde)}</b> al <b>${corto(hasta)}</b> cobraste esto, entre señas y turnos.</p></div>
         <div class="vhead__acc">
           <div class="seg" data-seg="per" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, t]) => `<button type="button" data-per="${k}" aria-pressed="${FIN.periodo === k}">${periodoBoton(t)}</button>`).join("")}</div>
         </div>
@@ -2386,7 +2387,7 @@
   const durCorto = (d) => (d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ""}`);
 
   // ---------- Mercado Pago: el negocio cobra la seña con su cuenta (pedido del dueño, 26/11) ----------
-  // Una tarjeta a lo ancho en Mi negocio, entre "Seña y cancelaciones" y "Cómo es el lugar": cómo está la conexión y, para
+  // Una tarjeta a lo ancho en Mi negocio, entre "Seña y cancelaciones" y "Sobre tu lugar": cómo está la conexión y, para
   // el dueño, "Conectar Mercado Pago" (se abre en otra pestaña, así el panel sigue abierto) o "Desconectar". La conexión la
   // hace la función "mp" de Supabase: las llaves de la cuenta nunca pasan por el panel.
   const MP_VUELTA = {
@@ -2636,7 +2637,7 @@
             <p class="field__err" id="g-recs-err" hidden></p>
             <button type="button" class="btn btn--ghost btn--sm agregar" id="g-rec-mas">${ico("mas")}Agregar profesional</button>
             <p class="field__help">Para que alguien vea solo su agenda desde su celular, sumalo en <b>Equipo</b>.</p>`) : ""}
-          ${serv ? "" : tarjeta("ng-2", "cancha", "Qué se reserva", `Cada ${esc(u)} es una columna en tu agenda.`, `
+          ${serv ? "" : tarjeta("ng-2", "cancha", `Tus ${PLURAL_UNIDAD[U]}`, `Cada ${esc(u)} es una columna en tu agenda.`, `
             <div class="field campo"><label for="g-dur">Cada turno dura</label><select id="g-dur">${durs.map((d) => `<option value="${d}"${d === n.duracion ? " selected" : ""}>${durTexto(d)}</option>`).join("")}</select></div>
             <div class="filas${verDep ? " ver-dep" : ""}" id="g-recs">${n.recursos.map(filaRec).join("")}</div>
             <p class="field__err" id="g-recs-err" hidden></p>
@@ -2652,7 +2653,7 @@
             <p class="ng-ej" id="g-sena-ayuda"></p>`)}
           ${tarjeta("ng-mp", "plata", "Cobrar la seña con Mercado Pago", "La seña de cada turno que reservan en bookea.ar entra directo en tu cuenta de Mercado Pago.",
             `<div class="mpc" id="g-mp" aria-live="polite">${htmlMP()}</div>`, "ng-card--mp")}
-          ${tarjeta("ng-8", "texto", "Cómo es el lugar", "Lo que leen en tu ficha antes de reservar.", `
+          ${tarjeta("ng-8", "texto", "Sobre tu lugar", "Lo que leen en tu ficha antes de reservar.", `
             <div class="field ng-desc"><label for="g-desc" class="sr-only">Descripción del lugar</label><textarea id="g-desc" rows="4" maxlength="300" placeholder="Qué tiene tu lugar: canchas, servicios, si prestan equipo, cómo es el estacionamiento…" aria-describedby="g-desc-cuenta">${esc(n.descripcion || "")}</textarea><p class="field__help ng-cuenta" id="g-desc-cuenta"></p></div>`, "ng-card--desc")}
           ${tarjeta("ng-6", "pin", "Cómo llegar", "El link que abren tus clientes para llegar. Sale de tu dirección.", `
             <div class="field campo campo--arriba"><label for="g-mapa">Link de Google Maps (opcional)</label><input id="g-mapa" type="url" inputmode="url" autocomplete="off" value="${esc(n.mapa || "")}" placeholder="https://maps.app.goo.gl/…" autocapitalize="none" spellcheck="false" aria-describedby="g-mapa-ayuda g-mapa-err" />

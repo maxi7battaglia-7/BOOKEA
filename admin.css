@@ -561,7 +561,6 @@ html:has(#panel:not([hidden])) { scrollbar-gutter: stable; }
 .rep__b { height: 10px; background: var(--v50); border-radius: 5px; overflow: hidden; }
 .rep__b i { display: block; height: 100%; background: var(--v); border-radius: 0 4px 4px 0; min-width: 2px; }
 .rep__v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.rep__v small { font-weight: 400; color: var(--tx-2); margin-left: 8px; font-size: 13px; }
 
 /* Últimos cobros */
 .fz-movs__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 4px; }

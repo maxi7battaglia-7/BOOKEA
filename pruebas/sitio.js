@@ -318,7 +318,7 @@ const medir = () => {
         // Por filas (pedido del dueño, 19/11): en cada fila las tarjetas terminan a la misma altura,
         // y en una pantalla de 1280×650 la primera fila entra entera; las de abajo se ven al bajar.
         ok(await p.evaluate(() => { const g = {}; for (const c of document.querySelectorAll('.ng-card:not(.ng-card--mp)')) { const r = c.getBoundingClientRect(); (g[Math.round(r.top)] ||= []).push(r.bottom); } const f = Object.values(g); return f.length === 3 && f.every((b) => b.length > 1 && Math.max(...b) - Math.min(...b) < 1.5); }), `${w} mi negocio: tres filas y en cada una las tarjetas terminan a la misma altura`);
-        // Mercado Pago (26/11): una franja a lo ancho, entre "Seña y cancelaciones" y "Cómo es el lugar"; en la prueba lo dice
+        // Mercado Pago (26/11): una franja a lo ancho, entre "Seña y cancelaciones" y "Sobre tu lugar"; en la prueba lo dice
         ok(await p.evaluate(() => { const m = document.querySelector('.ng-card--mp'), g = document.querySelector('.ng').getBoundingClientRect(), r = m.getBoundingClientRect();
           return Math.abs(r.width - g.width) < 1 && m.previousElementSibling.getAttribute('aria-labelledby') === 'ng-5' && m.nextElementSibling.getAttribute('aria-labelledby') === 'ng-8'
             && r.height < 130 && /Versión de prueba/.test(m.textContent) && !m.querySelector('[data-mp="conectar"]'); }), `${w} mi negocio: Mercado Pago va a lo ancho, debajo de la seña, compacto (y en la prueba no se conecta)`);
